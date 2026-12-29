@@ -2,7 +2,7 @@
 
 本文件记录每一项已完成的工作、改动内容、验证证据、当前进度与下一步。每次完成任务后更新并推送到 GitHub（分支 `codex/frontend-complete-v3`，PR #23）。时间均为 Asia/Shanghai（UTC+8）。
 
-## 当前进度（2026-12-29 19:09）
+## 当前进度（2026-12-29 20:22）
 
 | 阶段 | 状态 |
 |---|---|
@@ -12,10 +12,38 @@
 | P1-2 AUR 委托 yay/paru 更新 | 已完成并本地验证（`838179c`；未在真机执行真实 AUR 构建安装） |
 | P1-3 桌面入口更新源只读检查（GitHub Releases / AppImage updinfo） | 已完成并本地验证（`0b65114`；未在真实 GUI 中点击检查，真实 GitHub API 解析用本地只读请求验证） |
 | P1-4 真实事务 GUI 输入框链路复测 | 待下次真实系统更新时执行 |
-| P2 统一任务队列、故障恢复诊断增强、页面懒加载 / Main.qml 拆分、性能、无头 CLI 扩展、通知摘要 / 日报、B3 自动更新白名单、AppImage 安全替换 | 待开始 |
+| P2-1 统一任务队列（排队 / 暂停 / 取消 / R2-N1 重试预算） | 已完成并本地验证（`9ce03c0`；未在真实 GUI 中驱动真实 Agent CLI 更新） |
+| P2 其余：故障恢复诊断增强、页面懒加载 / Main.qml 拆分、性能、无头 CLI 扩展、通知摘要 / 日报、B3 自动更新白名单、AppImage 安全替换 | 待开始 |
 | 暂不做 / 后续：Snap / Homebrew / Nix、源码构建自动更新、fwupd、AUR 内置构建、通用回滚 | 后续按需 |
 
 ## 完成记录
+
+### 2026-12-29 20:22 · P2-1 统一任务队列（排队 / 暂停 / 取消 / R2-N1 重试预算）（提交 `9ce03c0`）
+
+- **改动文件**
+  - 新增 `src/core/task_queue/CMakeLists.txt`、`src/core/task_queue/task_queue.hpp`、`src/core/task_queue/task_queue.cpp`、`src/core/task_queue/task_queue_tests.cpp`
+  - 修改 `src/qtquick/CMakeLists.txt`、`src/qtquick/main.cpp`、`src/qtquick/Main.qml`、`tests/qtquick_test_main.cpp`、`tests/qml/tst_main_window_interactions.qml`
+- **做了什么**
+  - 新增纯逻辑核心模块 `task_queue`（Qt6::Core，可确定性测试）：
+    - 任务种类 `read_only_check` / `trusted_download` / `install_write` / `delegated_external`，状态 `queued` / `running` / `verifying` / `waiting_retry` / `succeeded` / `failed` / `cancelled` / `blocked` / `state_unknown`；写任务（install_write / delegated_external）强制串行且与同资源运行中任务互斥，只读任务按并发上限（默认 2，可设 1–8）与资源键互斥；用户主动任务优先于自动任务（Q2+）。
+    - R2-N1 重试预算：只读查询额外 3 次（最多 4 次尝试）、可信下载额外 2 次（最多 3 次）、安装写入自动重试 0 次；支持在安全范围（只读 0–5、下载 0–3）内调整，越界 / 无界拒绝且保留旧值；已有任务保留各自预算，不重置已消耗次数；失败按退避（只读 30s / 60s / 120s ±25% 稳定抖动，下载 15s / 30s ±25%）或 `Retry-After` 记录最早重试时间；预算耗尽 / 不可重试 / 写入失败分别以 `retry_budget_exhausted` / `not_retryable` / `install_no_auto_retry` 终止。
+    - 暂停 / 恢复：暂停只阻止新任务派发与待派发重试，运行中任务与验证继续；恢复时对排队任务设置「须重新核验」，`next_dispatchable` 返回 `revalidation_required`，由调用方 `revalidate`（仍有效则放行，否则取消并审计）。
+    - 取消语义：排队 / 等待重试任务可直接取消并保留审计；运行中的只读任务仅当声明支持安全取消且调用方确认底层已停止才标记取消；运行 / 验证中的安装写入返回 `not_safe_to_cancel`；状态待核实任务不可当作已取消。
+    - 验证阶段：写入命令退出码 0 只进入 `verifying`，重新扫描后 `record_verification` 才转 `succeeded` 或 `failed`；崩溃 / 重启加载时 `running` / `verifying` 转 `state_unknown`（不自动重试），未派发任务不自动恢复（D-060/G2），审计记录保留（上限 200）。
+    - JSON 持久化（`schema_version=1`、暂停意图、重试预算、并发上限、任务与审计），加载时 fail-closed 校验，损坏文件不恢复任何任务。
+  - GUI 模型集成：
+    - 新增属性 `unifiedTaskQueue`（暂停状态、计数、预算、任务、审计、待派发只读检查摘要）与 `unifiedTaskQueueStatus`；新增 `setUnifiedTaskQueuePaused(bool)`（持久化到 `task-queue.json`，恢复时重新核验排队 Agent CLI 任务：实例 / 适配器 / 候选变化或目标已安装则取消，否则放行）、`cancelUnifiedTaskQueueTask(taskId)`。
+    - AI Agent CLI 更新队列接入：每个 job 入队时写入统一队列（`agent-cli:<manager>:<packageId>` 资源键，`install_write`，手动 / 自动标记）；`startNextAgentCliUpdateJob` 受暂停门控并通过 `mark_running` 派发；命令成功进入 `verifying`、失败直接 `failed`（写入不自动重试）；重新扫描核验结果通过 `record_verification` 回写任务；暂停时手动更新请求入队等待、自动更新不启动；取消排队 job 会真实从待执行队列移除并保留审计，运行中的安装写入不可取消。
+    - 自动只读检查调度（`runScheduledUpdateCheckCycle`）在队列暂停时不再派发新的自动检查或待派发重试，返回 `status=queue_paused`，已排队项保留；恢复后重新调度。
+  - Main.qml「更新任务」页新增「统一任务队列（暂停派发 / 取消 / 重试预算）」卡片：暂停 / 恢复按钮、状态计数、状态文本、R2-N1 重试预算文案、自动只读检查队列摘要、最近 8 条任务（状态、尝试次数、最早重试时间、取消或不可取消原因、取消排队按钮）、只读边界与暂停语义声明。
+  - `--self-test` 新增 `unifiedTaskQueueSelfCheck`：真实 SoftwareModel 上核对默认预算（3/2/0、只读 4 次）、暂停 / 恢复投影与 `task-queue.json` 持久化。
+- **验证**
+  - 新增 `task_queue_tests` 全部通过（预算校验与调整、去重、Q2+ 派发 / 并发 / 写串行 / 资源冲突 / 手动优先、退避与 Retry-After、预算耗尽、写入不自动重试、暂停 / 恢复重核验、取消语义、验证阶段、崩溃恢复、JSON 往返与非法输入 fail-closed、审计上限）；主构建 `ctest -R '^task_queue_tests$'` 通过。
+  - 新增 QML 交互测试 `MainWindowInteractions::test_unified_task_queue_pause_cancel_and_retry_budget` 通过（真实点击暂停 / 恢复按钮并更新状态与文案；排队任务可取消且点击后状态更新，运行中安装写入显示「不可取消」且禁用；R2-N1 预算文案与暂停语义可见）。
+  - 相关既有 QML 测试（pacman 候选预览、AUR 委托面板、桌面更新源面板、五个详情 tab）全部通过。
+  - 真实应用构建成功且无编译警告；`--self-test` 输出 `Unified task queue self-check passed`（其余既有环境相关 self-check 失败项与本项无关）；`ctest -R '^qtquick_inventory_contract$'` 通过；隔离 XDG 离屏真实应用启动加载 `Main.qml` 并完成只读扫描（1313 pacman 包、76 个桌面入口、0 errors、无 QML 报错）。
+  - 未验证边界：未在真实 GUI 中触发一次真实的 AI Agent CLI 更新来观察入队 / 暂停 / 取消 / 重扫核验全链路（该链路依赖真实候选与可执行安装；由核心单测、模型 self-check 与 QML 夹具测试覆盖）；未把可信下载阶段接入真实下载器（预算逻辑已实现并测试，但当前应用没有独立下载阶段）；当前 CI 只覆盖 flatpak 核心，不编译 task_queue / desktop / GUI。
+- **当时进度**：P2 第 1 项完成；P2 剩余故障恢复只读诊断增强、页面懒加载 / Main.qml 拆分 / 性能、无头 CLI 扩展、通知摘要 / 日报、B3 自动更新白名单、AppImage 安全替换。
 
 ### 2026-12-29 19:09 · P1-3 桌面入口更新源只读检查（提交 `0b65114`）
 
