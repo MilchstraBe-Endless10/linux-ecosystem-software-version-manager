@@ -67,6 +67,7 @@ def make_runtime(root: Path, env: dict[str, str], repo: Path) -> None:
     # before creating an app build directory; 1.18.4 did not. Install the
     # synthetic runtime from a temporary bootstrap remote, then remove it so
     # only the HTTP test remote remains configured for the adapter checks.
+    run(["flatpak", "build-update-repo", "--no-update-appstream", str(repo)], env)
     bootstrap = "ci-bootstrap"
     run(["flatpak", "remote-add", "--user", "--no-gpg-verify", bootstrap, repo.as_uri()], env)
     run(["flatpak", "install", "--user", "--assumeyes", bootstrap, f"{RUNTIME_ID}//stable"], env)
