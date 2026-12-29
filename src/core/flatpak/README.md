@@ -136,9 +136,10 @@ adapter, Core model, Qt model, and integration driver without depending on the
 newer local GUI tree. On Ubuntu 24.04 it adds the `ppa:flatpak/stable` source,
 whose Launchpad signing-key fingerprint is
 `5C6D153A17C02C337EF6C663B8B9D41229DFA5F5`, logs `apt-cache policy flatpak`
-to retain the selected repository and version in the Actions log, installs the exact package
-`1.18.4-1~flatpak1~24.04.1`, and asserts `flatpak --version` is `Flatpak 1.18.4`
-before configuring or running tests. Qt 6.8's Linux desktop architecture is
+to retain the selected repository and version in the Actions log, installs the current
+`ppa:flatpak/stable` 1.18.x package (the PPA no longer publishes the older 1.18.4 build),
+and asserts `flatpak --version` is `Flatpak 1.18.x` with patch >= 4 before configuring or
+running tests. Qt 6.8's Linux desktop architecture is
 `linux_gcc_64` (Qt 6.7 and later naming), not the older `gcc_64` identifier.
 It then runs the focused Flatpak/Core/Qt
 CTest suite and the real CLI fixture in a bubblewrap network namespace with

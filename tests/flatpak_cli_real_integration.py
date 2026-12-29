@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Flatpak 1.18.4 against throwaway local user/system installations."""
+"""Run Flatpak 1.18.x (>= 1.18.4) against throwaway local user/system installations."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import hashlib
 import http.server
 import os
 from pathlib import Path
+import re
 import shutil
 import socketserver
 import subprocess
@@ -143,8 +144,9 @@ def main() -> int:
     executable = args.test_executable.resolve(strict=True)
 
     version = run(["flatpak", "--version"], os.environ.copy()).stdout.strip()
-    if version != "Flatpak 1.18.4":
-        raise RuntimeError(f"expected Flatpak 1.18.4, got {version!r}")
+    match = re.fullmatch(r"Flatpak 1\.18\.(\d+)", version)
+    if match is None or int(match.group(1)) < 4:
+        raise RuntimeError(f"expected Flatpak 1.18.x with patch >= 4, got {version!r}")
     print(version)
 
     with tempfile.TemporaryDirectory(prefix="cosmos-flatpak-cli-") as temp:
