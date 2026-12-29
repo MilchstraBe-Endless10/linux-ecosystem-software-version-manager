@@ -2,7 +2,7 @@
 
 本文件记录每一项已完成的工作、改动内容、验证证据、当前进度与下一步。每次完成任务后更新并推送到 GitHub（分支 `codex/frontend-complete-v3`，PR #23）。时间均为 Asia/Shanghai（UTC+8）。
 
-## 当前进度（2026-12-29 21:43）
+## 当前进度（2026-12-29 22:04）
 
 | 阶段 | 状态 |
 |---|---|
@@ -18,10 +18,43 @@
 | P2-4 无头 CLI 扩展（统一只读 `--cli status / queue / recovery` 与 `cosmos` 启动器） | 已完成并本地验证（`0607c7f`；未重新安装 Arch 包验证 `/usr/bin/cosmos` 落盘） |
 | P2-5 通知摘要 / 日报（默认关闭的可选每日/每周只读摘要） | 已完成并本地验证（`1ff2dd9`；仅应用前台运行时按计划生成，未在真实桌面通知服务上验证投递） |
 | P2-6 B3 自动更新白名单 | 已完成并本地验证（`1de4aaf`；未在真实 GUI 中驱动真实自动更新全链路，未在真实桌面窗口截图检查） |
-| P2-7 AppImage 安全替换 | 待开始 |
+| P2-7 AppImage 安全替换 | 已完成并本地验证（`743a263`；核心原子替换 / 校验 / 回滚有测试覆盖，未在真机对真实 AppImage 执行网络下载与替换） |
 | 暂不做 / 后续：Snap / Homebrew / Nix、源码构建自动更新、fwupd、AUR 内置构建、通用回滚 | 后续按需 |
 
 ## 完成记录
+
+### 2026-12-29 22:04 · P2-7 AppImage 安全替换（提交 `743a263`）
+
+- **改动文件**
+  - 新增 `src/core/appimage/CMakeLists.txt`、`src/core/appimage/appimage_replace.hpp`、`src/core/appimage/appimage_replace.cpp`、`src/core/appimage/appimage_replace_tests.cpp`
+  - 修改 `src/core/desktop/desktop_update_source.hpp`、`src/core/desktop/desktop_update_source.cpp`、`src/core/desktop/desktop_update_source_tests.cpp`、`src/qtquick/CMakeLists.txt`、`src/qtquick/main.cpp`、`src/qtquick/Main.qml`、`tests/qtquick_test_main.cpp`、`tests/qml/tst_main_window_interactions.qml`
+- **做了什么**
+  - 新增 `appimage_replace` 核心模块（Qt6::Core，fail-closed、不执行 AppImage）：
+    - 替换请求严格校验：仅 `source_kind=appimage-gh-releases-zsync`、`check_state/relation=candidate`、精确版本 / 资产名 / 资产大小（>0 且 ≤1 GiB）/ SHA-256（64 位十六进制或 `sha256:<hex>`）；下载地址必须为 HTTPS `github.com/<owner>/<repo>/releases/download/<tag>/<asset>`，无用户信息 / 查询串 / 片段且 owner/repo/asset 与检查记录完全一致。
+    - 目标路径安全校验：必须是规范绝对路径；拒绝 `/usr`、`/opt`、`/etc`、`/var`、`/bin`、`/sbin`、`/lib*`、`/boot`、`/root`、`/proc`、`/sys`、`/dev`、`/run`、`/snap`、`/nix`、`/lost+found` 等受保护系统目录；目标必须是当前用户拥有的普通文件、非符号链接、硬链接数 1、非空；父目录必须是当前用户拥有的真实目录且不允许组 / 其他用户写入（系统级或 root 拥有目标一律阻止，不绕过系统级人工确认）。
+    - 下载文件校验 `verify_downloaded_appimage`：位于目标目录内的普通暂存文件、当前用户所有、硬链接数 1；大小与 SHA-256 必须匹配；必须识别为 AppImage 且 `.upd_info` 为受支持的 `gh-releases-zsync`，owner/repo 与资产模式均与检查记录同源。
+    - 原子替换 `replace_appimage_file`：暂存文件权限固定 0700（不继承旧文件权限位 / 扩展属性）；旧文件先原子重命名到同目录隐藏备份 `.<name>.cosmos-backup-...`；fsync 目录；暂存文件原子重命名为目标；再次 fsync 并核验新目标大小 / SHA-256；任何步骤失败均尝试恢复旧版，无法恢复时保留备份路径并如实报错，不宣称成功。
+    - 显式回滚 `rollback_appimage_file`：仅接受本应用生成的备份文件名与同目录备份；要求当前目标 SHA-256 等于替换记录的新哈希、备份 SHA-256 等于旧哈希；原子恢复旧版、核验旧哈希、设置 0700 并清理回滚暂存文件；哈希不一致或备份异常一律拒绝且不改动文件。
+  - 扩展 `desktop_update_source`：解析 GitHub Releases API 资产 `digest` 字段的 `sha256:<64hex>` 为 `matched_asset_sha256`（非法或缺失保持为空）；只读检查记录新增持久化 `matchedAssetSize` 与 `matchedAssetSha256`。
+  - GUI 模型集成（`src/qtquick/main.cpp`）：
+    - 新增属性 `appImageReplacePreview`、`appImageReplacePending`、`appImageReplaceStatus`、`appImageReplaceBusy`、`appImageReplaceRecords`。
+    - 预览 `buildAppImageReplacePreview` 仅在以下条件满足时可准备：选中唯一 `xdg-desktop` 记录、`desktopUpdateKind=appimage-gh-releases-zsync` 且有 `appImagePath`、存在匹配该实例 / 来源坐标 / 资产模式的候选检查记录、检查记录已装版本与当前版本一致、请求与目标路径校验通过、统一任务队列无同目标 / 同资源活动任务、该检查记录未被已完成的替换消费；缺失候选记录、缺失 SHA-256 摘要、系统路径、来源不一致等均返回阻断原因（保持只读）。
+    - `prepareAppImageReplacement()` 只保存待确认计划并提示，不下载不替换；`cancelAppImageReplacement()` 清除待确认计划（执行中不可取消）；`confirmAppImageReplacement()` 重新计算预览并核对实例 / 检查 ID / 目标 / 来源 / 资产名 / URL / SHA-256 / 大小 / 版本等未变化后才开始：在目标目录创建 0600 `NewOnly` 暂存文件，HTTPS 手动重定向最多 5 次且仅允许 `github.com`（重新按资产 URL 校验）、`objects.githubusercontent.com`、`release-assets.githubusercontent.com`；不发送 cookie / auth；120 秒超时；流式写入并严格限制不超过预期大小；完成后校验大小 / SHA-256 / `.upd_info` 同源，再调用核心原子替换。
+    - 成功 / 失败 / 自动恢复旧版均写入 `appimage-replacements.json`（AppDataLocation，QSaveFile 原子写 + 0600；加载时超过 1 MiB、非 JSON 对象或缺少 records 数组 fail-closed 不加载不覆盖）；记录包含替换 ID、实例、检查 ID、目标、备份路径、来源、资产名 / 大小 / SHA-256、版本、新旧哈希与大小、新权限 0700、`verifiedByHash` / `verifiedByUpdinfo`、状态与时间；成功后触发本机重新扫描。下载失败、校验失败、替换失败或自动回滚均保留历史并清理暂存文件，目标未改动或已恢复旧版。
+    - `rollbackAppImageReplacement(replacementId)` 仅对状态为 `replaced` 的记录执行，调用核心校验新旧哈希与备份路径后恢复旧版，更新记录为 `rolled_back` 并触发本机重新扫描；失败记录错误但不改状态。记录 getter 动态附加 `backupAvailable` / `rollbackAvailable`。
+    - `--self-test` 新增 `appImageReplaceSelfCheck`（摘要解析、受保护路径、下载 URL 校验、请求校验拒绝缺失摘要 / 系统目标 / 非 gh-releases-zsync），输出 `AppImage replacement self-check passed`（失败位 268435456）。
+  - `Main.qml`：在详情「更新计划」页为带 `appImagePath` 的 `xdg-desktop` 实例新增「AppImage 安全替换（显式确认）」面板：状态、目标路径、资产名 / 大小 / 版本、SHA-256（缺失时显示保持只读）、阻断 / 就绪原因、准备按钮（仅 `canPrepare=true` 且非扫描 / 非执行中可用）、按哈希核验的恢复旧版按钮（仅存在可回滚备份记录时可见）、状态文本、最近替换记录与边界声明；新增确认对话框 `appImageReplaceDialog`，显示目标、版本 / 来源 / 资产 / 大小、SHA-256 与完整边界说明（0700 不继承旧权限、备份保留、不执行 AppImage、不授予 B3、不绕过系统级人工确认），只有点击「确认下载并安全替换」才调用 `confirmAppImageReplacement()`，取消调用 `cancelAppImageReplacement()`。只读检查面板与既有测试契约保持不变。
+  - `tests/qtquick_test_main.cpp` 新增 AppImage 替换 stub（预览阻断 / 就绪、准备 / 取消 / 确认 / 回滚调用计数与替换记录）；`tests/qml/tst_main_window_interactions.qml` 新增 `test_appimage_safe_replacement_requires_prepare_and_confirmation`。
+- **验证**
+  - 核心模块：独立构建 `/var/tmp/cosmos-appimage-test` 并运行 `appimage_replace_tests` 全部通过（`appimage_replace_tests: all checks passed`，覆盖请求 / URL / 摘要 / 受保护路径校验、符号链接 / 硬链接 / 组可写父目录拒绝、下载文件大小 / 哈希 / 非 AppImage / 不同源 / 不同目录 / 符号链接拒绝、原子替换成功且新文件 0700 不继承旧 0777、备份内容与路径、显式回滚恢复旧版并清理临时文件、哈希不符 / 非法备份路径拒绝回滚、校验失败与目录不可写时保留旧版且不留备份）；独立构建 `/var/tmp/cosmos-desktop-test` 并运行 `desktop_update_source_tests` 全部通过（含 digest 解析与非法摘要）；主构建 `ctest -R '^(appimage_replace_tests|desktop_update_source_tests|auto_update_whitelist_tests)$'` 3/3 通过。
+  - 主应用构建 `/var/tmp/cosmos-build` 目标 `cosmos_software_version_manager` EXIT=0，无编译警告。
+  - QML：新增 `MainWindowInteractions::test_appimage_safe_replacement_requires_prepare_and_confirmation` 通过（无候选检查记录时准备按钮禁用且显示只读检查原因；边界声明含「不绕过系统级」与「0700」；就绪后点击准备只保存待确认计划并打开确认对话框；对话框显示目标 / SHA-256 / 权限与边界；取消不确认、不产生记录；再次准备并确认后产生 `replaced` 记录与「已安全替换」状态；回滚按钮出现，点击后记录变为 `rolled_back` 且状态为「已回滚」；桌面更新检查 / 手动检查 / pacman 确认 / 执行计数均未变化）。
+  - 相关既有 QML 回归批量通过（12 passed，0 failed）：`test_appimage_safe_replacement_requires_prepare_and_confirmation`、`test_desktop_update_source_panel_is_read_only_and_requires_plan`、`test_all_five_detail_tabs_receive_real_clicks`、`test_detail_panel_switches_to_full_page_without_losing_controls`、`test_notification_digest_card_default_off_and_manual_actions`、`test_auto_update_whitelist_default_off_and_management`、`test_lazy_pages_load_on_first_visit_and_stay_alive`、`test_recovery_diagnostics_four_blocks_are_read_only`、`test_settings_only_policy_projection_is_deferred_on_homepage`、`test_workbench_notification_entry_opens_existing_history_without_checking`。
+  - `--self-test`：`AppImage replacement self-check passed`、`Auto-update whitelist self-check passed`、`Notification digest self-check passed`；既有 6 项环境相关失败项不变。
+  - 隔离 XDG 离屏真实应用冒烟 15s：加载 `Main.qml`，只读扫描 1313 pacman 包 / 4 npm 全局包 / 76 桌面入口 / 0 errors，无 QML 报错 / Binding loop。
+  - 损坏 `appimage-replacements.json` 启动 8s：文件 SHA-256 前后一致（未覆盖），无 QML 报错。
+  - 未验证边界：未在真机对真实 AppImage 执行一次真实 GitHub Releases 下载 + 替换（不以系统更新或替换真实软件作为测试；核心下载后校验 / 原子替换 / 自动恢复 / 显式回滚由合成 ELF AppImage 夹具单测覆盖，模型网络下载与重定向链路由代码审查 + QML stub 测试覆盖，未做真实联网端到端）；真实 GitHub 资产若 API 未提供 `digest: sha256:...` 摘要会按 fail-closed 保持只读阻止替换（需重新检查且 API 返回摘要后才可用）；替换采用同路径原子覆盖，保留原文件名，桌面入口版本启发式仍可能从旧文件名读取旧版本号，替换记录以 SHA-256 / `.upd_info` 与 `latestVersion` 证明已替换（不改写桌面入口、不改名文件以避免系统 / 桌面文件副作用）；未做真实桌面窗口截图检查；CI 仍只覆盖 flatpak 核心，不编译 appimage / desktop / GUI。
+- **当时进度**：P2 第 7 项完成，P2 全部 7 项完成；剩余 P1-4 真实事务 GUI 输入框链路复测（等下次真实系统更新）及非开发 / 待产品确认项。
 
 ### 2026-12-29 21:43 · P2-6 B3 自动更新白名单（提交 `1de4aaf`）
 
