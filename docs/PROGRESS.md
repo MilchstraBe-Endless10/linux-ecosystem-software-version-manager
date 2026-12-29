@@ -2,7 +2,7 @@
 
 本文件记录每一项已完成的工作、改动内容、验证证据、当前进度与下一步。每次完成任务后更新并推送到 GitHub（分支 `codex/frontend-complete-v3`，PR #23）。时间均为 Asia/Shanghai（UTC+8）。
 
-## 当前进度（2026-12-29 18:47）
+## 当前进度（2026-12-29 19:09）
 
 | 阶段 | 状态 |
 |---|---|
@@ -10,12 +10,36 @@
 | PR #23 CI `flatpak-real-cli` 排障与恢复 | 已完成，CI 通过（`f9769f5`） |
 | P1-1 Flatpak 用户范围更新执行 | 已完成并验证（`59d8950`，CI 运行 52497300272 success） |
 | P1-2 AUR 委托 yay/paru 更新 | 已完成并本地验证（`838179c`；未在真机执行真实 AUR 构建安装） |
-| P1-3 桌面入口更新源只读检查（GitHub Releases / AppImage updinfo） | 进行中 |
+| P1-3 桌面入口更新源只读检查（GitHub Releases / AppImage updinfo） | 已完成并本地验证（`0b65114`；未在真实 GUI 中点击检查，真实 GitHub API 解析用本地只读请求验证） |
 | P1-4 真实事务 GUI 输入框链路复测 | 待下次真实系统更新时执行 |
 | P2 统一任务队列、故障恢复诊断增强、页面懒加载 / Main.qml 拆分、性能、无头 CLI 扩展、通知摘要 / 日报、B3 自动更新白名单、AppImage 安全替换 | 待开始 |
 | 暂不做 / 后续：Snap / Homebrew / Nix、源码构建自动更新、fwupd、AUR 内置构建、通用回滚 | 后续按需 |
 
 ## 完成记录
+
+### 2026-12-29 19:09 · P1-3 桌面入口更新源只读检查（提交 `0b65114`）
+
+- **改动文件**
+  - 新增 `src/core/desktop/CMakeLists.txt`、`src/core/desktop/desktop_update_source.hpp`、`src/core/desktop/desktop_update_source.cpp`、`src/core/desktop/desktop_update_source_tests.cpp`
+  - 修改 `src/qtquick/CMakeLists.txt`、`src/qtquick/main.cpp`、`src/qtquick/Main.qml`
+  - 修改 `tests/qtquick_test_main.cpp`、`tests/qml/tst_main_window_interactions.qml`
+- **做了什么**
+  - 新增核心模块 `desktop_update_source`（只读、fail-closed）：
+    - AppImage 检测（扩展名 `.AppImage` 或 ELF 魔数 + `AI\x01`/`AI\x02`）；仅读取 ELF 头 / section 名称表 / `.upd_info` 段（支持 ELF64 与 ELF32 小端；拒绝大端、越界、超大、重复、非 `SHT_PROGBITS`、空段或含 NUL / 不可打印字符的 `.upd_info`）；从不执行 AppImage，也不读取载荷。
+    - 解析 `.upd_info`：仅 `gh-releases-zsync|owner|repo|latest|pattern` 支持只读检查（owner / repo / tag / pattern 严格白名单校验）；指定 tag、`zsync` 直链、`bintray-zsync`、`pling-v1-zsync`、未知类型一律返回 unsupported + 明确原因。
+    - GitHub Releases API：仅生成 `https://api.github.com/repos/<owner>/<repo>/releases/latest`；解析响应时拒绝 draft / prerelease、非法 JSON、缺 tag、超过 1 MiB 的响应；校验并记录匹配资产（glob `*`/`?`，仅 `https://` 下载地址，不下载）；tag 去掉前缀 `v` 后规范化版本，无法比较时返回空版本 + 说明。
+    - 版本比较 `compare_desktop_versions`：数值段比较（`1.10 > 1.9`、`1.2 == 1.2.0`、支持 `v` 前缀与 `+build` 元数据、prerelease 按 semver 语义），无效输入返回 `unknown`。
+  - 桌面入口扫描（`inspectManualDesktopApp`）扩展：检测 AppImage `.upd_info` 与 Electron `app-update.yml`（GitHub provider 需坐标安全校验；generic 地址标注暂不支持）；版本读取补充从 `app-update.yml` 所在目录读取 `package.json` / `app.asar`；桌面记录新增 `desktopUpdateKind/Target/AssetPattern/Detail/AppImagePath` 字段。
+  - GUI 模型新增 `desktopUpdatePlan` / `desktopUpdateStatus` / `desktopUpdateRecords` / `desktopUpdateCheckBusy` 与 `selectDesktopUpdatePlanInstance`、`generateDesktopUpdatePlanForSelectedInstance`、`checkDesktopUpdateSourceForSelectedInstance`：计划只基于当前扫描记录生成；仅显式点击后发起一次 8 秒超时的只读 GET（`Accept: application/vnd.github+json`、`Cache-Control: no-cache`、手动重定向、不携带 cookie / auth、遵守既有 release proxy 设置）；结果区分 `candidate` / `up_to_date` / `installed_newer` / `unknown` / `timeout` / `rate_limited` / `not_found` / `invalid_release` / `error`，写入 `desktop-updates.json`（最多 50 条，含 `readOnly: true`）。
+  - Main.qml 详情「更新计划」页为 `xdg-desktop` 新增「桌面入口更新源（只读检查）」面板：显示来源类型与已装版本、计划状态、精确 API 地址或阻断原因、资产模式、生成计划按钮、只读检查按钮、检查状态文本与只读边界声明（不下载资产、不替换文件、不执行 AppImage 或安装程序）；原通用「未检查更新」卡片不再覆盖桌面入口。
+- **验证**
+  - 新增 `desktop_update_source_tests`（合成 ELF64/ELF32 `.upd_info` 读取与各类失败、AppImage 检测、`.upd_info` 解析、GitHub 坐标 / URL、latest release JSON 解析、版本比较）全部通过；`ctest -R '^desktop_'` 1/1 通过。
+  - 真实本机文件探针（只读）：3 个真实 AppImage 均识别为 AppImage；Krita 解析为 `zsync`（不支持，明确原因）；Safe Disk Cleaner 解析为 `gh-releases-zsync|cyb3rl00m|safe-disk-cleaner|latest|Safe_Disk_Cleaner-*-x86_64.AppImage.zsync`；Frpc Desktop `.upd_info` 为空（明确原因）。
+  - 真实 GitHub API 只读验证（本地 `curl` GET，未认证）：`cyb3rl00m/safe-disk-cleaner` latest = `v1.1.3`，匹配资产 `Safe_Disk_Cleaner-1.1.3-x86_64.AppImage.zsync`（3200 字节），与已装 1.1.3 比较为 `up_to_date`；`adventdevinc/kudu`（本机 app-update.yml）latest = `v3.17.0`，探针用已装 3.15.0 比较为 `candidate`（3.15.0 由 Python 读取该机 `app.asar` 的 package.json 确认，GUI 侧由 `readManualAppVersion` 从 app-update.yml 同目录 app.asar 读取）。
+  - 新增 QML 交互测试 `MainWindowInteractions::test_desktop_update_source_panel_is_read_only_and_requires_plan` 通过（阻断计划下检查按钮不可用；点击生成按钮不发起查询且保持选中；就绪后显示精确 API 地址与只读边界，点击检查后状态更新）；相关既有测试 `test_aur_delegated_plan_panel_requires_available_plan_and_delegates_to_helper`、`test_all_five_detail_tabs_receive_real_clicks`、`test_detail_panel_switches_to_full_page_without_losing_controls`、`test_home_row_actions_open_existing_detail_without_querying` 全部通过。
+  - GUI 应用构建成功且无编译警告；隔离 XDG 的离屏真实应用启动加载 `Main.qml` 并完成只读扫描（1313 pacman 包、76 个桌面入口、0 errors、无 QML 报错）。
+  - 未验证边界：未在真实 GUI 中实际点击按钮完成一次端到端网络检查（模型网络回调由核心解析 / 版本比较测试与本地真实 API 响应解析验证）；未在真机对 AppImage 执行替换或更新（本项仅只读检查，不做下载 / 替换 / 执行）；当前 GitHub CI 工作流只覆盖 flatpak 核心，不编译 desktop 模块。
+- **当时进度**：P1 第 3 项完成，P1 剩余 P1-4（真实事务 GUI 输入框链路复测，需下次真实系统更新）；下一步进入 P2（统一任务队列等）。
 
 ### 2026-12-29 18:47 · P1-2 AUR 委托 yay/paru 更新（提交 `838179c`）
 
@@ -33,11 +57,6 @@
   - GUI 应用构建成功；隔离 XDG 的离屏真实应用启动加载 `Main.qml` 并完成只读扫描（1313 pacman 包、0 errors、无 QML 报错）。
   - 未在真机执行真实 AUR 构建/安装（不把系统更新当测试）；真实 GUI 面板的 helper 启动链路依赖单元测试与 QML 测试覆盖；当前 GitHub CI 工作流只覆盖 flatpak 核心，不编译 pacman 模块。
 - **当时进度**：P1 第 2 项完成，下一步进入 P1-3 桌面入口更新源只读检查。
-| P1-4 真实事务 GUI 输入框链路复测 | 待下次真实系统更新时执行 |
-| P2 统一任务队列、故障恢复诊断增强、页面懒加载 / Main.qml 拆分、性能、无头 CLI 扩展、通知摘要 / 日报、B3 自动更新白名单、AppImage 安全替换 | 待开始 |
-| 暂不做 / 后续：Snap / Homebrew / Nix、源码构建自动更新、fwupd、AUR 内置构建、通用回滚 | 后续按需 |
-
-## 完成记录
 
 ### 2026-12-29 18:05 · P1-1 Flatpak 用户范围更新执行（提交 `59d8950`）
 
