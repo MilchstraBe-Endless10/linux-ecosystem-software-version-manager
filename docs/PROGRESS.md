@@ -2,7 +2,7 @@
 
 本文件记录每一项已完成的工作、改动内容、验证证据、当前进度与下一步。每次完成任务后更新并推送到 GitHub（分支 `codex/frontend-complete-v3`，PR #23）。时间均为 Asia/Shanghai（UTC+8）。
 
-## 当前进度（2026-12-29 20:38）
+## 当前进度（2026-12-29 20:47）
 
 | 阶段 | 状态 |
 |---|---|
@@ -14,10 +14,30 @@
 | P1-4 真实事务 GUI 输入框链路复测 | 待下次真实系统更新时执行 |
 | P2-1 统一任务队列（排队 / 暂停 / 取消 / R2-N1 重试预算） | 已完成并本地验证（`9ce03c0`；未在真实 GUI 中驱动真实 Agent CLI 更新） |
 | P2-2 故障恢复只读诊断增强（FR-17 四块信息：已知事实 / 尚不确定 / 可执行操作 / 潜在影响） | 已完成并本地验证（`0f99cad`；只读诊断，不做自动回滚，未提供可执行恢复按钮） |
-| P2 其余：页面懒加载 / Main.qml 拆分 / 性能、无头 CLI 扩展、通知摘要 / 日报、B3 自动更新白名单、AppImage 安全替换 | 待开始 |
+| P2-3 页面懒加载 / Main.qml 拆分 / 性能（设置 / 来源 / 洞察与恢复页懒加载；纯逻辑拆入 `logic.js`） | 已完成并本地验证（`ffa3850`；未做全部页面文件级拆分与受控性能基准） |
+| P2 其余：无头 CLI 扩展、通知摘要 / 日报、B3 自动更新白名单、AppImage 安全替换 | 待开始 |
 | 暂不做 / 后续：Snap / Homebrew / Nix、源码构建自动更新、fwupd、AUR 内置构建、通用回滚 | 后续按需 |
 
 ## 完成记录
+
+### 2026-12-29 20:47 · P2-3 页面懒加载 / Main.qml 拆分 / 性能（提交 `ffa3850`）
+
+- **改动文件**
+  - 新增 `src/qtquick/logic.js`
+  - 修改 `src/qtquick/Main.qml`、`src/qtquick/CMakeLists.txt`、`tests/qml/tst_main_window_interactions.qml`
+- **做了什么**
+  - Main.qml 拆分：将 37 个纯格式化 / 标签 / 几何辅助函数与 `wideOrbitGeometry` 常量移入 `src/qtquick/logic.js`（`.pragma library`），Main.qml 保留同名薄封装函数，所有调用点、测试 API 与行为不变；`logic.js` 加入 QML 安装文件清单。Main.qml 从 18041 行降到 17707 行（净减 334 行）。
+  - 页面懒加载：`sourceAdapterCenterPage`（来源与适配器）、`updateCheckPolicyPage`（设置与偏好）、`evidencePage`（系统洞察 + 故障恢复）由启动即实例化改为 `Loader + Component`：
+    - 启动时只有当前路由对应的页面才创建；三页在启动默认工作台路由下均未实例化，由根属性 `lazyPagesInitiallyDeferred` 记录并可验证。
+    - 首次进入才实例化；离开后保留实例仅隐藏（`visible` 跟随当前路由），以保留页面状态并避免在页面自身点击处理中同步销毁页面。
+  - 修复跨页 id 耦合：来源页的 `adapterSearch` 不再被洞察柱状图与 Ctrl+F 直接引用；改为根属性 `adapterSearchClearRevision` 信号清空搜索，Ctrl+F 通过 Loader item 调用 `focusAdapterSearch()`；柱状图点击改为先切换页面再清空搜索。
+  - 未改动正式视觉、布局令牌与主界面样式；`AgentCliPage` 保持常驻（既有测试契约要求隐藏时 `named("agentCliPage")` 仍存在并保留 `activeTab` 等状态）。
+- **验证**
+  - 新增 QML 测试 `MainWindowInteractions::test_lazy_pages_load_on_first_visit_and_stay_alive` 通过：启动时三页均未实例化；首次进入 insights / settings / sources 后 Loader active、item 存在且可见；离开后 Loader 隐藏但 item 保留；再次进入使用同一 item。
+  - 既有相关 QML 测试 30+ 项通过，覆盖：全部页面导航与内容适配、真实控件与宽详情、恢复诊断四块与紧凑历史、洞察柱状图与来源钻取、主题代理与历史校验、Ctrl+F 搜索目标、设置策略投影延迟、来源过滤、本地扫描诊断、批量目标标签、更新检查摘要、三方比较、更新任务页 pacman 预览、桌面更新源面板、AUR 委托面板、五个详情 tab、统一任务队列、运动门控、通知历史、Agent/CLI 懒数据与状态保留。
+  - 真实应用构建成功且无编译警告；`--self-test` 通过（统一任务队列、恢复诊断等 self-check passed；其余 6 项既有环境相关失败项不变）；隔离 XDG 离屏真实应用 15s 冒烟：加载 `Main.qml`、只读扫描 1313 pacman 包 / 76 桌面入口 / 0 errors、无 QML 报错 / ReferenceError / Binding loop；单次冒烟日志 `[ANR-STAGE]` 观测 `model_apply_ms 3`、`model_reset_ms 42`、`persist_notify_ms 114`（仅为单次隔离冒烟观测，不是受控 A/B 基准）。
+  - 未验证边界：`software-list`、`updates`、`agents` 页仍常驻（更新任务页被顶部系统确认对话框直接引用 `updateTasksPage.pacmanPlan` / 校验函数；Agent/CLI 页由既有测试契约要求隐藏时仍存在并保留状态）；未做全部页面的文件级拆分（页面大量依赖 Main.qml 内联组件与布局令牌，避免破坏正式视觉）；未运行完整 `workbench_interaction_tests` 全量（既有 3 项环境失败且全套超时 300 秒），只运行新增与相关用例；未做真实桌面窗口截图对比。
+- **当时进度**：P2 第 3 项完成；P2 剩余无头 CLI 扩展、通知摘要 / 日报、B3 自动更新白名单、AppImage 安全替换。
 
 ### 2026-12-29 20:38 · P2-2 故障恢复只读诊断增强（FR-17）（提交 `0f99cad`）
 
