@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
-project(cosmos_software_version_manager LANGUAGES CXX)
+project(cosmos_software_version_manager VERSION 0.1.0 LANGUAGES CXX)
 include(GNUInstallDirs)
+add_compile_definitions(COSMOS_APP_VERSION="${PROJECT_VERSION}")
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Qml Quick QuickControls2 QuickTest ShaderTools Test)
 find_program(DBUS_RUN_SESSION dbus-run-session REQUIRED)

@@ -1,0 +1,13 @@
+post_install() {
+    systemctl reload dbus.service 2>/dev/null || true
+    echo "cosmos-software-version-manager installed: /usr/bin/cosmos_software_version_manager (GUI/CLI), /usr/bin/pacman_update_worker, system update Broker (D-Bus/Polkit)."
+}
+
+post_upgrade() {
+    post_install
+}
+
+post_remove() {
+    systemctl reload dbus.service 2>/dev/null || true
+    echo "cosmos-software-version-manager removed. User data (~/.local/share/Cosmos, ~/.config/Cosmos) and /var/lib/cosmos-software-version-manager are kept."
+}

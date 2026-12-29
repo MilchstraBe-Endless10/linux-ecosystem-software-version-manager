@@ -5,9 +5,13 @@ pkgdesc="Linux 全生态软件版本管理中心"
 arch=('x86_64')
 url="https://github.com/MilchstraBe-Endless10/linux-ecosystem-software-version-manager"
 license=('custom')
-depends=('qt6-base' 'qt6-declarative' 'qt6-shadertools' 'pacman' 'libalpm' 'polkit' 'dbus')
+depends=('qt6-base' 'qt6-declarative' 'qt6-shadertools' 'qt6-svg' 'pacman' 'polkit' 'dbus')
 makedepends=('cmake' 'pkgconf' 'gcc')
+optdepends=('noto-fonts-cjk: 中文界面字体')
+install=cosmos-software-version-manager.install
+options=('!lto' '!debug')
 source=()
+sha256sums=()
 
 build() {
     cmake -S "$startdir/../src/qtquick" -B build \

@@ -11,7 +11,8 @@ description: 用「Linux 全生态软件版本管理中心」的无头接口检�
 
 ```bash
 COSMOS_BIN="$(command -v cosmos_software_version_manager || true)"
-[ -z "$COSMOS_BIN" ] && COSMOS_BIN=/tmp/cosmos-icon-fix-build/cosmos_software_version_manager
+[ -z "$COSMOS_BIN" ] && [ -x /usr/bin/cosmos_software_version_manager ] && COSMOS_BIN=/usr/bin/cosmos_software_version_manager
+if [ -z "$COSMOS_BIN" ]; then echo "cosmos_software_version_manager 未安装（Arch 包：cosmos-software-version-manager）" >&2; exit 2; fi
 ```
 
 ## 命令
@@ -40,9 +41,10 @@ COSMOS_BIN="$(command -v cosmos_software_version_manager || true)"
 ## 示例
 
 ```bash
-COSMOS_BIN=/tmp/cosmos-icon-fix-build/cosmos_software_version_manager
+COSMOS_BIN=/usr/bin/cosmos_software_version_manager
+"$COSMOS_BIN" --version
 "$COSMOS_BIN" --agent-cli status | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["summary"])'
-"$COSMOS_BIN" --agent-cli update-all --agent-cli-output /tmp/cosmos-cli-update.json
+"$COSMOS_BIN" --agent-cli update-all --agent-cli-output /var/tmp/cosmos-cli-update.json
 ```
 
 ## 规则

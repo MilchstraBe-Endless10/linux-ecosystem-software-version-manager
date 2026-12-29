@@ -141,6 +141,10 @@
 #define COSMOS_WORKSPACE_ROOT "."
 #endif
 
+#ifndef COSMOS_APP_VERSION
+#define COSMOS_APP_VERSION "0.1.0"
+#endif
+
 static QString guiAppQmlDirectory()
 {
     const QString installedDirectory = QDir(QCoreApplication::applicationDirPath())
@@ -26312,6 +26316,10 @@ int main(int argc, char *argv[])
 #endif
 
     for (int argumentIndex = 1; argumentIndex < argc; ++argumentIndex) {
+        if (qstrcmp(argv[argumentIndex], "--version") == 0 || qstrcmp(argv[argumentIndex], "-v") == 0) {
+            std::printf("cosmos_software_version_manager %s\n", COSMOS_APP_VERSION);
+            return 0;
+        }
         if (qstrcmp(argv[argumentIndex], "--agent-cli") == 0) {
             if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
                 qputenv("QT_QPA_PLATFORM", "offscreen");
@@ -26323,6 +26331,7 @@ int main(int argc, char *argv[])
     QGuiApplication app(argc, argv);
     QGuiApplication::setFont(QFont(QStringLiteral("Noto Sans CJK SC"), 10));
     QCoreApplication::setApplicationName(QStringLiteral("cosmos-software-version-manager"));
+    QCoreApplication::setApplicationVersion(QStringLiteral(COSMOS_APP_VERSION));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("Linux 全生态软件版本管理中心"));
     QCoreApplication::setOrganizationName(QStringLiteral("Cosmos"));
 #ifdef COSMOS_SOFTWAREMODEL_BROKER_E2E
@@ -26353,6 +26362,7 @@ int main(int argc, char *argv[])
 
     QCommandLineParser parser;
     parser.addHelpOption();
+    parser.addVersionOption();
     const QCommandLineOption sizeOption(QStringList{QStringLiteral("s"), QStringLiteral("size")},
         QStringLiteral("Window size in logical pixels, WIDTHxHEIGHT."), QStringLiteral("size"));
     const QCommandLineOption fixedSizeHintsOption(QStringLiteral("fixed-size-hints"),
