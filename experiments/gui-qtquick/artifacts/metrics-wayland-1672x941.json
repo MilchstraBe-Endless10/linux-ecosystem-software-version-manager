@@ -1,0 +1,15 @@
+{
+    "average_fps": 58.838031062535954,
+    "duration_seconds": 12.169,
+    "frame_interval_max_ms": 180,
+    "frame_interval_p95_ms": 17,
+    "frame_sample_valid": true,
+    "frame_swaps": 716,
+    "model_build_ms": 9,
+    "peak_resident_memory_kib": 215440,
+    "process_cpu_percent_one_core": 10.5316343742296,
+    "qt_platform": "wayland",
+    "records": 10000,
+    "reduced_motion": false,
+    "stress_scroll": true
+}

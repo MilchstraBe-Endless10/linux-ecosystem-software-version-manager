@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.cosmos.SoftwareVersionManager1
+Exec=@CMAKE_INSTALL_FULL_LIBEXECDIR@/cosmos-software-version-manager/pacman_update_broker
+User=root

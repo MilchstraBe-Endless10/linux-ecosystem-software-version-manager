@@ -1,0 +1,84 @@
+{
+    "actual_window_size_logical": {
+        "height": 1030,
+        "width": 941
+    },
+    "animation_active": true,
+    "average_fps": 54.90320533164075,
+    "capture_size_pixels": {
+        "height": 1030,
+        "width": 941
+    },
+    "compact_navigation": true,
+    "compare_mode": false,
+    "duration_seconds": 3.151,
+    "frame_interval_max_ms": 267,
+    "frame_interval_p95_ms": 18,
+    "frame_interval_p99_ms": 148,
+    "frame_sample_valid": true,
+    "frame_swaps": 173,
+    "model_build_ms": 14,
+    "peak_resident_memory_kib": 134900,
+    "process_cpu_percent_one_core": 78.3405139003491,
+    "qml_window_size_logical": {
+        "height": 1030,
+        "width": 941
+    },
+    "qt_platform": "offscreen",
+    "quick_content_item_size_logical": {
+        "height": 1030,
+        "width": 941
+    },
+    "records": 10000,
+    "reduced_motion": false,
+    "requested_window_size_logical": {
+        "height": 1030,
+        "width": 941
+    },
+    "screen_available_geometry_logical": {
+        "height": 800,
+        "width": 800,
+        "x": 0,
+        "y": 0
+    },
+    "screen_geometry_logical": {
+        "height": 800,
+        "width": 800,
+        "x": 0,
+        "y": 0
+    },
+    "stress_scroll": false,
+    "stress_scroll_animation_active": false,
+    "window_device_pixel_ratio": 1,
+    "window_geometry_events": [
+        {
+            "elapsed_ms": 0,
+            "exposed": false,
+            "height": 1030,
+            "visible": false,
+            "width": 941,
+            "x": 0,
+            "y": 0
+        },
+        {
+            "elapsed_ms": 1,
+            "exposed": false,
+            "height": 1030,
+            "visible": true,
+            "width": 941,
+            "x": 2,
+            "y": 2
+        },
+        {
+            "elapsed_ms": 1,
+            "exposed": false,
+            "height": 1030,
+            "visible": true,
+            "width": 941,
+            "x": 2,
+            "y": 2
+        }
+    ],
+    "window_is_exposed": true,
+    "window_is_visible": true
+}

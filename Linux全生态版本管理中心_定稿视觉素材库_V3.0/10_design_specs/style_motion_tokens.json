@@ -1,0 +1,82 @@
+{
+  "source": "visual approximation sampled/estimated from approved screenshot, not original design tokens",
+  "baseline_resolution_px": [
+    1672,
+    941
+  ],
+  "theme": "VIS-B bright anime watercolor with translucent light periphery, crisp opaque professional tables and dialogs",
+  "sample_color_candidates": {
+    "main_ink": "#13235F",
+    "secondary_ink": "#6374A0",
+    "accent_indigo": "#5852EF",
+    "accent_violet": "#8C5BFF",
+    "accent_cyan": "#72DDF8",
+    "accent_pink": "#F7B7E7",
+    "mint_good": "#16B77E",
+    "warning": "#FF961C",
+    "danger": "#F05153",
+    "panel_white": "#F8F9FF",
+    "panel_blue": "#E7ECFF",
+    "line_soft": "#CDD6F2"
+  },
+  "typographic_scale_px": {
+    "hero_title": 43,
+    "product_title": 19,
+    "section_title": 15,
+    "body": 13,
+    "table_label": 12,
+    "micro": 10
+  },
+  "radius_estimates_px": {
+    "sidebar_nav": 19,
+    "primary_panel": 26,
+    "row_card": 13,
+    "pill": 999,
+    "main_button": 9
+  },
+  "visual_material": {
+    "backdrop": "bright anime floating city and anime heroine",
+    "panels": "translucent pearl-glass with legibility-preserving white scrim",
+    "glow": "blue/violet/cyan softly luminous gradient boundary",
+    "warning": "keep red/orange status legible"
+  },
+  "animations_requirements_proposal_only": [
+    {
+      "name": "hero_ambient",
+      "intent": "slow breathing glow / subtle parallax on static layers",
+      "duration_ms": "6000-15000",
+      "loop": true
+    },
+    {
+      "name": "orbital_nodes",
+      "intent": "subtle orbital bob and line trails; do not rotate actual text labels",
+      "duration_ms": "5000-14000",
+      "loop": true
+    },
+    {
+      "name": "navigation_active",
+      "intent": "blue-purple aurora sweep and focus ring",
+      "duration_ms": "200-450",
+      "loop": false
+    },
+    {
+      "name": "detail_transition",
+      "intent": "spring-like sliding with retained scroll and focus",
+      "duration_ms": "250-450",
+      "loop": false
+    },
+    {
+      "name": "status_change",
+      "intent": "clear state transition with text/icon, not color only",
+      "duration_ms": "160-350",
+      "loop": false
+    },
+    {
+      "name": "reduce_motion",
+      "intent": "completely disable parallax, particle loops and unnecessary movement, static UI fully operational",
+      "duration_ms": 0,
+      "loop": false
+    }
+  ],
+  "warning": "All durations are candidate design values. Images are static: no animation source data can be extracted."
+}

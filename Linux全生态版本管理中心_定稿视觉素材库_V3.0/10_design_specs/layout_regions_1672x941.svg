@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1672" height="941" viewBox="0 0 1672 941">
+<style>rect.region{fill:none;stroke:#8e40ff;stroke-width:2} text{font:14px sans-serif;fill:#120c36;paint-order:stroke;stroke:white;stroke-width:3}</style>
+<rect class="region" x="0" y="0" width="1672" height="941"/><text x="5" y="17">region_entire_canvas</text>
+<rect class="region" x="0" y="0" width="259" height="941"/><text x="5" y="17">region_left_sidebar</text>
+<rect class="region" x="257" y="0" width="871" height="628"/><text x="262" y="17">region_workbench_header_and_scene</text>
+<rect class="region" x="1128" y="81" width="506" height="540"/><text x="1133" y="98">region_main_right_detail</text>
+<rect class="region" x="274" y="627" width="1360" height="280"/><text x="279" y="644">region_software_catalogue</text>
+<rect class="region" x="1055" y="3" width="489" height="59"/><text x="1060" y="20">region_top_right_system_status</text>
+<rect class="region" x="14" y="720" width="245" height="187"/><text x="19" y="737">region_sidebar_system_health</text>
+</svg>

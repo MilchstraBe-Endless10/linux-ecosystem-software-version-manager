@@ -1,0 +1,207 @@
+﻿id,中文名称,分组,asset,x,y,width,height,保真度,备注
+region_entire_canvas,全屏像素参考,01_screen_regions,01_screen_regions/region_entire_canvas.png,0,0,1672,941,screenshot_pixels,来自定稿截图的精确复合像素区域；不是原生独立图层。
+region_left_sidebar,左侧主导航整体,01_screen_regions,01_screen_regions/region_left_sidebar.png,0,0,259,941,screenshot_pixels,来自定稿截图的精确复合像素区域；不是原生独立图层。
+region_workbench_header_and_scene,版本中枢主视觉与场景（含文字和节点）,01_screen_regions,01_screen_regions/region_workbench_header_and_scene.png,257,0,871,628,screenshot_pixels,来自定稿截图的精确复合像素区域；不是原生独立图层。
+region_main_right_detail,Claude Code 详情模块,01_screen_regions,01_screen_regions/region_main_right_detail.png,1128,81,506,540,screenshot_pixels,来自定稿截图的精确复合像素区域；不是原生独立图层。
+region_software_catalogue,底部软件清单组件,01_screen_regions,01_screen_regions/region_software_catalogue.png,274,627,1360,280,screenshot_pixels,来自定稿截图的精确复合像素区域；不是原生独立图层。
+region_top_right_system_status,顶栏状态组,01_screen_regions,01_screen_regions/region_top_right_system_status.png,1055,3,489,59,screenshot_pixels,来自定稿截图的精确复合像素区域；不是原生独立图层。
+region_sidebar_system_health,侧栏健康卡片,01_screen_regions,01_screen_regions/region_sidebar_system_health.png,14,720,245,187,screenshot_pixels,来自定稿截图的精确复合像素区域；不是原生独立图层。
+background_hero_visible_composite,主场景可见画面（包含文字与轨道，不能作为干净背景）,12_backgrounds,12_backgrounds/background_hero_visible_composite.png,258,0,870,627,screenshot_pixels,仅可见局部裁切，人物/风景受 UI 或轨道部分遮挡，不具备无损补全能力。
+background_left_edge_flowers,左侧花卉山景,12_backgrounds,12_backgrounds/background_left_edge_flowers.png,0,570,257,149,screenshot_pixels,仅可见局部裁切，人物/风景受 UI 或轨道部分遮挡，不具备无损补全能力。
+background_hero_sky_corner,天空建筑局部,12_backgrounds,12_backgrounds/background_hero_sky_corner.png,750,0,375,80,screenshot_pixels,仅可见局部裁切，人物/风景受 UI 或轨道部分遮挡，不具备无损补全能力。
+background_floating_architecture_left,左侧浮空城堡景,12_backgrounds,12_backgrounds/background_floating_architecture_left.png,258,221,377,297,screenshot_pixels,仅可见局部裁切，人物/风景受 UI 或轨道部分遮挡，不具备无损补全能力。
+background_waterfalls_canyon,瀑布峡谷景,12_backgrounds,12_backgrounds/background_waterfalls_canyon.png,259,251,457,239,screenshot_pixels,仅可见局部裁切，人物/风景受 UI 或轨道部分遮挡，不具备无损补全能力。
+background_balcony_cat,阳台与白猫场景（部分遮挡）,12_backgrounds,12_backgrounds/background_balcony_cat.png,260,490,378,137,screenshot_pixels,仅可见局部裁切，人物/风景受 UI 或轨道部分遮挡，不具备无损补全能力。
+background_right_bloom_detail,右侧浅粉花瓣背景局部,12_backgrounds,12_backgrounds/background_right_bloom_detail.png,1573,610,99,331,screenshot_pixels,仅可见局部裁切，人物/风景受 UI 或轨道部分遮挡，不具备无损补全能力。
+background_lower_margin_wallpaper,底部露出壁纸条带,12_backgrounds,12_backgrounds/background_lower_margin_wallpaper.png,265,908,1368,33,screenshot_pixels,仅可见局部裁切，人物/风景受 UI 或轨道部分遮挡，不具备无损补全能力。
+art_heroine_visible,银发动漫角色及周围场景（有覆盖物）,04_hero_art,04_hero_art/art_heroine_visible.png,668,75,459,551,screenshot_pixels,精确截图裁剪；复杂人物未获得原始透明图层，不能直接作为干净透明前景。
+art_heroine_face_detail,少女面部与发饰局部,04_hero_art,04_hero_art/art_heroine_face_detail.png,787,96,210,214,screenshot_pixels,精确截图裁剪；复杂人物未获得原始透明图层，不能直接作为干净透明前景。
+art_heroine_hair_petals,少女长发与花瓣局部,04_hero_art,04_hero_art/art_heroine_hair_petals.png,938,120,189,386,screenshot_pixels,精确截图裁剪；复杂人物未获得原始透明图层，不能直接作为干净透明前景。
+art_cat_visible,阳台白猫（部分遮挡）,04_hero_art,04_hero_art/art_cat_visible.png,353,499,159,123,screenshot_pixels,精确截图裁剪；复杂人物未获得原始透明图层，不能直接作为干净透明前景。
+art_butterfly_hand,手中蝴蝶与魔法光效,04_hero_art,04_hero_art/art_butterfly_hand.png,673,209,120,110,screenshot_pixels,精确截图裁剪；复杂人物未获得原始透明图层，不能直接作为干净透明前景。
+art_nearby_cherry_tree,近景樱花与粉色花瓣,04_hero_art,04_hero_art/art_nearby_cherry_tree.png,333,381,155,126,screenshot_pixels,精确截图裁剪；复杂人物未获得原始透明图层，不能直接作为干净透明前景。
+art_floating_islands,远处浮岛群,04_hero_art,04_hero_art/art_floating_islands.png,258,179,410,254,screenshot_pixels,精确截图裁剪；复杂人物未获得原始透明图层，不能直接作为干净透明前景。
+nav_brand_lockup,品牌图标与中文名称,02_navigation,02_navigation/nav_brand_lockup.png,25,17,198,56,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_brand_icon,品牌方块标志,02_navigation,02_navigation/nav_brand_icon.png,27,22,45,47,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_selected_workbench,工作台激活导航条,02_navigation,02_navigation/nav_selected_workbench.png,26,104,222,59,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_selected_home_icon,工作台首页图标,02_navigation,02_navigation/nav_selected_home_icon.png,45,123,30,26,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_software_list,软件清单导航项,02_navigation,02_navigation/nav_software_list.png,38,179,196,28,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_agent_cli,Agent / CLI 导航项,02_navigation,02_navigation/nav_agent_cli.png,43,238,191,24,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_task_queue,更新任务导航项,02_navigation,02_navigation/nav_task_queue.png,43,291,195,28,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_sources_adapters,来源与适配器导航项,02_navigation,02_navigation/nav_sources_adapters.png,42,347,188,27,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_system_insights,系统洞察导航项,02_navigation,02_navigation/nav_system_insights.png,41,435,170,28,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_failure_recovery,故障恢复导航项,02_navigation,02_navigation/nav_failure_recovery.png,39,488,186,26,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_settings,设置与偏好导航项,02_navigation,02_navigation/nav_settings.png,40,545,185,25,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_nav_separator,导航分组分隔线,02_navigation,02_navigation/nav_nav_separator.png,40,403,190,3,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_health_metric,系统健康百分比与进度条,02_navigation,02_navigation/nav_health_metric.png,27,738,214,55,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_health_network,网络连接状态,02_navigation,02_navigation/nav_health_network.png,37,790,192,27,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_health_storage,存储空间状态,02_navigation,02_navigation/nav_health_storage.png,37,817,192,22,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_health_last_check,最后检查时间,02_navigation,02_navigation/nav_health_last_check.png,37,836,191,25,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_icon_software_list,软件清单图标,08_icons,08_icons/nav_icon_software_list.png,45,179,28,28,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_icon_agent,AI Agent 图标,08_icons,08_icons/nav_icon_agent.png,47,237,26,27,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_icon_tasks,更新任务图标,08_icons,08_icons/nav_icon_tasks.png,45,291,28,28,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_icon_sources,来源与适配器图标,08_icons,08_icons/nav_icon_sources.png,46,349,25,22,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_icon_insights,洞察图标,08_icons,08_icons/nav_icon_insights.png,44,438,30,25,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_icon_recovery,故障恢复图标,08_icons,08_icons/nav_icon_recovery.png,43,491,31,27,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+nav_icon_settings,设置图标,08_icons,08_icons/nav_icon_settings.png,43,545,32,31,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+header_search_box,全局搜索框,03_header,03_header/header_search_box.png,274,14,490,43,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+header_search_icon,搜索图标,03_header,03_header/header_search_icon.png,287,25,30,23,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+header_search_shortcut,搜索快捷键提示,03_header,03_header/header_search_shortcut.png,691,25,57,21,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+header_system_health_top,系统健康好状态,03_header,03_header/header_system_health_top.png,1081,15,91,34,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+header_updates_top,待更新状态,03_header,03_header/header_updates_top.png,1203,15,77,34,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+header_risk_top,风险项状态,03_header,03_header/header_risk_top.png,1314,15,80,34,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+header_tasks_top,运行中任务状态,03_header,03_header/header_tasks_top.png,1428,15,84,34,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+header_avatar_orb,右上角账户圆形按钮,03_header,03_header/header_avatar_orb.png,1588,16,48,45,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+header_page_title,版本中枢主标题,03_header,03_header/header_page_title.png,290,79,200,48,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+header_hero_subtitle,版本中枢说明文案,03_header,03_header/header_hero_subtitle.png,290,133,378,24,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+header_metrics_all,已识别软件指标,03_header,03_header/header_metrics_all.png,288,174,91,48,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+header_metrics_updates,可更新指标,03_header,03_header/header_metrics_updates.png,385,174,94,48,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+header_metrics_jobs,待处理任务指标,03_header,03_header/header_metrics_jobs.png,480,174,87,48,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+header_metrics_sources,来源适配器指标,03_header,03_header/header_metrics_sources.png,567,174,97,48,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+header_hero_next,展开或切换按钮,03_header,03_header/header_hero_next.png,657,172,47,48,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_ai_cube,中心 AI 动态方块与轨道,05_orbital_visualization,05_orbital_visualization/node_ai_cube.png,701,321,175,152,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_cube_focus,中心发光终端立方体,05_orbital_visualization,05_orbital_visualization/node_cube_focus.png,734,360,92,97,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_pacman,pacman 生态节点,05_orbital_visualization,05_orbital_visualization/node_pacman.png,548,316,161,73,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_pacman_icon,Arch 图标光圈,05_orbital_visualization,05_orbital_visualization/node_pacman_icon.png,550,318,82,71,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_flatpak,Flatpak 应用节点,05_orbital_visualization,05_orbital_visualization/node_flatpak.png,442,390,169,70,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_flatpak_icon,Flatpak 图标,05_orbital_visualization,05_orbital_visualization/node_flatpak_icon.png,436,397,75,66,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_npm,npm/pnpm/Bun 管理器节点,05_orbital_visualization,05_orbital_visualization/node_npm.png,499,490,209,75,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_npm_icon,npm 图标,05_orbital_visualization,05_orbital_visualization/node_npm_icon.png,502,490,85,82,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_python_uv,uv/pipx 节点,05_orbital_visualization,05_orbital_visualization/node_python_uv.png,707,520,177,85,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_python_icon,Python 图标,05_orbital_visualization,05_orbital_visualization/node_python_icon.png,709,529,70,71,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_mise,mise 管理器节点,05_orbital_visualization,05_orbital_visualization/node_mise.png,940,403,149,62,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_mise_icon,mise 图标,05_orbital_visualization,05_orbital_visualization/node_mise_icon.png,949,403,70,62,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_sys_tools,系统工具节点,05_orbital_visualization,05_orbital_visualization/node_sys_tools.png,880,450,206,81,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_gear_icon,系统工具齿轮图标,05_orbital_visualization,05_orbital_visualization/node_gear_icon.png,891,457,72,78,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_agent_cli,AI Agent / CLI 类别节点,05_orbital_visualization,05_orbital_visualization/node_agent_cli.png,867,289,227,82,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_agent_icon,终端 Agent 圆形图标,05_orbital_visualization,05_orbital_visualization/node_agent_icon.png,869,294,70,71,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_energy_ring_middle,魔法能量环（复合区域）,05_orbital_visualization,05_orbital_visualization/node_energy_ring_middle.png,512,311,537,284,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_butterfly_glow,蝴蝶光效,05_orbital_visualization,05_orbital_visualization/node_butterfly_glow.png,671,204,81,69,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+node_petal_pink_upper,上方粉色花瓣,05_orbital_visualization,05_orbital_visualization/node_petal_pink_upper.png,622,65,51,50,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_full_card,软件详情面板整体,06_detail_panel,06_detail_panel/detail_full_card.png,1127,81,507,538,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_hero_logo,Claude Code 橙色图标,06_detail_panel,06_detail_panel/detail_hero_logo.png,1151,110,63,64,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_header_text,软件标题、描述与标签,06_detail_panel,06_detail_panel/detail_header_text.png,1222,110,242,62,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_header_update_status,可更新状态,06_detail_panel,06_detail_panel/detail_header_update_status.png,1513,115,71,23,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_header_overflow,三点更多,06_detail_panel,06_detail_panel/detail_header_overflow.png,1588,118,26,23,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_tab_overview,概览标签,06_detail_panel,06_detail_panel/detail_tab_overview.png,1159,202,56,41,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_tab_instances_active,安装实例激活标签,06_detail_panel,06_detail_panel/detail_tab_instances_active.png,1213,202,106,41,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_tab_source,来源与信任标签,06_detail_panel,06_detail_panel/detail_tab_source.png,1327,202,103,41,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_tab_update_plan,更新计划标签,06_detail_panel,06_detail_panel/detail_tab_update_plan.png,1445,202,77,41,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_tab_history,历史与诊断标签,06_detail_panel,06_detail_panel/detail_tab_history.png,1526,202,80,41,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_comparison_header,安装实例比较标题,06_detail_panel,06_detail_panel/detail_comparison_header.png,1150,256,203,32,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_diff_chip,差异优先按钮,06_detail_panel,06_detail_panel/detail_diff_chip.png,1342,258,85,24,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_all_matrix_chip,完整矩阵按钮,06_detail_panel,06_detail_panel/detail_all_matrix_chip.png,1424,257,83,26,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_filter_chip,筛选2及更多,06_detail_panel,06_detail_panel/detail_filter_chip.png,1515,260,94,25,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_instance_npm,npm 全局实例条,06_detail_panel,06_detail_panel/detail_instance_npm.png,1148,293,463,83,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_instance_mise,mise 项目实例条,06_detail_panel,06_detail_panel/detail_instance_mise.png,1148,379,464,80,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_instance_manual,官方手动包实例条,06_detail_panel,06_detail_panel/detail_instance_manual.png,1148,463,463,86,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_instance_npm_icon,npm 图标,06_detail_panel,06_detail_panel/detail_instance_npm_icon.png,1173,314,26,26,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_instance_mise_icon,mise 图标,06_detail_panel,06_detail_panel/detail_instance_mise_icon.png,1173,397,25,28,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_instance_official_icon,官方手动安装图标,06_detail_panel,06_detail_panel/detail_instance_official_icon.png,1171,485,28,28,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_instance_npm_versions,npm 版本对比与路径,06_detail_panel,06_detail_panel/detail_instance_npm_versions.png,1218,321,257,46,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_instance_mise_versions,mise 版本与路径,06_detail_panel,06_detail_panel/detail_instance_mise_versions.png,1219,399,256,46,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_instance_manual_versions,官方包版本与路径,06_detail_panel,06_detail_panel/detail_instance_manual_versions.png,1218,486,251,51,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_toggle_project,项目级安装开关,06_detail_panel,06_detail_panel/detail_toggle_project.png,1491,418,51,27,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_toggle_system,系统级开关,06_detail_panel,06_detail_panel/detail_toggle_system.png,1493,510,55,28,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+detail_full_matrix_link,查看完整比较矩阵链接,06_detail_panel,06_detail_panel/detail_full_matrix_link.png,1150,555,460,46,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+app_icon_claude_code,Claude Code App 图标,08_icons,08_icons/app_icon_claude_code.png,1149,110,66,65,screenshot_pixels,忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。
+app_icon_npm,npm Logo,08_icons,08_icons/app_icon_npm.png,1171,315,28,26,screenshot_pixels,忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。
+app_icon_mise,mise Logo,08_icons,08_icons/app_icon_mise.png,1171,396,27,29,screenshot_pixels,忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。
+app_icon_official_package,官方包 Logo,08_icons,08_icons/app_icon_official_package.png,1170,484,29,30,screenshot_pixels,忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。
+app_icon_catalog_claude,表格 Claude Code 图标,08_icons,08_icons/app_icon_catalog_claude.png,350,707,28,31,screenshot_pixels,忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。
+app_icon_catalog_cursor,Cursor 图标,08_icons,08_icons/app_icon_catalog_cursor.png,351,746,27,30,screenshot_pixels,忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。
+app_icon_catalog_node,Node.js 图标,08_icons,08_icons/app_icon_catalog_node.png,349,780,31,36,screenshot_pixels,忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。
+app_icon_catalog_python,Python 图标,08_icons,08_icons/app_icon_catalog_python.png,349,817,33,36,screenshot_pixels,忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。
+app_icon_catalog_git,Git 图标,08_icons,08_icons/app_icon_catalog_git.png,350,854,31,38,screenshot_pixels,忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。
+app_icon_catalog_npm,表格 npm 来源小图标,08_icons,08_icons/app_icon_catalog_npm.png,799,715,19,19,screenshot_pixels,忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。
+app_icon_catalog_mise,表格 mise 来源小图标,08_icons,08_icons/app_icon_catalog_mise.png,800,788,18,17,screenshot_pixels,忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。
+table_surface,软件清单整体,07_data_table,07_data_table/table_surface.png,274,629,1362,278,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_filter_strip,顶部分类过滤条,07_data_table,07_data_table/table_filter_strip.png,288,631,942,46,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_filter_all,全部软件标签,07_data_table,07_data_table/table_filter_all.png,291,638,129,31,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_filter_updates,可更新标签,07_data_table,07_data_table/table_filter_updates.png,427,641,119,31,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_filter_agent,AI Agent 标签,07_data_table,07_data_table/table_filter_agent.png,550,641,105,31,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_filter_dev,开发工具标签,07_data_table,07_data_table/table_filter_dev.png,666,641,116,31,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_filter_runtime,运行时标签,07_data_table,07_data_table/table_filter_runtime.png,794,641,113,31,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_filter_sys,系统工具标签,07_data_table,07_data_table/table_filter_sys.png,913,641,132,31,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_filter_desktop,桌面应用标签,07_data_table,07_data_table/table_filter_desktop.png,1054,641,121,31,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_sort_button,按更新时间排序按钮,07_data_table,07_data_table/table_sort_button.png,1259,640,173,32,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_view_list,列表视图按钮,07_data_table,07_data_table/table_view_list.png,1438,639,43,31,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_view_grid,网格视图按钮,07_data_table,07_data_table/table_view_grid.png,1480,640,38,32,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_column_settings,列设置按钮,07_data_table,07_data_table/table_column_settings.png,1520,640,116,35,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_header_row,表格列标题,07_data_table,07_data_table/table_header_row.png,288,679,1333,29,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_select_all,全选复选框,07_data_table,07_data_table/table_select_all.png,307,681,22,23,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_row_claude,Claude Code 软件行,07_data_table,07_data_table/table_row_claude.png,292,705,1318,39,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_row_cursor,Cursor 软件行,07_data_table,07_data_table/table_row_cursor.png,292,745,1318,35,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_row_node,Node.js 软件行,07_data_table,07_data_table/table_row_node.png,292,783,1318,37,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_row_python,Python 软件行,07_data_table,07_data_table/table_row_python.png,292,822,1318,31,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+table_row_git,Git 软件行,07_data_table,07_data_table/table_row_git.png,292,857,1318,35,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+cell_claude_select,Claude Code / select,07_data_table,07_data_table/cell_claude_select.png,302,706,34,38,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_claude_name,Claude Code / name,07_data_table,07_data_table/cell_claude_name.png,346,706,198,38,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_claude_installed,Claude Code / installed,07_data_table,07_data_table/cell_claude_installed.png,550,706,111,38,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_claude_available,Claude Code / available,07_data_table,07_data_table/cell_claude_available.png,664,706,126,38,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_claude_source,Claude Code / source,07_data_table,07_data_table/cell_claude_source.png,798,706,104,38,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_claude_instances,Claude Code / instances,07_data_table,07_data_table/cell_claude_instances.png,906,706,153,38,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_claude_status,Claude Code / status,07_data_table,07_data_table/cell_claude_status.png,1063,706,145,38,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_claude_risk,Claude Code / risk,07_data_table,07_data_table/cell_claude_risk.png,1215,706,103,38,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_claude_last_checked,Claude Code / last_checked,07_data_table,07_data_table/cell_claude_last_checked.png,1327,706,133,38,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_claude_actions,Claude Code / actions,07_data_table,07_data_table/cell_claude_actions.png,1463,706,155,38,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+claude_primary_button,Claude Code / primary_button,07_data_table,07_data_table/claude_primary_button.png,1466,710,80,31,screenshot_pixels,
+claude_more_button,Claude Code / more_button,07_data_table,07_data_table/claude_more_button.png,1556,710,54,31,screenshot_pixels,
+cell_cursor_select,Cursor / select,07_data_table,07_data_table/cell_cursor_select.png,302,744,34,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_cursor_name,Cursor / name,07_data_table,07_data_table/cell_cursor_name.png,346,744,198,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_cursor_installed,Cursor / installed,07_data_table,07_data_table/cell_cursor_installed.png,550,744,111,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_cursor_available,Cursor / available,07_data_table,07_data_table/cell_cursor_available.png,664,744,126,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_cursor_source,Cursor / source,07_data_table,07_data_table/cell_cursor_source.png,798,744,104,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_cursor_instances,Cursor / instances,07_data_table,07_data_table/cell_cursor_instances.png,906,744,153,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_cursor_status,Cursor / status,07_data_table,07_data_table/cell_cursor_status.png,1063,744,145,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_cursor_risk,Cursor / risk,07_data_table,07_data_table/cell_cursor_risk.png,1215,744,103,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_cursor_last_checked,Cursor / last_checked,07_data_table,07_data_table/cell_cursor_last_checked.png,1327,744,133,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_cursor_actions,Cursor / actions,07_data_table,07_data_table/cell_cursor_actions.png,1463,744,155,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cursor_primary_button,Cursor / primary_button,07_data_table,07_data_table/cursor_primary_button.png,1466,748,80,28,screenshot_pixels,
+cursor_more_button,Cursor / more_button,07_data_table,07_data_table/cursor_more_button.png,1556,748,54,28,screenshot_pixels,
+cell_node_select,Node.js / select,07_data_table,07_data_table/cell_node_select.png,302,781,34,37,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_node_name,Node.js / name,07_data_table,07_data_table/cell_node_name.png,346,781,198,37,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_node_installed,Node.js / installed,07_data_table,07_data_table/cell_node_installed.png,550,781,111,37,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_node_available,Node.js / available,07_data_table,07_data_table/cell_node_available.png,664,781,126,37,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_node_source,Node.js / source,07_data_table,07_data_table/cell_node_source.png,798,781,104,37,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_node_instances,Node.js / instances,07_data_table,07_data_table/cell_node_instances.png,906,781,153,37,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_node_status,Node.js / status,07_data_table,07_data_table/cell_node_status.png,1063,781,145,37,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_node_risk,Node.js / risk,07_data_table,07_data_table/cell_node_risk.png,1215,781,103,37,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_node_last_checked,Node.js / last_checked,07_data_table,07_data_table/cell_node_last_checked.png,1327,781,133,37,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_node_actions,Node.js / actions,07_data_table,07_data_table/cell_node_actions.png,1463,781,155,37,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+node_primary_button,Node.js / primary_button,07_data_table,07_data_table/node_primary_button.png,1466,785,80,30,screenshot_pixels,
+node_more_button,Node.js / more_button,07_data_table,07_data_table/node_more_button.png,1556,785,54,30,screenshot_pixels,
+cell_python_select,Python / select,07_data_table,07_data_table/cell_python_select.png,302,819,34,36,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_python_name,Python / name,07_data_table,07_data_table/cell_python_name.png,346,819,198,36,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_python_installed,Python / installed,07_data_table,07_data_table/cell_python_installed.png,550,819,111,36,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_python_available,Python / available,07_data_table,07_data_table/cell_python_available.png,664,819,126,36,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_python_source,Python / source,07_data_table,07_data_table/cell_python_source.png,798,819,104,36,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_python_instances,Python / instances,07_data_table,07_data_table/cell_python_instances.png,906,819,153,36,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_python_status,Python / status,07_data_table,07_data_table/cell_python_status.png,1063,819,145,36,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_python_risk,Python / risk,07_data_table,07_data_table/cell_python_risk.png,1215,819,103,36,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_python_last_checked,Python / last_checked,07_data_table,07_data_table/cell_python_last_checked.png,1327,819,133,36,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_python_actions,Python / actions,07_data_table,07_data_table/cell_python_actions.png,1463,819,155,36,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+python_primary_button,Python / primary_button,07_data_table,07_data_table/python_primary_button.png,1466,823,80,29,screenshot_pixels,
+python_more_button,Python / more_button,07_data_table,07_data_table/python_more_button.png,1556,823,54,29,screenshot_pixels,
+cell_git_select,Git / select,07_data_table,07_data_table/cell_git_select.png,302,857,34,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_git_name,Git / name,07_data_table,07_data_table/cell_git_name.png,346,857,198,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_git_installed,Git / installed,07_data_table,07_data_table/cell_git_installed.png,550,857,111,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_git_available,Git / available,07_data_table,07_data_table/cell_git_available.png,664,857,126,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_git_source,Git / source,07_data_table,07_data_table/cell_git_source.png,798,857,104,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_git_instances,Git / instances,07_data_table,07_data_table/cell_git_instances.png,906,857,153,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_git_status,Git / status,07_data_table,07_data_table/cell_git_status.png,1063,857,145,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_git_risk,Git / risk,07_data_table,07_data_table/cell_git_risk.png,1215,857,103,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_git_last_checked,Git / last_checked,07_data_table,07_data_table/cell_git_last_checked.png,1327,857,133,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+cell_git_actions,Git / actions,07_data_table,07_data_table/cell_git_actions.png,1463,857,155,35,screenshot_pixels,像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。
+git_primary_button,Git / primary_button,07_data_table,07_data_table/git_primary_button.png,1466,861,80,28,screenshot_pixels,
+git_more_button,Git / more_button,07_data_table,07_data_table/git_more_button.png,1556,861,54,28,screenshot_pixels,
+status_icon_health_good,健康盾牌,08_icons,08_icons/status_icon_health_good.png,1089,23,26,24,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+status_icon_updates,待更新数,08_icons,08_icons/status_icon_updates.png,1219,22,25,24,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+status_icon_risks,风险告警,08_icons,08_icons/status_icon_risks.png,1328,21,27,26,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+status_icon_running,运行任务,08_icons,08_icons/status_icon_running.png,1444,20,27,26,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+status_icon_filter_update,可更新分类图标,08_icons,08_icons/status_icon_filter_update.png,445,647,18,19,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+status_icon_filter_agent,AI Agent 分类图标,08_icons,08_icons/status_icon_filter_agent.png,567,648,16,17,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+status_icon_sort_down,排序下拉,08_icons,08_icons/status_icon_sort_down.png,1380,648,23,12,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+status_icon_view_list,列表视图,08_icons,08_icons/status_icon_view_list.png,1442,646,22,16,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+status_icon_view_grid,网格视图,08_icons,08_icons/status_icon_view_grid.png,1485,646,24,20,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。
+status_icon_columns,列设置图标,08_icons,08_icons/status_icon_columns.png,1530,645,19,23,screenshot_pixels,直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。

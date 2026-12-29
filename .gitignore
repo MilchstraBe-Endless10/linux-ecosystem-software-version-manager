@@ -1,5 +1,7 @@
-# Local agent memory and credentials
+# 本机 DSH 项目记忆与会话状态
 /.dsh-project-memory/
+
+# 本机凭证
 .env
 .env.*
 !.env.example
@@ -16,7 +18,7 @@ credentials.*
 .pypirc
 *.token
 
-# Logs, caches and temporary files
+# 日志与临时文件
 *.log
 *.log.*
 log/
@@ -29,6 +31,8 @@ logs/
 *~
 .DS_Store
 Thumbs.db
+
+# 工具缓存与虚拟环境
 .cache/
 __pycache__/
 *.py[cod]
@@ -39,13 +43,14 @@ venv/
 .ruff_cache/
 node_modules/
 
-# Build products
+# 生成的构建产物
 /build/
 /dist/
 /target/
 out/
 cmake-build-*/
-cmake-build*/
+/src/core/mise/build/
+/src/qtquick/.build-mise-integration/
 CMakeFiles/
 CMakeCache.txt
 *.qmlc
