@@ -61,16 +61,18 @@ def make_runtime(root: Path, env: dict[str, str], repo: Path) -> None:
         f"sdk={RUNTIME_ID}/{arch}/stable\n",
         encoding="utf-8",
     )
-    run(["flatpak", "build-export", "--no-update-summary", "--runtime",
-         str(repo), str(runtime), "stable"], env)
+    for branch in ("stable", "beta"):
+        run(["flatpak", "build-export", "--no-update-summary", "--runtime",
+             str(repo), str(runtime), branch], env)
     # Flatpak 1.18.6 build-init requires the SDK/runtime ref to be installed
-    # before creating an app build directory; 1.18.4 did not. Install the
-    # synthetic runtime from a temporary bootstrap remote, then remove it so
-    # only the HTTP test remote remains configured for the adapter checks.
+    # before creating an app build directory (for each app branch); 1.18.4 did
+    # not. Install both synthetic runtime branches from a temporary bootstrap
+    # remote, then remove it so only the HTTP test remote remains configured.
     run(["flatpak", "build-update-repo", "--no-update-appstream", str(repo)], env)
     bootstrap = "ci-bootstrap"
     run(["flatpak", "remote-add", "--user", "--no-gpg-verify", bootstrap, repo.as_uri()], env)
-    run(["flatpak", "install", "--user", "--assumeyes", bootstrap, f"{RUNTIME_ID}//stable"], env)
+    for branch in ("stable", "beta"):
+        run(["flatpak", "install", "--user", "--assumeyes", bootstrap, f"{RUNTIME_ID}//{branch}"], env)
     run(["flatpak", "remote-delete", "--user", "--force", bootstrap], env)
 
 
