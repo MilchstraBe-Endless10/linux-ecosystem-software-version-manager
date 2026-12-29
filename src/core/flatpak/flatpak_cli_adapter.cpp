@@ -955,7 +955,7 @@ ecosystem::core::ScanSnapshot FlatpakCliAdapter::discover_instances(
     }
 
     for (const auto &installation : named_installations) {
-        if (discovered_named_installations.contains(installation))
+        if (discovered_named_installations.find(installation) != discovered_named_installations.end())
             continue;
         QStringList arguments = flatpakListArguments;
         arguments.push_back(
@@ -1245,7 +1245,7 @@ ecosystem::core::ScanSnapshot FlatpakCliAdapter::discover_candidates(
                 continue;
             }
             const InstalledInstance &instance = *installed->second;
-            if (ambiguousIds.contains(instance.instance_id.value)) {
+            if (ambiguousIds.count(instance.instance_id.value) != 0) {
                 addError(SourceErrorCode::duplicate_identity,
                          "Flatpak remote update matches multiple installed refs", false);
                 continue;
@@ -1347,15 +1347,15 @@ ecosystem::core::ScanSnapshot FlatpakCliAdapter::discover_candidates(
         }
 
         for (const auto *instance : group.instances) {
-            if (cancellationRecorded.contains(instance->instance_id.value))
+            if (cancellationRecorded.count(instance->instance_id.value) != 0)
                 continue;
-            if (ambiguousIds.contains(instance->instance_id.value)) {
+            if (ambiguousIds.count(instance->instance_id.value) != 0) {
                 result.update_checks.push_back({instance->instance_id,
                     UpdateCheckStatus::unavailable, evidenceFor(*instance)});
                 continue;
             }
-            if (!candidateIds.contains(instance->instance_id.value)
-                && !seenUpdateRefs.contains(instance->instance_id.value)) {
+            if (candidateIds.count(instance->instance_id.value) == 0
+                && seenUpdateRefs.count(instance->instance_id.value) == 0) {
                 result.update_checks.push_back({instance->instance_id,
                     UpdateCheckStatus::no_candidate, evidenceFor(*instance)});
             }
