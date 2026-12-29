@@ -63,6 +63,14 @@ def make_runtime(root: Path, env: dict[str, str], repo: Path) -> None:
     )
     run(["flatpak", "build-export", "--no-update-summary", "--runtime",
          str(repo), str(runtime), "stable"], env)
+    # Flatpak 1.18.6 build-init requires the SDK/runtime ref to be installed
+    # before creating an app build directory; 1.18.4 did not. Install the
+    # synthetic runtime from a temporary bootstrap remote, then remove it so
+    # only the HTTP test remote remains configured for the adapter checks.
+    bootstrap = "ci-bootstrap"
+    run(["flatpak", "remote-add", "--user", "--no-gpg-verify", bootstrap, repo.as_uri()], env)
+    run(["flatpak", "install", "--user", "--assumeyes", bootstrap, f"{RUNTIME_ID}//stable"], env)
+    run(["flatpak", "remote-delete", "--user", "--force", bootstrap], env)
 
 
 def make_app(root: Path, env: dict[str, str], repo: Path, branch: str,
