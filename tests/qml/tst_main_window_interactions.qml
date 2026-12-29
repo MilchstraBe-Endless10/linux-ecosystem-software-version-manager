@@ -5464,6 +5464,47 @@ TestCase {
         compare(softwareModel.updateExecutionCallCount, executions)
     }
 
+    function test_lazy_pages_load_on_first_visit_and_stay_alive() {
+        mainWindow.reducedMotion = true
+        resizeMainWindowToActual(1672, 941)
+        verify(mainWindow.lazyPagesInitiallyDeferred,
+               "sources, settings and insights/recovery pages must not be instantiated at startup")
+        const evidenceLoader = named("evidencePageLoader")
+        const settingsLoader = named("updateCheckPolicyPageLoader")
+        const sourcesLoader = named("sourceAdapterCenterPageLoader")
+        mouseClick(named("navItem_insights"))
+        tryCompare(mainWindow, "currentPageId", "insights")
+        tryCompare(evidenceLoader, "active", true)
+        verify(evidenceLoader.item !== null && evidenceLoader.item.visible)
+        verify(evidenceLoader.active)
+        verify(named("ecosystemBars").visible)
+        const evidenceItem = evidenceLoader.item
+        mouseClick(named("navItem_workbench"))
+        tryCompare(mainWindow, "currentPageId", "workbench")
+        tryCompare(evidenceLoader, "visible", false)
+        compare(evidenceLoader.item, evidenceItem, "visited pages stay loaded to keep state")
+        mouseClick(named("navItem_recovery"))
+        tryCompare(mainWindow, "currentPageId", "recovery")
+        tryCompare(evidenceLoader, "visible", true)
+        compare(evidenceLoader.item, evidenceItem)
+        mouseClick(named("navItem_settings"))
+        tryCompare(mainWindow, "currentPageId", "settings")
+        tryCompare(settingsLoader, "active", true)
+        verify(settingsLoader.item !== null && settingsLoader.item.visible)
+        verify(named("settingsDenseRows").visible)
+        mouseClick(named("navItem_sources"))
+        tryCompare(mainWindow, "currentPageId", "sources")
+        tryCompare(sourcesLoader, "active", true)
+        verify(sourcesLoader.item !== null && sourcesLoader.item.visible)
+        verify(named("sourceAdapterCenterPage").visible)
+        verify(waitForPolish(mainWindow.contentItem))
+        mouseClick(named("navItem_workbench"))
+        tryCompare(mainWindow, "currentPageId", "workbench")
+        tryCompare(sourcesLoader, "visible", false)
+        tryCompare(settingsLoader, "visible", false)
+        tryCompare(evidenceLoader, "visible", false)
+    }
+
     function test_recovery_diagnostics_four_blocks_are_read_only() {
         mainWindow.reducedMotion = true
         resizeMainWindowToActual(1672, 941)

@@ -379,6 +379,7 @@ install(FILES
     Main.qml
     WorkbenchLayoutStore.qml
     WorkbenchOrbitNode.qml
+    logic.js
     DESTINATION "${COSMOS_GUI_QML_INSTALL_DIR}")
 # Keep the installed asset bundle tied to QML's current static and dynamic
 # references. Candidate and retired source assets stay in the workspace for
