@@ -2,7 +2,7 @@
 
 本文件记录每一项已完成的工作、改动内容、验证证据、当前进度与下一步。每次完成任务后更新并推送到 GitHub（分支 `codex/frontend-complete-v3`，PR #23）。时间均为 Asia/Shanghai（UTC+8）。
 
-## 当前进度（2026-12-29 20:47）
+## 当前进度（2026-12-29 20:54）
 
 | 阶段 | 状态 |
 |---|---|
@@ -15,10 +15,36 @@
 | P2-1 统一任务队列（排队 / 暂停 / 取消 / R2-N1 重试预算） | 已完成并本地验证（`9ce03c0`；未在真实 GUI 中驱动真实 Agent CLI 更新） |
 | P2-2 故障恢复只读诊断增强（FR-17 四块信息：已知事实 / 尚不确定 / 可执行操作 / 潜在影响） | 已完成并本地验证（`0f99cad`；只读诊断，不做自动回滚，未提供可执行恢复按钮） |
 | P2-3 页面懒加载 / Main.qml 拆分 / 性能（设置 / 来源 / 洞察与恢复页懒加载；纯逻辑拆入 `logic.js`） | 已完成并本地验证（`ffa3850`；未做全部页面文件级拆分与受控性能基准） |
-| P2 其余：无头 CLI 扩展、通知摘要 / 日报、B3 自动更新白名单、AppImage 安全替换 | 待开始 |
+| P2-4 无头 CLI 扩展（统一只读 `--cli status / queue / recovery` 与 `cosmos` 启动器） | 已完成并本地验证（`0607c7f`；未重新安装 Arch 包验证 `/usr/bin/cosmos` 落盘） |
+| P2 其余：通知摘要 / 日报、B3 自动更新白名单、AppImage 安全替换 | 待开始 |
 | 暂不做 / 后续：Snap / Homebrew / Nix、源码构建自动更新、fwupd、AUR 内置构建、通用回滚 | 后续按需 |
 
 ## 完成记录
+
+### 2026-12-29 20:54 · P2-4 无头 CLI 扩展（提交 `0607c7f`）
+
+- **改动文件**
+  - 新增 `packaging/cosmos`
+  - 修改 `src/qtquick/main.cpp`、`src/qtquick/CMakeLists.txt`、`packaging/audit-install.sh`、`.agents/skills/cosmos-cli-update/SKILL.md`
+- **做了什么**
+  - 新增统一只读无头接口 `--cli <action>`（`--cli-output <path>` 可另存 JSON，schema `cosmos.cli.v1`）；argv 检测到 `--cli` 时未设置 `QT_QPA_PLATFORM` 自动使用 offscreen，无需图形会话：
+    - `status`：离线只读本地清单扫描（不联网），输出 `scanStatus` / `scanDurationMs` / 来源错误、不可用、未安装计数 / `instanceCount` / 按管理器排序的 `managers` 计数；附带只读 `task-queue.json` 摘要（`available` / `state` / `paused` / `counts`）；明确 `readOnly: true`、`networkUsed: false`、`writesSystem: false`，不提供系统级执行入口。
+    - `queue`：只读加载 `task-queue.json`（上限 4 MiB，`QJsonDocument` + `TaskQueue::from_json` fail-closed），输出 `paused`、`maxConcurrentReadOnly`、R2-N1 `retryBudget`、`counts`、`tasks`（标题 / 目标 / 错误 / 详情经 URL 脱敏）、最近 20 条 `audit`；不派发、不暂停、不取消、不写文件；文件损坏 `ok: false` 退出 1；缺失时 `ok: true` + `state: missing`。
+    - `recovery`：从持久化任务队列的 `state_unknown` / `failed` / `waiting_retry` 任务生成 FR-17 四块只读诊断（复用 `recovery_diagnostics` 核心），输出 `subjects[]`：`kind` / `kindLabel` / `stateLabel` / `failureStageLabel` / `errorDetail` / `readOnly: true` / `autoRollback: false` / `hasExecutableRecovery: false` / `knownFacts` / `uncertainties` / `potentialImpacts` / `actions`（六字段齐全且 `executable: false`）/ `logLines`；队列损坏 `ok: false` 退出 1，缺失时 `subjects: []` 且 `queueAvailable: false`。
+  - 新增 `cosmos` 启动器（`packaging/cosmos`）：`cosmos status|queue|recovery` → `--cli ...`，`cosmos agent-cli ...` → `--agent-cli ...`，支持 `--help` / `--version` 与 `COSMOS_BIN` 覆盖；CMake `install(PROGRAMS ../../packaging/cosmos DESTINATION bin)`；`audit-install.sh` 允许 `/usr/bin/cosmos` 并检查其 755 权限与 `$QML_DIR/logic.js` 644 权限。
+  - 更新 `.agents/skills/cosmos-cli-update/SKILL.md`：新增统一只读命令表（`cosmos status` / `queue` / `recovery` / `agent-cli`）与只读边界说明；原有 `--agent-cli` 直接调用方式保留。
+  - 不开放 pacman / flatpak / AUR 等系统级执行入口（遵守 PRD 约束）。
+- **验证**
+  - 构造隔离 XDG 与 fixture `task-queue.json`（`state_unknown` 写任务 + `failed` 写任务 + `succeeded` 只读任务 + 带 `token=` 的 audit/detail）：
+    - `--cli queue` 退出 0：`schema=cosmos.cli.v1`、`ok=true`、`readOnly=true`、`state=ok`、`paused=false`、`counts` 中 `stateUnknown=1` / `failed=1` / `succeeded=1`、`tasks=3`、`audit=1` 且 URL query 已去除、`retryBudget` 3/2/0；`task-queue.json` SHA-256 前后不变。
+    - `--cli recovery` 退出 0：`ok=true`、`readOnly=true`、`autoRollback=false`、`hasExecutableRecovery=false`、`subjectCount=2`（`task-1 interrupted_state_unknown`、`task-2 write_failed`）；每个 subject 四块齐全、`actions=3` 均 `executable=false` 且六字段齐全（task-1 facts 11 / uncertainties 4 / impacts 2；task-2 facts 11 / uncertainties 2 / impacts 1）；detail 中 URL query 已脱敏。
+    - `--cli status` 退出 0：离线扫描 `instanceCount=1318`（pacman 1313 / npm 4 / xdg-desktop 1）、`scanStatus=部分清单 · 1 项来源不可用`、`sourceErrorCount=0` / `sourceUnavailableCount=1` / `sourceNotInstalledCount=4`、`networkUsed=false`、`writesSystem=false`、`taskQueue.state=ok`。
+    - `--cli queue --cli-output <path>` stdout 与写入文件逐字节一致；未知动作退出 2 且 `ok=false` 提示支持 `status / queue / recovery`。
+    - 损坏 `task-queue.json`：`queue` / `recovery` 均退出 1、`ok=false`、`state` / `queueState=unreadable` 并提示未恢复任何任务；缺失文件：`queue` 退出 0 `available=false` `state=missing`，`recovery` 退出 0 `queueAvailable=false` `subjectCount=0`。
+    - `packaging/cosmos` 启动器：`--version` 输出 `cosmos_software_version_manager 0.1.0`；`queue` 正常转发；空参数退出 2 并打印用法；`cosmos agent-cli status` 转发 `--agent-cli status` 退出 0（`schema=cosmos.agent-cli.v1`、`summary.total=4`）。
+  - 应用构建 EXIT=0 无编译警告；`--self-test` 通过（统一任务队列、恢复诊断等 self-check passed；既有 6 项环境相关失败项不变）；隔离 XDG 离屏真实应用 15s 冒烟无 QML 报错、只读扫描 1313 pacman 包 / 76 桌面入口 / 0 errors。
+  - 未验证边界：未重新打包安装 Arch 包验证 `/usr/bin/cosmos` 实际落盘与更新后的 `audit-install.sh`（仅修改 CMake 安装规则与审计脚本，未执行 makepkg / 系统安装）；`--cli` 只提供只读命令，不含 pacman / flatpak 执行入口；CI 不编译主应用，未在 CI 中运行 CLI 契约测试。
+- **当时进度**：P2 第 4 项完成；P2 剩余通知摘要 / 日报、B3 自动更新白名单、AppImage 安全替换。
 
 ### 2026-12-29 20:47 · P2-3 页面懒加载 / Main.qml 拆分 / 性能（提交 `ffa3850`）
 
