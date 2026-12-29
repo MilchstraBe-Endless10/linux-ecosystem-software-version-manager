@@ -108,6 +108,10 @@ class FixtureInventoryModel final : public QAbstractListModel
     Q_PROPERTY(QString desktopUpdateStatus READ desktopUpdateStatus NOTIFY inventoryChanged)
     Q_PROPERTY(bool desktopUpdateCheckBusy READ desktopUpdateCheckBusy NOTIFY inventoryChanged)
     Q_PROPERTY(int desktopUpdateCheckCallCount READ desktopUpdateCheckCallCount NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantMap unifiedTaskQueue READ unifiedTaskQueue NOTIFY inventoryChanged)
+    Q_PROPERTY(QString unifiedTaskQueueStatus READ unifiedTaskQueueStatus NOTIFY inventoryChanged)
+    Q_PROPERTY(int unifiedTaskQueuePauseCallCount READ unifiedTaskQueuePauseCallCount NOTIFY inventoryChanged)
+    Q_PROPERTY(int unifiedTaskQueueCancelCallCount READ unifiedTaskQueueCancelCallCount NOTIFY inventoryChanged)
     Q_PROPERTY(bool pacmanAdapterEnabled READ pacmanAdapterEnabled CONSTANT)
     Q_PROPERTY(QVariantMap pacmanPreflight READ pacmanPreflight NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap pacmanUpdateConfirmation READ pacmanUpdateConfirmation NOTIFY inventoryChanged)
@@ -705,6 +709,117 @@ public:
                 : QStringLiteral("网页应用，无本地更新源")},
             {QStringLiteral("readOnlyNotice"), QStringLiteral(
                 "只读检查：仅查询 GitHub Releases latest 元数据；不下载资产、不替换文件、不执行 AppImage 或安装程序。")}};
+        emit inventoryChanged();
+    }
+    QVariantMap unifiedTaskQueue() const { return unified_task_queue_; }
+    QString unifiedTaskQueueStatus() const { return unified_task_queue_status_; }
+    int unifiedTaskQueuePauseCallCount() const { return unified_queue_pause_calls_; }
+    int unifiedTaskQueueCancelCallCount() const { return unified_queue_cancel_calls_; }
+    Q_INVOKABLE QVariantMap setUnifiedTaskQueuePaused(bool paused)
+    {
+        ++unified_queue_pause_calls_;
+        unified_task_queue_.insert(QStringLiteral("paused"), paused);
+        unified_task_queue_.insert(QStringLiteral("stateLabel"),
+            paused ? QStringLiteral("已暂停派发") : QStringLiteral("正常派发"));
+        unified_task_queue_status_ = paused
+            ? QStringLiteral("统一任务队列已暂停派发：不会启动新的自动更新、自动只读检查或待派发重试；正在执行的任务继续。")
+            : QStringLiteral("统一任务队列已恢复派发：排队任务已重新核验，继续派发。");
+        emit inventoryChanged();
+        return {{QStringLiteral("ok"), true}, {QStringLiteral("paused"), paused},
+                {QStringLiteral("detail"), unified_task_queue_status_}};
+    }
+    Q_INVOKABLE QVariantMap cancelUnifiedTaskQueueTask(const QString &taskId)
+    {
+        ++unified_queue_cancel_calls_;
+        QVariantList tasks = unified_task_queue_.value(QStringLiteral("tasks")).toList();
+        for (int index = 0; index < tasks.size(); ++index) {
+            QVariantMap task = tasks.at(index).toMap();
+            if (task.value(QStringLiteral("taskId")).toString() != taskId)
+                continue;
+            if (!task.value(QStringLiteral("cancellable")).toBool()) {
+                return {{QStringLiteral("cancelled"), false},
+                        {QStringLiteral("reason"), QStringLiteral("not_safe_to_cancel")},
+                        {QStringLiteral("detail"),
+                         task.value(QStringLiteral("cancelBlockedReason")).toString()}};
+            }
+            task.insert(QStringLiteral("state"), QStringLiteral("cancelled"));
+            task.insert(QStringLiteral("stateLabel"), QStringLiteral("已取消"));
+            task.insert(QStringLiteral("cancellable"), false);
+            task.insert(QStringLiteral("cancelBlockedReason"), QStringLiteral("任务已结束。"));
+            tasks[index] = task;
+            unified_task_queue_.insert(QStringLiteral("tasks"), tasks);
+            unified_task_queue_status_ = QStringLiteral("已取消排队任务「%1」：保留审计记录，未启动写入。")
+                .arg(task.value(QStringLiteral("title")).toString());
+            emit inventoryChanged();
+            return {{QStringLiteral("cancelled"), true},
+                    {QStringLiteral("reason"), QStringLiteral("cancelled_queued")},
+                    {QStringLiteral("detail"), unified_task_queue_status_}};
+        }
+        return {{QStringLiteral("cancelled"), false},
+                {QStringLiteral("reason"), QStringLiteral("unknown_task")}};
+    }
+    Q_INVOKABLE void setUnifiedTaskQueueForTest(bool paused, bool withTasks)
+    {
+        QVariantList tasks;
+        if (withTasks) {
+            tasks.push_back(QVariantMap{
+                {QStringLiteral("taskId"), QStringLiteral("task-1")},
+                {QStringLiteral("kind"), QStringLiteral("install_write")},
+                {QStringLiteral("kindLabel"), QStringLiteral("安装写入")},
+                {QStringLiteral("title"), QStringLiteral("Fixture CLI 1.0.0 → 2.0.0")},
+                {QStringLiteral("target"), QStringLiteral("npm:fixture-cli")},
+                {QStringLiteral("state"), QStringLiteral("queued")},
+                {QStringLiteral("stateLabel"), QStringLiteral("排队中")},
+                {QStringLiteral("attempts"), 0},
+                {QStringLiteral("maxAttempts"), 1},
+                {QStringLiteral("detail"), QStringLiteral("npm install -g fixture-cli@2.0.0")},
+                {QStringLiteral("cancellable"), true},
+                {QStringLiteral("cancelBlockedReason"), QString{}}});
+            tasks.push_back(QVariantMap{
+                {QStringLiteral("taskId"), QStringLiteral("task-2")},
+                {QStringLiteral("kind"), QStringLiteral("install_write")},
+                {QStringLiteral("kindLabel"), QStringLiteral("安装写入")},
+                {QStringLiteral("title"), QStringLiteral("Fixture CLI 2.0.0 → 3.0.0")},
+                {QStringLiteral("target"), QStringLiteral("npm:fixture-cli-2")},
+                {QStringLiteral("state"), QStringLiteral("running")},
+                {QStringLiteral("stateLabel"), QStringLiteral("执行中")},
+                {QStringLiteral("attempts"), 1},
+                {QStringLiteral("maxAttempts"), 1},
+                {QStringLiteral("detail"), QStringLiteral("正在执行第 1/1 次尝试")},
+                {QStringLiteral("cancellable"), false},
+                {QStringLiteral("cancelBlockedReason"),
+                 QStringLiteral("安装写入/验证阶段不能安全取消；不会强杀进程或回滚。")}});
+        }
+        unified_task_queue_ = {
+            {QStringLiteral("paused"), paused},
+            {QStringLiteral("stateLabel"), paused
+                ? QStringLiteral("已暂停派发") : QStringLiteral("正常派发")},
+            {QStringLiteral("retryBudget"), QVariantMap{
+                {QStringLiteral("readOnlyExtra"), 3},
+                {QStringLiteral("downloadExtra"), 2},
+                {QStringLiteral("installExtra"), 0},
+                {QStringLiteral("readOnlyMaxAttempts"), 4},
+                {QStringLiteral("downloadMaxAttempts"), 3},
+                {QStringLiteral("installMaxAttempts"), 1},
+                {QStringLiteral("scheduledReadOnlyMaxAttempts"), 4}}},
+            {QStringLiteral("counts"), QVariantMap{
+                {QStringLiteral("queued"), withTasks ? 1 : 0},
+                {QStringLiteral("running"), withTasks ? 1 : 0},
+                {QStringLiteral("verifying"), 0},
+                {QStringLiteral("waitingRetry"), 0},
+                {QStringLiteral("succeeded"), 0},
+                {QStringLiteral("failed"), 0},
+                {QStringLiteral("cancelled"), 0},
+                {QStringLiteral("blocked"), 0},
+                {QStringLiteral("stateUnknown"), 0}}},
+            {QStringLiteral("tasks"), tasks},
+            {QStringLiteral("readOnlyQueuedCount"), 0},
+            {QStringLiteral("checkScheduleStatus"), QStringLiteral("尚无到期检查")},
+            {QStringLiteral("status"), unified_task_queue_status_},
+            {QStringLiteral("persistenceStatus"), QStringLiteral("隔离 QML 夹具未持久化")}};
+        unified_task_queue_status_ = paused
+            ? QStringLiteral("统一任务队列已暂停派发：不会启动新的自动更新、自动只读检查或待派发重试；正在执行的任务继续。")
+            : QStringLiteral("统一任务队列空闲");
         emit inventoryChanged();
     }
     QVariantMap pacmanPreflight() const { return pacman_preflight_; }
@@ -2342,6 +2457,10 @@ private:
     QString desktop_update_status_ = QStringLiteral("尚未检查桌面入口更新源");
     QString desktop_selected_instance_id_;
     int desktop_update_check_call_count_ = 0;
+    QVariantMap unified_task_queue_;
+    QString unified_task_queue_status_ = QStringLiteral("统一任务队列空闲");
+    int unified_queue_pause_calls_ = 0;
+    int unified_queue_cancel_calls_ = 0;
     QVariantMap pacman_preflight_{{QStringLiteral("state"), QStringLiteral("not_run")},
                                   {QStringLiteral("runId"), QString{}},
                                   {QStringLiteral("preflightId"), QString{}},

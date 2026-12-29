@@ -7751,6 +7751,57 @@ TestCase {
         compare(softwareModel.pacmanPreflightCallCount, 0)
     }
 
+    function test_unified_task_queue_pause_cancel_and_retry_budget() {
+        mainWindow.reducedMotion = true
+        mouseClick(named("navItem_updates"))
+        tryCompare(mainWindow, "currentPageId", "updates")
+        tryCompare(named("unifiedTaskQueueCard"), "visible", true)
+        softwareModel.setUnifiedTaskQueueForTest(false, true)
+        tryVerify(() => named("unifiedTaskQueueState").text.indexOf("正常派发") === 0)
+        verify(named("unifiedTaskQueueState").text.indexOf("排队 1") >= 0)
+        verify(named("unifiedTaskQueueState").text.indexOf("执行中 1") >= 0)
+        verify(named("unifiedTaskQueueRetryBudget").text.indexOf("只读查询额外 3 次") >= 0
+               && named("unifiedTaskQueueRetryBudget").text.indexOf("安装写入自动重试 0 次") >= 0,
+               "the R2-N1 retry budget must be visible with install auto-retry 0")
+        verify(named("unifiedTaskQueueNotice").text.indexOf("不会被强杀或回滚") >= 0,
+               "the queue notice must explain that running tasks are not killed")
+        const taskScroll = named("taskScroll")
+        verify(taskScroll !== null)
+        taskScroll.contentItem.contentY = 0
+        wait(50)
+        const pauseButton = named("unifiedTaskQueuePauseButton")
+        verify(pauseButton !== null)
+        tryCompare(pauseButton, "text", "暂停派发")
+        mouseClick(pauseButton)
+        compare(softwareModel.unifiedTaskQueuePauseCallCount, 1)
+        tryVerify(() => named("unifiedTaskQueueState").text.indexOf("已暂停派发") === 0)
+        tryCompare(pauseButton, "text", "恢复派发")
+        tryCompare(named("unifiedTaskQueueStatus"), "text", softwareModel.unifiedTaskQueueStatus)
+        verify(softwareModel.unifiedTaskQueueStatus.indexOf("正在执行的任务继续") >= 0)
+        mouseClick(pauseButton)
+        compare(softwareModel.unifiedTaskQueuePauseCallCount, 2)
+        tryVerify(() => named("unifiedTaskQueueState").text.indexOf("正常派发") === 0)
+        const cancelQueued = named("unifiedTaskCancel_0")
+        const cancelRunning = named("unifiedTaskCancel_1")
+        verify(cancelQueued !== null && cancelRunning !== null)
+        compare(cancelQueued.enabled, true,
+                "a queued task must be cancellable before dispatch")
+        compare(cancelRunning.enabled, false,
+                "a running install write must not expose a fake cancel action")
+        verify(named("unifiedTaskQueueRow_1").text.indexOf("不能安全取消") >= 0,
+               "the blocked cancel reason must stay visible")
+        mouseClick(cancelRunning)
+        compare(softwareModel.unifiedTaskQueueCancelCallCount, 0,
+                "a disabled cancel action must not be dispatched")
+        taskScroll.contentItem.contentY = 0
+        wait(50)
+        mouseClick(cancelQueued)
+        compare(softwareModel.unifiedTaskQueueCancelCallCount, 1)
+        verify(softwareModel.unifiedTaskQueueStatus.indexOf("已取消排队任务") >= 0)
+        tryCompare(named("unifiedTaskQueueStatus"), "text", softwareModel.unifiedTaskQueueStatus)
+        tryVerify(() => named("unifiedTaskQueueRow_0").text.indexOf("已取消") >= 0)
+    }
+
     function test_updates_page_previews_pacman_candidates_as_one_system_transaction() {
         mouseClick(named("navItem_updates"))
         compare(mainWindow.currentPageId, "updates")

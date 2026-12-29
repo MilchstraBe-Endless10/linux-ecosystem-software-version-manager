@@ -9175,6 +9175,149 @@ ApplicationWindow {
                         columns: width >= 780 ? 2 : 1
                         columnSpacing: 12
                         rowSpacing: 10
+                        Rectangle {
+                            objectName: "unifiedTaskQueueCard"
+                            Layout.fillWidth: true
+                            Layout.columnSpan: taskColumns.columns
+                            Layout.preferredHeight: unifiedTaskQueueContent.implicitHeight + 24
+                            radius: 16
+                            color: (root.darkMode ? root.nightSurface : "#f4f7ffff")
+                            border.color: (root.darkMode ? root.nightInset : "#cfd9f5")
+                            ColumnLayout {
+                                id: unifiedTaskQueueContent
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                spacing: 5
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 10
+                                    LiteralText {
+                                        text: "统一任务队列（暂停派发 / 取消 / 重试预算）"
+                                        color: root.ink
+                                        font.pixelSize: 14
+                                        font.bold: true
+                                        Layout.fillWidth: true
+                                    }
+                                    MotionButton {
+                                        objectName: "unifiedTaskQueuePauseButton"
+                                        text: softwareModel.unifiedTaskQueue
+                                              && softwareModel.unifiedTaskQueue.paused === true
+                                            ? "恢复派发" : "暂停派发"
+                                        enabled: !root.visualReferenceMode
+                                                 && typeof softwareModel.setUnifiedTaskQueuePaused === "function"
+                                        onClicked: softwareModel.setUnifiedTaskQueuePaused(
+                                            !(softwareModel.unifiedTaskQueue
+                                              && softwareModel.unifiedTaskQueue.paused === true))
+                                    }
+                                }
+                                LiteralText {
+                                    objectName: "unifiedTaskQueueState"
+                                    Layout.fillWidth: true
+                                    text: {
+                                        var queue = softwareModel.unifiedTaskQueue || ({})
+                                        var counts = queue.counts || ({})
+                                        return (queue.paused === true ? "已暂停派发" : "正常派发")
+                                            + " · 排队 " + (counts.queued || 0)
+                                            + " · 执行中 " + (counts.running || 0)
+                                            + " · 验证中 " + (counts.verifying || 0)
+                                            + " · 等待重试 " + (counts.waitingRetry || 0)
+                                            + " · 待核实 " + (counts.stateUnknown || 0)
+                                    }
+                                    color: softwareModel.unifiedTaskQueue
+                                           && softwareModel.unifiedTaskQueue.paused === true
+                                        ? "#a56b12" : root.ink
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                    wrapMode: Text.WordWrap
+                                }
+                                LiteralText {
+                                    objectName: "unifiedTaskQueueStatus"
+                                    Layout.fillWidth: true
+                                    text: softwareModel.unifiedTaskQueueStatus || "统一任务队列空闲"
+                                    color: root.mutedInk
+                                    font.pixelSize: 10
+                                    wrapMode: Text.WordWrap
+                                }
+                                LiteralText {
+                                    objectName: "unifiedTaskQueueRetryBudget"
+                                    Layout.fillWidth: true
+                                    text: {
+                                        var budget = (softwareModel.unifiedTaskQueue || ({})).retryBudget || ({})
+                                        return "R2-N1 重试预算：只读查询额外 "
+                                            + (budget.readOnlyExtra !== undefined ? budget.readOnlyExtra : 3)
+                                            + " 次（最多 " + (budget.readOnlyMaxAttempts || 4)
+                                            + " 次尝试）· 可信下载额外 "
+                                            + (budget.downloadExtra !== undefined ? budget.downloadExtra : 2)
+                                            + " 次 · 安装写入自动重试 0 次（仅首次已批准执行）"
+                                    }
+                                    color: root.mutedInk
+                                    font.pixelSize: 10
+                                    wrapMode: Text.WordWrap
+                                }
+                                LiteralText {
+                                    objectName: "unifiedTaskQueueReadOnlySummary"
+                                    Layout.fillWidth: true
+                                    text: {
+                                        var queue = softwareModel.unifiedTaskQueue || ({})
+                                        var count = queue.readOnlyQueuedCount || 0
+                                        return count > 0
+                                            ? "自动只读检查队列：待派发 " + count + " 项（"
+                                              + (queue.checkScheduleStatus || "") + "）"
+                                            : "自动只读检查队列：当前无待派发项"
+                                    }
+                                    color: root.mutedInk
+                                    font.pixelSize: 10
+                                    wrapMode: Text.WordWrap
+                                }
+                                Repeater {
+                                    model: ((softwareModel.unifiedTaskQueue || ({})).tasks || []).slice(-8)
+                                    delegate: RowLayout {
+                                        required property var modelData
+                                        required property int index
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        LiteralText {
+                                            objectName: "unifiedTaskQueueRow_" + index
+                                            Layout.fillWidth: true
+                                            text: {
+                                                var line = (modelData.kindLabel || "任务") + " · "
+                                                    + (modelData.title || modelData.target || "未命名任务")
+                                                    + " · " + (modelData.stateLabel || modelData.state || "状态未知")
+                                                    + " · 尝试 " + (modelData.attempts || 0)
+                                                    + "/" + (modelData.maxAttempts || 1)
+                                                if (modelData.nextAttemptUtc)
+                                                    line += " · 最早重试 " + modelData.nextAttemptUtc
+                                                if (modelData.cancellable !== true && modelData.cancelBlockedReason)
+                                                    line += " · " + modelData.cancelBlockedReason
+                                                else if (modelData.detail)
+                                                    line += " · " + modelData.detail
+                                                return line
+                                            }
+                                            color: modelData.state === "failed"
+                                                   || modelData.state === "state_unknown"
+                                                ? "#a56b12" : root.ink
+                                            font.pixelSize: 10
+                                            elide: Text.ElideRight
+                                        }
+                                        MotionButton {
+                                            objectName: "unifiedTaskCancel_" + index
+                                            text: modelData.cancellable === true ? "取消排队" : "不可取消"
+                                            enabled: modelData.cancellable === true
+                                                     && typeof softwareModel.cancelUnifiedTaskQueueTask === "function"
+                                            onClicked: softwareModel.cancelUnifiedTaskQueueTask(modelData.taskId)
+                                        }
+                                    }
+                                }
+                                LiteralText {
+                                    objectName: "unifiedTaskQueueNotice"
+                                    Layout.fillWidth: true
+                                    text: "暂停只停止本应用后续自动派发与待派发重试；正在执行的更新与系统事务继续，不会被强杀或回滚。取消仅对尚未派发的排队任务开放并保留审计记录；重启后未派发任务不会自动恢复。"
+                                    color: root.mutedInk
+                                    font.pixelSize: 10
+                                    wrapMode: Text.WordWrap
+                                }
+                            }
+                        }
                         ColumnLayout {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 46

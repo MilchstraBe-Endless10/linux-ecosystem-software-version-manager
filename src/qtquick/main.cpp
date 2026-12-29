@@ -76,6 +76,7 @@
 #include "flatpak_update_execution.hpp"
 #include "aur_helper_update.hpp"
 #include "desktop_update_source.hpp"
+#include "task_queue.hpp"
 #include "npm_global_adapter.hpp"
 #include "npm_query_authorization_store.hpp"
 #include "pnpm_global_adapter.hpp"
@@ -353,6 +354,7 @@ struct AdapterRecheckWorkerResult {
 };
 
 struct AgentCliUpdateJob {
+    QString taskId;
     QString instanceId;
     QString displayName;
     QString manager;
@@ -367,6 +369,7 @@ struct AgentCliUpdateJob {
 
 struct AgentCliUpdateRecord {
     QString updateId;
+    QString taskId;
     QString instanceId;
     QString displayName;
     QString manager;
@@ -9839,6 +9842,8 @@ class SoftwareModel final : public QAbstractListModel {
     Q_PROPERTY(QString desktopUpdateStatus READ desktopUpdateStatus NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantList desktopUpdateRecords READ desktopUpdateRecords NOTIFY inventoryChanged)
     Q_PROPERTY(bool desktopUpdateCheckBusy READ desktopUpdateCheckBusy NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantMap unifiedTaskQueue READ unifiedTaskQueue NOTIFY inventoryChanged)
+    Q_PROPERTY(QString unifiedTaskQueueStatus READ unifiedTaskQueueStatus NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap pipxUpdatePlan READ pipxUpdatePlan NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap npmGlobalUpdatePlan READ npmGlobalUpdatePlan NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap pacmanUpdatePlan READ pacmanUpdatePlan NOTIFY inventoryChanged)
@@ -9952,6 +9957,7 @@ public:
             QDir(appData).filePath(QStringLiteral("update-history")));
         initializeNotificationHistoryStore(
             QDir(appData).filePath(QStringLiteral("notification-history")));
+        initializeUnifiedTaskQueue(QDir(appData).filePath(QStringLiteral("task-queue.json")));
 #endif
         loadAgentCliAutoUpdateSettings();
         loadPacmanRoutePreference();
@@ -14742,6 +14748,27 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
         return startAgentCliAutoUpdatePass(true);
     }
 
+    bool enqueueUnifiedAgentCliTask(AgentCliUpdateJob &job, bool automatic,
+                                    const QString &nowUtc)
+    {
+        using namespace ecosystem::core::task_queue;
+        EnqueueRequest request;
+        request.kind = TaskKind::install_write;
+        request.title = QStringLiteral("%1 %2 → %3")
+            .arg(job.displayName, job.fromVersion, job.toVersion).toStdString();
+        request.target = job.instanceId.toStdString();
+        request.resource = QStringLiteral("agent-cli:%1:%2")
+            .arg(job.manager, job.packageId).toStdString();
+        request.automatic = automatic;
+        request.detail = job.commandLabel.toStdString();
+        request.created_at_utc = nowUtc.toStdString();
+        const EnqueueResult result = m_unifiedTaskQueue.enqueue(request);
+        if (!result.accepted || result.reused)
+            return false;
+        job.taskId = QString::fromStdString(result.task_id);
+        return true;
+    }
+
     Q_INVOKABLE QVariantMap updateAgentCliInstanceNow(const QString &instanceId)
     {
         if (m_visualReference || m_stressTest)
@@ -14761,13 +14788,34 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
             return {{QStringLiteral("started"), false},
                     {QStringLiteral("detail"), m_agentCliAutoUpdateStatus}};
         }
+        const QString nowUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
         m_agentCliUpdatePassRecordIds.clear();
-        for (const AgentCliUpdateJob &job : jobs)
+        int enqueuedCount = 0;
+        for (AgentCliUpdateJob job : jobs) {
+            if (!enqueueUnifiedAgentCliTask(job, false, nowUtc))
+                continue;
             m_agentCliUpdateQueue.push_back(job);
+            ++enqueuedCount;
+        }
+        if (enqueuedCount == 0) {
+            m_agentCliAutoUpdateStatus = QStringLiteral("没有可加入统一任务队列的 AI Agent CLI 更新。");
+            emit inventoryChanged();
+            return {{QStringLiteral("started"), false},
+                    {QStringLiteral("detail"), m_agentCliAutoUpdateStatus}};
+        }
+        persistUnifiedTaskQueue();
+        if (m_unifiedTaskQueue.paused()) {
+            m_agentCliAutoUpdateStatus = QStringLiteral(
+                "统一任务队列已暂停派发：%1 项已入队等待，恢复后重新核验再派发。")
+                .arg(m_agentCliUpdateQueue.size());
+            emit inventoryChanged();
+            return {{QStringLiteral("started"), true}, {QStringLiteral("queued"), true},
+                    {QStringLiteral("paused"), true}, {QStringLiteral("count"), enqueuedCount}};
+        }
         m_agentCliAutoUpdateStatus = QStringLiteral("正在更新 %1…").arg(jobs.first().displayName);
         emit inventoryChanged();
         startNextAgentCliUpdateJob();
-        return {{QStringLiteral("started"), true}, {QStringLiteral("count"), jobs.size()}};
+        return {{QStringLiteral("started"), true}, {QStringLiteral("count"), enqueuedCount}};
     }
 
     QVariantMap startAgentCliAutoUpdatePass(bool manual)
@@ -14781,6 +14829,13 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
         if (agentCliAutoUpdateBusy())
             return {{QStringLiteral("started"), false},
                     {QStringLiteral("detail"), QStringLiteral("已有更新任务在运行。")}};
+        if (!manual && m_unifiedTaskQueue.paused()) {
+            m_agentCliAutoUpdateStatus = QStringLiteral(
+                "统一任务队列已暂停派发；未启动自动更新。");
+            emit inventoryChanged();
+            return {{QStringLiteral("started"), false}, {QStringLiteral("paused"), true},
+                    {QStringLiteral("detail"), m_agentCliAutoUpdateStatus}};
+        }
         if (!manual && !m_agentCliAutoUpdateEnabled)
             return {{QStringLiteral("started"), false},
                     {QStringLiteral("detail"), QStringLiteral("AI Agent CLI 自动更新已关闭。")}};
@@ -14796,28 +14851,49 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
             return {{QStringLiteral("started"), false},
                     {QStringLiteral("detail"), QStringLiteral("没有可更新的 AI Agent CLI 实例。")}};
         }
+        const QString nowUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
         m_agentCliUpdatePassRecordIds.clear();
-        for (const AgentCliUpdateJob &job : jobs) {
+        int enqueuedCount = 0;
+        for (AgentCliUpdateJob job : jobs) {
+            if (!enqueueUnifiedAgentCliTask(job, !manual, nowUtc))
+                continue;
             m_agentCliUpdateQueue.push_back(job);
+            ++enqueuedCount;
             if (!manual)
                 m_agentCliAutoUpdateAttempted.insert(
                     job.instanceId + QLatin1Char('@') + job.toVersion);
         }
+        if (enqueuedCount == 0) {
+            m_agentCliAutoUpdateStatus = QStringLiteral(
+                "没有可加入统一任务队列的 AI Agent CLI 更新。");
+            emit inventoryChanged();
+            return {{QStringLiteral("started"), false},
+                    {QStringLiteral("detail"), m_agentCliAutoUpdateStatus}};
+        }
         if (!manual)
             ++m_agentCliAutoUpdatePassCount;
-        m_agentCliAutoUpdateLastRunAtUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+        m_agentCliAutoUpdateLastRunAtUtc = nowUtc;
+        persistUnifiedTaskQueue();
+        if (m_unifiedTaskQueue.paused()) {
+            m_agentCliAutoUpdateStatus = QStringLiteral(
+                "统一任务队列已暂停派发：%1 项已入队等待，恢复后重新核验再派发。")
+                .arg(m_agentCliUpdateQueue.size());
+            emit inventoryChanged();
+            return {{QStringLiteral("started"), true}, {QStringLiteral("queued"), true},
+                    {QStringLiteral("paused"), true}, {QStringLiteral("count"), enqueuedCount}};
+        }
         m_agentCliAutoUpdateStatus = manual
-            ? QStringLiteral("正在手动更新 %1 个 AI Agent CLI 实例…").arg(jobs.size())
-            : QStringLiteral("自动更新进行中：%1 个 AI Agent CLI 实例…").arg(jobs.size());
+            ? QStringLiteral("正在手动更新 %1 个 AI Agent CLI 实例…").arg(enqueuedCount)
+            : QStringLiteral("自动更新进行中：%1 个 AI Agent CLI 实例…").arg(enqueuedCount);
         emit inventoryChanged();
         startNextAgentCliUpdateJob();
-        return {{QStringLiteral("started"), true}, {QStringLiteral("count"), jobs.size()}};
+        return {{QStringLiteral("started"), true}, {QStringLiteral("count"), enqueuedCount}};
     }
 
     void maybeRunAgentCliAutoUpdate()
     {
         if (!m_agentCliAutoUpdateEnabled || m_visualReference || m_stressTest
-            || m_scanRunning || agentCliAutoUpdateBusy())
+            || m_scanRunning || agentCliAutoUpdateBusy() || m_unifiedTaskQueue.paused())
             return;
         if (!m_completedRunSnapshot || !m_completedRunSnapshot->coreSnapshot)
             return;
@@ -14826,9 +14902,41 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
 
     void startNextAgentCliUpdateJob()
     {
+        using namespace ecosystem::core::task_queue;
         if (m_agentCliUpdateProcess || m_agentCliUpdateQueue.isEmpty())
             return;
-        const AgentCliUpdateJob job = m_agentCliUpdateQueue.takeFirst();
+        if (m_unifiedTaskQueue.paused()) {
+            m_agentCliAutoUpdateStatus = QStringLiteral(
+                "统一任务队列已暂停派发：%1 项等待派发；恢复后重新核验。")
+                .arg(m_agentCliUpdateQueue.size());
+            emit inventoryChanged();
+            return;
+        }
+        AgentCliUpdateJob job;
+        const QString nowUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+        const qint64 nowEpoch = QDateTime::currentDateTimeUtc().toSecsSinceEpoch();
+        std::string dispatchError;
+        while (!m_agentCliUpdateQueue.isEmpty()) {
+            job = m_agentCliUpdateQueue.takeFirst();
+            if (!job.taskId.isEmpty()
+                && m_unifiedTaskQueue.mark_running(job.taskId.toStdString(), nowEpoch,
+                                                   nowUtc.toStdString(), &dispatchError)) {
+                break;
+            }
+            if (!job.taskId.isEmpty())
+                m_unifiedTaskQueue.cancel(job.taskId.toStdString(), false,
+                                          nowUtc.toStdString());
+            m_agentCliAutoUpdateStatus = QStringLiteral("跳过任务「%1」：%2")
+                .arg(job.displayName,
+                     job.taskId.isEmpty() ? QStringLiteral("缺少统一队列任务身份")
+                                          : QString::fromStdString(dispatchError));
+            job = AgentCliUpdateJob{};
+        }
+        persistUnifiedTaskQueue();
+        if (job.taskId.isEmpty()) {
+            emit inventoryChanged();
+            return;
+        }
         m_agentCliUpdateActiveJob = job;
         m_agentCliUpdateActiveState = QStringLiteral("running");
         m_agentCliUpdateStartedAtUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
@@ -14891,6 +14999,7 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
         AgentCliUpdateRecord record;
         record.updateId = QStringLiteral("agent-cli-update-%1").arg(
             QString::fromLatin1(QUuid::createUuid().toRfc4122().toHex()));
+        record.taskId = job.taskId;
         record.instanceId = job.instanceId;
         record.displayName = job.displayName;
         record.manager = job.manager;
@@ -14913,6 +15022,20 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
             m_agentCliUpdateRecords.removeLast();
         m_agentCliUpdatePassRecordIds.push_back(record.updateId);
         persistAgentCliUpdateRecords();
+        if (!job.taskId.isEmpty()) {
+            if (succeeded) {
+                std::string verifyError;
+                m_unifiedTaskQueue.mark_verifying(job.taskId.toStdString(),
+                    record.finishedAtUtc.toStdString(),
+                    QStringLiteral("更新命令已完成，等待重新扫描核验版本").toStdString(),
+                    &verifyError);
+            } else {
+                m_unifiedTaskQueue.complete(job.taskId.toStdString(), false, false, false, 0,
+                    QDateTime::currentDateTimeUtc().toSecsSinceEpoch(),
+                    record.detail.toStdString(), record.finishedAtUtc.toStdString());
+            }
+            persistUnifiedTaskQueue();
+        }
         m_agentCliUpdateActiveState = QStringLiteral("idle");
         m_agentCliUpdateActiveJob = AgentCliUpdateJob{};
         if (!m_agentCliUpdateQueue.isEmpty()) {
@@ -14936,6 +15059,7 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
         const bool pending = m_agentCliUpdateVerificationPending;
         m_agentCliUpdateVerificationPending = false;
         bool changed = false;
+        bool queueChanged = false;
         for (AgentCliUpdateRecord &record : m_agentCliUpdateRecords) {
             if (record.verified || record.state == QLatin1String("failed"))
                 continue;
@@ -14977,10 +15101,20 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
                     .arg(current->currentVersion);
             }
             changed = true;
+            if (!record.taskId.isEmpty()) {
+                const QString nowUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+                if (m_unifiedTaskQueue.record_verification(
+                        record.taskId.toStdString(), record.verified,
+                        record.detail.toStdString(), nowUtc.toStdString())) {
+                    queueChanged = true;
+                }
+            }
         }
         if (!changed)
             return;
         persistAgentCliUpdateRecords();
+        if (queueChanged)
+            persistUnifiedTaskQueue();
         if (!pending) {
             emit inventoryChanged();
             return;
@@ -15113,6 +15247,7 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
             const QJsonObject object = value.toObject();
             AgentCliUpdateRecord record;
             record.updateId = object.value(QStringLiteral("updateId")).toString();
+            record.taskId = object.value(QStringLiteral("taskId")).toString();
             record.instanceId = object.value(QStringLiteral("instanceId")).toString();
             record.displayName = object.value(QStringLiteral("displayName")).toString();
             record.manager = object.value(QStringLiteral("manager")).toString();
@@ -15146,6 +15281,7 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
         for (const AgentCliUpdateRecord &record : m_agentCliUpdateRecords) {
             records.push_back(QJsonObject{
                 {QStringLiteral("updateId"), record.updateId},
+                {QStringLiteral("taskId"), record.taskId},
                 {QStringLiteral("instanceId"), record.instanceId},
                 {QStringLiteral("displayName"), record.displayName},
                 {QStringLiteral("manager"), record.manager},
@@ -15170,6 +15306,360 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
             return;
         file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
         file.commit();
+    }
+
+    static QString unifiedTaskQueueKindLabel(ecosystem::core::task_queue::TaskKind kind)
+    {
+        using namespace ecosystem::core::task_queue;
+        switch (kind) {
+        case TaskKind::read_only_check: return QStringLiteral("只读检查");
+        case TaskKind::trusted_download: return QStringLiteral("可信下载");
+        case TaskKind::install_write: return QStringLiteral("安装写入");
+        case TaskKind::delegated_external: return QStringLiteral("外部委托");
+        }
+        return QStringLiteral("任务");
+    }
+
+    static QString unifiedTaskQueueStateLabel(ecosystem::core::task_queue::TaskState state)
+    {
+        using namespace ecosystem::core::task_queue;
+        switch (state) {
+        case TaskState::queued: return QStringLiteral("排队中");
+        case TaskState::running: return QStringLiteral("执行中");
+        case TaskState::verifying: return QStringLiteral("验证中");
+        case TaskState::waiting_retry: return QStringLiteral("等待重试");
+        case TaskState::succeeded: return QStringLiteral("已完成");
+        case TaskState::failed: return QStringLiteral("已失败");
+        case TaskState::cancelled: return QStringLiteral("已取消");
+        case TaskState::blocked: return QStringLiteral("已阻止");
+        case TaskState::state_unknown: return QStringLiteral("状态待核实");
+        }
+        return QStringLiteral("状态待核实");
+    }
+
+    void initializeUnifiedTaskQueue(const QString &path)
+    {
+        m_unifiedTaskQueuePath = path;
+        m_unifiedTaskQueuePersistenceReady = !path.isEmpty();
+        if (!m_unifiedTaskQueuePersistenceReady) {
+            m_unifiedTaskQueuePersistenceStatus = QStringLiteral(
+                "统一任务队列未持久化：本机数据目录不可用。");
+            return;
+        }
+        QFile file(path);
+        if (!file.exists()) {
+            m_unifiedTaskQueuePersistenceStatus = QStringLiteral(
+                "统一任务队列状态文件尚未创建；当前为空队列。");
+            return;
+        }
+        if (!file.open(QIODevice::ReadOnly)) {
+            m_unifiedTaskQueuePersistenceStatus = QStringLiteral(
+                "统一任务队列状态文件不可读；当前会话从空队列开始。");
+            return;
+        }
+        const QJsonDocument document = QJsonDocument::fromJson(file.readAll());
+        file.close();
+        std::string error;
+        ecosystem::core::task_queue::TaskQueue loaded;
+        if (!document.isObject()
+            || !ecosystem::core::task_queue::TaskQueue::from_json(document.object(),
+                                                                   &loaded, &error)) {
+            m_unifiedTaskQueuePersistenceStatus = QStringLiteral(
+                "统一任务队列状态文件无效或损坏；已忽略，未自动恢复任何任务。");
+            return;
+        }
+        m_unifiedTaskQueue = std::move(loaded);
+        m_unifiedTaskQueuePersistenceStatus = QStringLiteral(
+            "已加载 task-queue.json；暂停意图与重试预算已保留，未派发任务不会自动恢复。");
+        if (m_unifiedTaskQueue.paused()) {
+            m_unifiedTaskQueueStatus = QStringLiteral(
+                "统一任务队列保持暂停派发（来自上次会话）；不会自动恢复调度，需手动恢复。");
+        }
+    }
+
+    void persistUnifiedTaskQueue()
+    {
+        if (!m_unifiedTaskQueuePersistenceReady || m_unifiedTaskQueuePath.isEmpty())
+            return;
+        QDir().mkpath(QFileInfo(m_unifiedTaskQueuePath).absolutePath());
+        QSaveFile file(m_unifiedTaskQueuePath);
+        if (!file.open(QIODevice::WriteOnly))
+            return;
+        file.write(QJsonDocument(m_unifiedTaskQueue.to_json()).toJson(QJsonDocument::Indented));
+        file.commit();
+    }
+
+    QVariantMap unifiedTaskQueue() const
+    {
+        using namespace ecosystem::core::task_queue;
+        QVariantList tasks;
+        for (const Task &task : m_unifiedTaskQueue.tasks()) {
+            bool cancellable = false;
+            QString cancelBlockedReason;
+            if (task.state == TaskState::queued || task.state == TaskState::waiting_retry
+                || task.state == TaskState::blocked) {
+                cancellable = true;
+            } else if (task.state == TaskState::running || task.state == TaskState::verifying) {
+                if (task.write)
+                    cancelBlockedReason = QStringLiteral("安装写入/验证阶段不能安全取消；不会强杀进程或回滚。");
+                else if (!task.cancel_safe_when_running)
+                    cancelBlockedReason = QStringLiteral("该任务不支持安全取消。");
+                else
+                    cancelBlockedReason = QStringLiteral("需先确认底层任务已停止。");
+            } else if (task.state == TaskState::state_unknown) {
+                cancelBlockedReason = QStringLiteral("状态待核实；不能当作已取消。");
+            } else {
+                cancelBlockedReason = QStringLiteral("任务已结束。");
+            }
+            tasks.push_back(QVariantMap{
+                {QStringLiteral("taskId"), QString::fromStdString(task.task_id)},
+                {QStringLiteral("kind"), QString::fromLatin1(task_kind_name(task.kind))},
+                {QStringLiteral("kindLabel"), unifiedTaskQueueKindLabel(task.kind)},
+                {QStringLiteral("title"), QString::fromStdString(task.title)},
+                {QStringLiteral("target"), QString::fromStdString(task.target)},
+                {QStringLiteral("resource"), QString::fromStdString(task.resource)},
+                {QStringLiteral("write"), task.write},
+                {QStringLiteral("automatic"), task.automatic},
+                {QStringLiteral("state"), QString::fromLatin1(task_state_name(task.state))},
+                {QStringLiteral("stateLabel"), unifiedTaskQueueStateLabel(task.state)},
+                {QStringLiteral("attempts"), task.attempts},
+                {QStringLiteral("maxAttempts"), task.max_attempts},
+                {QStringLiteral("retryExtraAllowed"), task.retry_extra_allowed},
+                {QStringLiteral("nextAttemptKnown"), task.next_attempt_known},
+                {QStringLiteral("nextAttemptUtc"), task.next_attempt_known
+                    ? QDateTime::fromSecsSinceEpoch(task.next_attempt_epoch_seconds,
+                                                    QTimeZone::UTC).toString(Qt::ISODate)
+                    : QString{}},
+                {QStringLiteral("lastError"), QString::fromStdString(task.last_error)},
+                {QStringLiteral("detail"), QString::fromStdString(task.detail)},
+                {QStringLiteral("createdAtUtc"), QString::fromStdString(task.created_at_utc)},
+                {QStringLiteral("updatedAtUtc"), QString::fromStdString(task.updated_at_utc)},
+                {QStringLiteral("requiresRevalidation"), task.requires_revalidation},
+                {QStringLiteral("cancellable"), cancellable},
+                {QStringLiteral("cancelBlockedReason"), cancelBlockedReason}});
+        }
+        QVariantList audit;
+        const auto &entries = m_unifiedTaskQueue.audit();
+        const int start = std::max(0, static_cast<int>(entries.size()) - 12);
+        for (int index = start; index < static_cast<int>(entries.size()); ++index) {
+            const AuditEntry &entry = entries[static_cast<std::size_t>(index)];
+            audit.push_back(QVariantMap{
+                {QStringLiteral("atUtc"), QString::fromStdString(entry.at_utc)},
+                {QStringLiteral("action"), QString::fromStdString(entry.action)},
+                {QStringLiteral("taskId"), QString::fromStdString(entry.task_id)},
+                {QStringLiteral("detail"), QString::fromStdString(entry.detail)}});
+        }
+        const RetryBudget &budget = m_unifiedTaskQueue.retry_budget();
+        const bool paused = m_unifiedTaskQueue.paused();
+        return {
+            {QStringLiteral("paused"), paused},
+            {QStringLiteral("stateLabel"), paused
+                ? QStringLiteral("已暂停派发") : QStringLiteral("正常派发")},
+            {QStringLiteral("maxConcurrentReadOnly"),
+             m_unifiedTaskQueue.max_concurrent_read_only()},
+            {QStringLiteral("retryBudget"), QVariantMap{
+                {QStringLiteral("readOnlyExtra"), budget.read_only_extra},
+                {QStringLiteral("downloadExtra"), budget.download_extra},
+                {QStringLiteral("installExtra"), 0},
+                {QStringLiteral("readOnlyMaxAttempts"), 1 + budget.read_only_extra},
+                {QStringLiteral("downloadMaxAttempts"), 1 + budget.download_extra},
+                {QStringLiteral("installMaxAttempts"), 1},
+                {QStringLiteral("scheduledReadOnlyMaxAttempts"),
+                 ecosystem::core::read_only_query_max_attempts()}}},
+            {QStringLiteral("counts"), QVariantMap{
+                {QStringLiteral("queued"), m_unifiedTaskQueue.count(TaskState::queued)},
+                {QStringLiteral("running"), m_unifiedTaskQueue.count(TaskState::running)},
+                {QStringLiteral("verifying"), m_unifiedTaskQueue.count(TaskState::verifying)},
+                {QStringLiteral("waitingRetry"), m_unifiedTaskQueue.count(TaskState::waiting_retry)},
+                {QStringLiteral("succeeded"), m_unifiedTaskQueue.count(TaskState::succeeded)},
+                {QStringLiteral("failed"), m_unifiedTaskQueue.count(TaskState::failed)},
+                {QStringLiteral("cancelled"), m_unifiedTaskQueue.count(TaskState::cancelled)},
+                {QStringLiteral("blocked"), m_unifiedTaskQueue.count(TaskState::blocked)},
+                {QStringLiteral("stateUnknown"), m_unifiedTaskQueue.count(TaskState::state_unknown)}}},
+            {QStringLiteral("tasks"), tasks},
+            {QStringLiteral("audit"), audit},
+            {QStringLiteral("readOnlyQueuedCount"), static_cast<int>(m_queuedReadOnlyChecks.size())},
+            {QStringLiteral("readOnlyQueuedChecks"), queuedReadOnlyCheckItems()},
+            {QStringLiteral("checkScheduleStatus"), m_checkScheduleStatus},
+            {QStringLiteral("status"), m_unifiedTaskQueueStatus},
+            {QStringLiteral("persistenceStatus"), m_unifiedTaskQueuePersistenceStatus}};
+    }
+
+    QString unifiedTaskQueueStatus() const
+    {
+        return m_unifiedTaskQueueStatus;
+    }
+
+    void revalidateUnifiedTaskQueueOnResume(const QString &nowUtc)
+    {
+        using namespace ecosystem::core::task_queue;
+        if (m_agentCliUpdateQueue.isEmpty())
+            return;
+        QStringList invalidatedTaskIds;
+        int revalidatedCount = 0;
+        for (const AgentCliUpdateJob &job : m_agentCliUpdateQueue) {
+            if (job.taskId.isEmpty())
+                continue;
+            const auto record = std::find_if(m_records.cbegin(), m_records.cend(),
+                [&job](const SoftwareRecord &candidate) {
+                    return candidate.instanceId == job.instanceId;
+                });
+            const bool adapterEnabled = isManagerAdapterEnabled(job.manager);
+            QString detail;
+            bool stillValid = false;
+            if (!adapterEnabled) {
+                detail = QStringLiteral("恢复派发前核验：管理器适配器已停用，任务已取消，需要重新发起。");
+            } else if (record == m_records.cend()) {
+                detail = QStringLiteral("恢复派发前核验：安装实例已不存在，任务已取消，需要重新发起。");
+            } else if (record->currentVersion == job.toVersion) {
+                detail = QStringLiteral("恢复派发前核验：目标版本 %1 已安装，任务无需执行。")
+                    .arg(job.toVersion);
+            } else if (record->coreUpdateStatus != QLatin1String("candidate")) {
+                detail = QStringLiteral("恢复派发前核验：候选版本证据已变化，任务已取消，需要重新发起。");
+            } else {
+                stillValid = true;
+                detail = QStringLiteral("恢复派发前核验：实例与候选版本仍匹配，等待派发。");
+            }
+            if (m_unifiedTaskQueue.revalidate(job.taskId.toStdString(), stillValid,
+                                              nowUtc.toStdString(), detail.toStdString())) {
+                if (stillValid)
+                    ++revalidatedCount;
+                else
+                    invalidatedTaskIds.push_back(job.taskId);
+            }
+        }
+        if (!invalidatedTaskIds.isEmpty()) {
+            m_agentCliUpdateQueue.erase(std::remove_if(m_agentCliUpdateQueue.begin(),
+                m_agentCliUpdateQueue.end(), [&](const AgentCliUpdateJob &job) {
+                    return invalidatedTaskIds.contains(job.taskId);
+                }), m_agentCliUpdateQueue.end());
+            m_agentCliAutoUpdateStatus = QStringLiteral(
+                "统一任务队列恢复派发：%1 项排队任务重新核验通过，%2 项因身份或候选变化被取消。")
+                .arg(revalidatedCount).arg(invalidatedTaskIds.size());
+        } else if (revalidatedCount > 0) {
+            m_agentCliAutoUpdateStatus = QStringLiteral(
+                "统一任务队列恢复派发：%1 项排队任务已重新核验，继续派发。")
+                .arg(revalidatedCount);
+        }
+    }
+
+    Q_INVOKABLE QVariantMap setUnifiedTaskQueuePaused(bool paused)
+    {
+        if (m_visualReference || m_stressTest) {
+            return {{QStringLiteral("ok"), false},
+                    {QStringLiteral("detail"), QStringLiteral("当前是合成视图；未更改统一任务队列。")}};
+        }
+        if (m_unifiedTaskQueue.paused() == paused) {
+            return {{QStringLiteral("ok"), true}, {QStringLiteral("paused"), paused},
+                    {QStringLiteral("detail"), m_unifiedTaskQueueStatus}};
+        }
+        const QString nowUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+        m_unifiedTaskQueue.set_paused(paused, nowUtc.toStdString());
+        if (!paused)
+            revalidateUnifiedTaskQueueOnResume(nowUtc);
+        persistUnifiedTaskQueue();
+        m_unifiedTaskQueueStatus = paused
+            ? QStringLiteral("统一任务队列已暂停派发：不会启动新的自动更新、自动只读检查或待派发重试；正在执行的任务继续。")
+            : QStringLiteral("统一任务队列已恢复派发：排队任务已重新核验，继续派发。");
+        emit inventoryChanged();
+        if (!paused) {
+            if (!m_agentCliUpdateProcess && !m_agentCliUpdateQueue.isEmpty())
+                startNextAgentCliUpdateJob();
+            if (!m_queuedReadOnlyChecks.isEmpty())
+                QTimer::singleShot(0, this, [this] { runScheduledUpdateCheckCycle(); });
+            else
+                scheduleNextForegroundCheck();
+        }
+        return {{QStringLiteral("ok"), true}, {QStringLiteral("paused"), paused},
+                {QStringLiteral("detail"), m_unifiedTaskQueueStatus}};
+    }
+
+    Q_INVOKABLE QVariantMap cancelUnifiedTaskQueueTask(const QString &taskId)
+    {
+        using namespace ecosystem::core::task_queue;
+        if (m_visualReference || m_stressTest) {
+            return {{QStringLiteral("cancelled"), false},
+                    {QStringLiteral("reason"), QStringLiteral("synthetic_view")},
+                    {QStringLiteral("detail"), QStringLiteral("当前是合成视图；未取消任务。")}};
+        }
+        const Task *task = m_unifiedTaskQueue.find(taskId.toStdString());
+        if (!task) {
+            return {{QStringLiteral("cancelled"), false},
+                    {QStringLiteral("reason"), QStringLiteral("unknown_task")},
+                    {QStringLiteral("detail"), QStringLiteral("未找到该任务。")}};
+        }
+        const QString title = QString::fromStdString(task->title);
+        const TaskState state = task->state;
+        if (state == TaskState::queued || state == TaskState::waiting_retry
+            || state == TaskState::blocked) {
+            const bool isQueuedAgentJob = std::any_of(m_agentCliUpdateQueue.cbegin(),
+                m_agentCliUpdateQueue.cend(), [&taskId](const AgentCliUpdateJob &job) {
+                    return job.taskId == taskId;
+                });
+            if (isQueuedAgentJob) {
+                m_agentCliUpdateQueue.erase(std::remove_if(m_agentCliUpdateQueue.begin(),
+                    m_agentCliUpdateQueue.end(), [&taskId](const AgentCliUpdateJob &job) {
+                        return job.taskId == taskId;
+                    }), m_agentCliUpdateQueue.end());
+            }
+        }
+        const QString nowUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+        const CancelResult result = m_unifiedTaskQueue.cancel(
+            taskId.toStdString(), false, nowUtc.toStdString());
+        const QString detail = QString::fromStdString(result.detail);
+        if (result.cancelled) {
+            persistUnifiedTaskQueue();
+            m_unifiedTaskQueueStatus = QStringLiteral(
+                "已取消排队任务「%1」：保留审计记录，未启动写入。").arg(title);
+            emit inventoryChanged();
+            if (!m_agentCliUpdateProcess && !m_agentCliUpdateQueue.isEmpty()
+                && !m_unifiedTaskQueue.paused())
+                startNextAgentCliUpdateJob();
+        } else {
+            m_unifiedTaskQueueStatus = QStringLiteral("未取消「%1」：%2").arg(title, detail);
+            emit inventoryChanged();
+        }
+        return {{QStringLiteral("cancelled"), result.cancelled},
+                {QStringLiteral("reason"), QString::fromStdString(result.reason)},
+                {QStringLiteral("detail"), detail}};
+    }
+
+    bool unifiedTaskQueueSelfCheck()
+    {
+        const QVariantMap budget = unifiedTaskQueue()
+            .value(QStringLiteral("retryBudget")).toMap();
+        bool ok = budget.value(QStringLiteral("readOnlyExtra")).toInt() == 3
+            && budget.value(QStringLiteral("downloadExtra")).toInt() == 2
+            && budget.value(QStringLiteral("installExtra")).toInt() == 0
+            && budget.value(QStringLiteral("readOnlyMaxAttempts")).toInt() == 4
+            && budget.value(QStringLiteral("downloadMaxAttempts")).toInt() == 3
+            && unifiedTaskQueue().value(QStringLiteral("retryBudget")).toMap()
+                   .value(QStringLiteral("scheduledReadOnlyMaxAttempts")).toInt() == 4;
+        if (!m_unifiedTaskQueue.tasks().empty())
+            return ok;
+        const bool wasPaused = m_unifiedTaskQueue.paused();
+        m_unifiedTaskQueue.set_paused(true, "2026-01-01T00:00:00Z");
+        ok = ok && m_unifiedTaskQueue.paused()
+            && unifiedTaskQueue().value(QStringLiteral("paused")).toBool()
+            && unifiedTaskQueue().value(QStringLiteral("stateLabel")).toString()
+                   .contains(QStringLiteral("暂停"));
+        m_unifiedTaskQueue.set_paused(false, "2026-01-01T00:00:01Z");
+        ok = ok && !m_unifiedTaskQueue.paused()
+            && !unifiedTaskQueue().value(QStringLiteral("paused")).toBool();
+        if (wasPaused)
+            m_unifiedTaskQueue.set_paused(true, "2026-01-01T00:00:02Z");
+        if (m_unifiedTaskQueuePersistenceReady) {
+            persistUnifiedTaskQueue();
+            QFile file(m_unifiedTaskQueuePath);
+            if (file.exists() && file.open(QIODevice::ReadOnly)) {
+                const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+                ok = ok && root.value(QStringLiteral("schema_version")).toInt() == 1
+                    && root.value(QStringLiteral("retryBudget")).toObject()
+                           .value(QStringLiteral("installExtra")).toInt() == 0
+                    && root.value(QStringLiteral("paused")).toBool() == wasPaused;
+            }
+        }
+        return ok;
     }
 
     QVariantMap pacmanUpdatePlan() const
@@ -19118,6 +19608,15 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
             emit inventoryChanged();
             return {{QStringLiteral("started"), false},
                     {QStringLiteral("status"), QStringLiteral("inventory_unavailable")}};
+        }
+        if (m_unifiedTaskQueue.paused()) {
+            m_checkScheduleStatus = QStringLiteral(
+                "统一任务队列已暂停派发：未启动新的自动只读检查或待派发重试；已排队项保留，恢复后重新核验。");
+            emit inventoryChanged();
+            return {{QStringLiteral("started"), false},
+                    {QStringLiteral("status"), QStringLiteral("queue_paused")},
+                    {QStringLiteral("queuedCount"),
+                     static_cast<int>(m_queuedReadOnlyChecks.size())}};
         }
         if (m_scanRunning && !m_scheduledCheckRunId.isEmpty()) {
             m_checkScheduleStatus = QStringLiteral(
@@ -25618,6 +26117,11 @@ private:
     QVariantList m_desktopUpdateRecords;
     QString m_selectedDesktopPlanInstanceId;
     bool m_desktopUpdateCheckBusy = false;
+    ecosystem::core::task_queue::TaskQueue m_unifiedTaskQueue;
+    QString m_unifiedTaskQueuePath;
+    bool m_unifiedTaskQueuePersistenceReady = false;
+    QString m_unifiedTaskQueueStatus = QStringLiteral("统一任务队列空闲");
+    QString m_unifiedTaskQueuePersistenceStatus = QStringLiteral("统一任务队列状态尚未初始化");
     QString m_pendingFlatpakCandidateCheckRunId;
     QString m_pendingFlatpakCandidateCheckInstanceId;
     QString m_pendingFlatpakCandidateCheckBaseRunId;
@@ -28232,6 +28736,7 @@ int main(int argc, char *argv[])
         const bool pacmanPreflightOk = pacmanUpdatePreflightProjectionSelfCheck();
         const bool pacmanConfirmationBridgeOk =
             SoftwareModel::pacmanUpdateConfirmationBridgeSelfCheck();
+        const bool unifiedTaskQueueOk = softwareModel.unifiedTaskQueueSelfCheck();
         const bool coreBridgeOk = coreSnapshotBridgeSelfCheck();
         const bool npmPipxBridgeOk = npmPipxCandidateBridgeSelfCheck();
         const bool miseBridgeOk = miseCandidateBridgeSelfCheck();
@@ -28263,6 +28768,7 @@ int main(int argc, char *argv[])
                 << (pacmanPlanErrorsOk ? "Pacman plan source-error isolation self-check passed" : "Pacman plan source-error isolation self-check failed")
                 << (pacmanPreflightOk ? "Pacman read-only preflight projection self-check passed" : "Pacman read-only preflight projection self-check failed")
                 << (pacmanConfirmationBridgeOk ? "Pacman confirmation Core bridge self-check passed" : "Pacman confirmation Core bridge self-check failed")
+                << (unifiedTaskQueueOk ? "Unified task queue self-check passed" : "Unified task queue self-check failed")
                 << (coreBridgeOk ? "Core snapshot bridge self-check passed" : "Core snapshot bridge self-check failed")
                 << (npmPipxBridgeOk ? "npm/pipx candidate bridge self-check passed" : "npm/pipx candidate bridge self-check failed")
                 << (miseBridgeOk ? "mise candidate bridge self-check passed" : "mise candidate bridge self-check failed")
@@ -28287,7 +28793,8 @@ int main(int argc, char *argv[])
             | (!pacmanPlanOk ? 1048576 : 0)
             | (!pacmanPlanErrorsOk ? 2097152 : 0)
             | (!pacmanPreflightOk ? 4194304 : 0)
-            | (!pacmanConfirmationBridgeOk ? 8388608 : 0);
+            | (!pacmanConfirmationBridgeOk ? 8388608 : 0)
+            | (!unifiedTaskQueueOk ? 16777216 : 0);
         // Give the mise regression a portable nonzero process status.
         if (!miseBridgeOk)
             return 1;
