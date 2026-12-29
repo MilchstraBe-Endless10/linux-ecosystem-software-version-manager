@@ -207,6 +207,8 @@ def main() -> int:
             for branch in ("stable", "beta"):
                 run(["flatpak", "install", "--user", "--assumeyes", REMOTE,
                      f"{RUNTIME_ID}//{branch}"], env)
+            run(["flatpak", "install", "--system", "--assumeyes", REMOTE,
+                 f"{RUNTIME_ID}//stable"], env)
             make_app(root, env, dirs["repo"], "stable", "old payload")
             make_app(root, env, dirs["repo"], "beta", "unchanged beta payload")
             run(["flatpak", "build-update-repo", "--no-update-appstream", str(dirs["repo"])], env)
