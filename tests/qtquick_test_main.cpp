@@ -153,6 +153,8 @@ class FixtureInventoryModel final : public QAbstractListModel
     Q_PROPERTY(QVariantMap notificationDigestPreview READ notificationDigestPreview NOTIFY inventoryChanged)
     Q_PROPERTY(QString notificationDigestStatus READ notificationDigestStatus NOTIFY inventoryChanged)
     Q_PROPERTY(QString notificationDigestDeliveryState READ notificationDigestDeliveryState NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantMap autoUpdateWhitelist READ autoUpdateWhitelist NOTIFY inventoryChanged)
+    Q_PROPERTY(QString autoUpdateWhitelistStatus READ autoUpdateWhitelistStatus NOTIFY inventoryChanged)
     Q_PROPERTY(int pacmanPreflightCallCount READ pacmanPreflightCallCount CONSTANT)
     Q_PROPERTY(int pacmanConfirmationCallCount READ pacmanConfirmationCallCount CONSTANT)
     Q_PROPERTY(int updateExecutionCallCount READ updateExecutionCallCount CONSTANT)
@@ -1239,6 +1241,217 @@ public:
         ++notification_digest_copy_calls_;
         return {{QStringLiteral("success"), true},
                 {QStringLiteral("message"), QStringLiteral("已复制只读摘要文本。")}};
+    }
+    QVariantMap autoUpdateWhitelist() const { return auto_update_whitelist_; }
+    QString autoUpdateWhitelistStatus() const
+    {
+        return auto_update_whitelist_.value(QStringLiteral("status")).toString();
+    }
+    Q_INVOKABLE int autoUpdateWhitelistMutationCountForTest() const
+    {
+        return auto_update_whitelist_mutations_;
+    }
+    Q_INVOKABLE bool setAutoUpdateWhitelistEnabled(bool enabled)
+    {
+        if (!auto_update_whitelist_.value(QStringLiteral("storageReady")).toBool()
+            || auto_update_whitelist_.value(QStringLiteral("invalid")).toBool())
+            return false;
+        auto_update_whitelist_.insert(QStringLiteral("enabled"), enabled);
+        recomputeAutoUpdateWhitelistState();
+        auto_update_whitelist_.insert(QStringLiteral("status"), enabled
+            ? QStringLiteral("B3 高级自动更新已开启（白名单 %1 项）；仅合格实例可自动更新；不改变后台检查 C2、不预存 root 权限。")
+                .arg(auto_update_whitelist_.value(QStringLiteral("whitelistedCount")).toInt())
+            : QStringLiteral("B3 高级自动更新已关闭；不会自动执行任何更新。"));
+        ++auto_update_whitelist_mutations_;
+        emit inventoryChanged();
+        return true;
+    }
+    Q_INVOKABLE bool addAutoUpdateWhitelistEntry(const QString &instanceId,
+                                                 const QString &versionPolicy)
+    {
+        QVariantList candidates = auto_update_whitelist_.value(QStringLiteral("candidates")).toList();
+        for (const QVariant &value : candidates) {
+            const QVariantMap candidate = value.toMap();
+            if (candidate.value(QStringLiteral("instanceId")).toString() != instanceId)
+                continue;
+            if (!candidate.value(QStringLiteral("addable")).toBool())
+                return false;
+            const QString manager = candidate.value(QStringLiteral("manager")).toString();
+            const QString scope = candidate.value(QStringLiteral("scope")).toString();
+            const QString packageId = candidate.value(QStringLiteral("packageId")).toString();
+            QVariantList entries = auto_update_whitelist_.value(QStringLiteral("entries")).toList();
+            for (const QVariant &existing : entries) {
+                if (existing.toMap().value(QStringLiteral("instanceId")).toString() == instanceId)
+                    return false;
+            }
+            const QString policy = versionPolicy == QStringLiteral("patch")
+                ? QStringLiteral("patch") : QStringLiteral("minor");
+            entries.push_back(QVariantMap{
+                {QStringLiteral("entryId"), manager + QStringLiteral("|") + scope
+                    + QStringLiteral("|") + instanceId + QStringLiteral("|") + packageId},
+                {QStringLiteral("instanceId"), instanceId},
+                {QStringLiteral("displayName"), candidate.value(QStringLiteral("displayName"))},
+                {QStringLiteral("manager"), manager},
+                {QStringLiteral("scope"), scope},
+                {QStringLiteral("packageId"), packageId},
+                {QStringLiteral("sourceId"), candidate.value(QStringLiteral("sourceId"))},
+                {QStringLiteral("sourceIdentityId"), candidate.value(QStringLiteral("sourceIdentityId"))},
+                {QStringLiteral("versionPolicy"), policy},
+                {QStringLiteral("versionPolicyLabel"), policy == QStringLiteral("patch")
+                    ? QStringLiteral("仅补丁更新") : QStringLiteral("次版本与补丁更新")},
+                {QStringLiteral("paused"), false},
+                {QStringLiteral("addedAtUtc"), QStringLiteral("2026-12-29T12:00:00.000Z")},
+                {QStringLiteral("lastAttemptAtUtc"), QString{}},
+                {QStringLiteral("lastResult"), QString{}},
+                {QStringLiteral("lastDetail"), QString{}}});
+            auto_update_whitelist_.insert(QStringLiteral("entries"), entries);
+            recomputeAutoUpdateWhitelistState();
+            auto_update_whitelist_.insert(QStringLiteral("status"), QStringLiteral(
+                "已加入 B3 白名单：%1（%2 · 用户级 scope · %3）；仅授权该精确实例，不授权其他管理器、系统更新或完整系统升级。")
+                .arg(candidate.value(QStringLiteral("displayName")).toString(), manager,
+                     policy == QStringLiteral("patch") ? QStringLiteral("仅补丁更新")
+                                                       : QStringLiteral("次版本与补丁更新")));
+            ++auto_update_whitelist_mutations_;
+            emit inventoryChanged();
+            return true;
+        }
+        return false;
+    }
+    Q_INVOKABLE bool setAutoUpdateWhitelistEntryPaused(const QString &entryId, bool paused)
+    {
+        QVariantList entries = auto_update_whitelist_.value(QStringLiteral("entries")).toList();
+        for (QVariant &value : entries) {
+            QVariantMap entry = value.toMap();
+            if (entry.value(QStringLiteral("entryId")).toString() != entryId)
+                continue;
+            entry.insert(QStringLiteral("paused"), paused);
+            value = entry;
+            auto_update_whitelist_.insert(QStringLiteral("entries"), entries);
+            recomputeAutoUpdateWhitelistState();
+            auto_update_whitelist_.insert(QStringLiteral("status"), paused
+                ? QStringLiteral("白名单项已暂停；不会自动更新该实例，恢复后可再次参与自动更新。")
+                : QStringLiteral("白名单项已恢复；仍需通过到期检查与预检才会自动更新。"));
+            ++auto_update_whitelist_mutations_;
+            emit inventoryChanged();
+            return true;
+        }
+        return false;
+    }
+    Q_INVOKABLE bool setAutoUpdateWhitelistEntryPolicy(const QString &entryId,
+                                                       const QString &versionPolicy)
+    {
+        if (versionPolicy != QStringLiteral("patch") && versionPolicy != QStringLiteral("minor"))
+            return false;
+        QVariantList entries = auto_update_whitelist_.value(QStringLiteral("entries")).toList();
+        for (QVariant &value : entries) {
+            QVariantMap entry = value.toMap();
+            if (entry.value(QStringLiteral("entryId")).toString() != entryId)
+                continue;
+            entry.insert(QStringLiteral("versionPolicy"), versionPolicy);
+            entry.insert(QStringLiteral("versionPolicyLabel"), versionPolicy == QStringLiteral("patch")
+                ? QStringLiteral("仅补丁更新") : QStringLiteral("次版本与补丁更新"));
+            value = entry;
+            auto_update_whitelist_.insert(QStringLiteral("entries"), entries);
+            recomputeAutoUpdateWhitelistState();
+            auto_update_whitelist_.insert(QStringLiteral("status"),
+                QStringLiteral("白名单项版本策略已更新为：%1。").arg(
+                    versionPolicy == QStringLiteral("patch") ? QStringLiteral("仅补丁更新")
+                                                             : QStringLiteral("次版本与补丁更新")));
+            ++auto_update_whitelist_mutations_;
+            emit inventoryChanged();
+            return true;
+        }
+        return false;
+    }
+    Q_INVOKABLE bool removeAutoUpdateWhitelistEntry(const QString &entryId)
+    {
+        QVariantList entries = auto_update_whitelist_.value(QStringLiteral("entries")).toList();
+        for (int i = 0; i < entries.size(); ++i) {
+            if (entries.at(i).toMap().value(QStringLiteral("entryId")).toString() != entryId)
+                continue;
+            entries.removeAt(i);
+            auto_update_whitelist_.insert(QStringLiteral("entries"), entries);
+            recomputeAutoUpdateWhitelistState();
+            auto_update_whitelist_.insert(QStringLiteral("status"),
+                QStringLiteral("已移除 B3 白名单项；不会卸载已安装软件。"));
+            ++auto_update_whitelist_mutations_;
+            emit inventoryChanged();
+            return true;
+        }
+        return false;
+    }
+    void recomputeAutoUpdateWhitelistState()
+    {
+        const bool enabled = auto_update_whitelist_.value(QStringLiteral("enabled")).toBool();
+        const QVariantList entries = auto_update_whitelist_.value(QStringLiteral("entries")).toList();
+        QVariantList candidates = auto_update_whitelist_.value(QStringLiteral("candidates")).toList();
+        int eligible = 0;
+        int paused = 0;
+        int blocked = 0;
+        for (QVariant &value : candidates) {
+            QVariantMap candidate = value.toMap();
+            if (candidate.value(QStringLiteral("blocked")).toBool())
+                ++blocked;
+            const QString instanceId = candidate.value(QStringLiteral("instanceId")).toString();
+            const QString manager = candidate.value(QStringLiteral("manager")).toString();
+            const QString scope = candidate.value(QStringLiteral("scope")).toString();
+            const QString packageId = candidate.value(QStringLiteral("packageId")).toString();
+            const QString expectedId = manager + QStringLiteral("|") + scope + QStringLiteral("|")
+                + instanceId + QStringLiteral("|") + packageId;
+            bool found = false;
+            bool entryPaused = false;
+            for (const QVariant &entryValue : entries) {
+                const QVariantMap entry = entryValue.toMap();
+                if (entry.value(QStringLiteral("entryId")).toString() == expectedId) {
+                    found = true;
+                    entryPaused = entry.value(QStringLiteral("paused")).toBool();
+                    break;
+                }
+            }
+            candidate.insert(QStringLiteral("whitelisted"), found);
+            candidate.insert(QStringLiteral("entryPaused"), entryPaused);
+            QString decision;
+            QString label;
+            QString reason;
+            if (found && entryPaused) {
+                decision = QStringLiteral("paused");
+                label = QStringLiteral("白名单项已暂停（未执行）");
+                reason = QStringLiteral("白名单项已暂停；删除规则不会卸载软件。");
+                ++paused;
+            } else if (!enabled) {
+                decision = QStringLiteral("disabled");
+                label = QStringLiteral("B3 总开关关闭（未执行）");
+                reason = QStringLiteral("B3 高级自动更新总开关默认关闭；未执行自动更新。");
+            } else if (!found) {
+                decision = QStringLiteral("rule_not_matched");
+                label = QStringLiteral("规则不匹配（未执行）");
+                reason = QStringLiteral("实例/管理器/scope/包名未命中白名单（B3 不按显示名匹配）。");
+            } else if (!candidate.value(QStringLiteral("addable")).toBool()) {
+                decision = QStringLiteral("blocked_high_risk");
+                label = QStringLiteral("因高风险被阻止（未执行）");
+                reason = candidate.value(QStringLiteral("addableReason")).toString();
+            } else {
+                decision = QStringLiteral("eligible");
+                label = QStringLiteral("符合自动更新条件");
+                reason = QStringLiteral("符合 B3 白名单与安全边界，可进入自动更新队列。");
+                ++eligible;
+            }
+            candidate.insert(QStringLiteral("decision"), decision);
+            candidate.insert(QStringLiteral("decisionLabel"), label);
+            candidate.insert(QStringLiteral("reason"), reason);
+            candidate.insert(QStringLiteral("eligible"), decision == QStringLiteral("eligible"));
+            value = candidate;
+        }
+        int entryPausedCount = 0;
+        for (const QVariant &entryValue : entries) {
+            if (entryValue.toMap().value(QStringLiteral("paused")).toBool())
+                ++entryPausedCount;
+        }
+        auto_update_whitelist_.insert(QStringLiteral("candidates"), candidates);
+        auto_update_whitelist_.insert(QStringLiteral("whitelistedCount"), entries.size());
+        auto_update_whitelist_.insert(QStringLiteral("eligibleCount"), eligible);
+        auto_update_whitelist_.insert(QStringLiteral("blockedCount"), blocked);
+        auto_update_whitelist_.insert(QStringLiteral("pausedCount"), entryPausedCount);
     }
     Q_INVOKABLE bool setUpdateCheckPolicyRule(const QString &level, const QString &key,
                                                bool enabled, const QVariant &intervalHours)
@@ -2843,6 +3056,62 @@ private:
     int notification_digest_save_calls_ = 0;
     int notification_digest_generate_calls_ = 0;
     int notification_digest_copy_calls_ = 0;
+    QVariantMap auto_update_whitelist_{
+        {QStringLiteral("enabled"), false},
+        {QStringLiteral("storageReady"), true},
+        {QStringLiteral("invalid"), false},
+        {QStringLiteral("status"), QStringLiteral("B3 高级自动更新默认关闭；白名单不授权任何自动更新。")},
+        {QStringLiteral("notice"), QStringLiteral(
+            "B3 高级自动更新默认关闭；仅白名单中精确绑定安装实例 + 管理器 + 用户级 scope + 已验证来源身份的实例可自动更新。系统包、内核/基础包/驱动、完整系统升级、Omarchy/AUR 构建、Flatpak/AppImage（资格标准待产品确认）、语言运行时、固定版本、项目依赖及来源变化均不进入无人值守；开启 B3 不改变后台检查 C2，也不预存 root 权限。删除白名单不会卸载软件。")},
+        {QStringLiteral("whitelistedCount"), 0},
+        {QStringLiteral("eligibleCount"), 0},
+        {QStringLiteral("blockedCount"), 1},
+        {QStringLiteral("pausedCount"), 0},
+        {QStringLiteral("entries"), QVariantList{}},
+        {QStringLiteral("candidates"), QVariantList{
+            QVariantMap{
+                {QStringLiteral("instanceId"), QStringLiteral("npm:fixture-cli")},
+                {QStringLiteral("displayName"), QStringLiteral("fixture-cli")},
+                {QStringLiteral("manager"), QStringLiteral("npm")},
+                {QStringLiteral("scope"), QStringLiteral("user")},
+                {QStringLiteral("packageId"), QStringLiteral("fixture-cli")},
+                {QStringLiteral("installedVersion"), QStringLiteral("1.0.0")},
+                {QStringLiteral("candidateVersion"), QStringLiteral("1.0.1")},
+                {QStringLiteral("sourceId"), QStringLiteral("npm-global")},
+                {QStringLiteral("sourceIdentityId"), QStringLiteral("query:fixture")},
+                {QStringLiteral("sourceVerified"), true},
+                {QStringLiteral("decision"), QStringLiteral("disabled")},
+                {QStringLiteral("decisionLabel"), QStringLiteral("B3 总开关关闭（未执行）")},
+                {QStringLiteral("reason"), QStringLiteral("B3 高级自动更新总开关默认关闭；未执行自动更新。")},
+                {QStringLiteral("entryId"), QString{}},
+                {QStringLiteral("whitelisted"), false},
+                {QStringLiteral("entryPaused"), false},
+                {QStringLiteral("addable"), true},
+                {QStringLiteral("addableReason"), QString{}},
+                {QStringLiteral("eligible"), false},
+                {QStringLiteral("blocked"), false}},
+            QVariantMap{
+                {QStringLiteral("instanceId"), QStringLiteral("npm:fixture-system")},
+                {QStringLiteral("displayName"), QStringLiteral("fixture-system")},
+                {QStringLiteral("manager"), QStringLiteral("npm")},
+                {QStringLiteral("scope"), QStringLiteral("system")},
+                {QStringLiteral("packageId"), QStringLiteral("fixture-system")},
+                {QStringLiteral("installedVersion"), QStringLiteral("2.0.0")},
+                {QStringLiteral("candidateVersion"), QStringLiteral("2.0.1")},
+                {QStringLiteral("sourceId"), QStringLiteral("npm-global")},
+                {QStringLiteral("sourceIdentityId"), QStringLiteral("query:system")},
+                {QStringLiteral("sourceVerified"), true},
+                {QStringLiteral("decision"), QStringLiteral("disabled")},
+                {QStringLiteral("decisionLabel"), QStringLiteral("B3 总开关关闭（未执行）")},
+                {QStringLiteral("reason"), QStringLiteral("B3 高级自动更新总开关默认关闭；未执行自动更新。")},
+                {QStringLiteral("entryId"), QString{}},
+                {QStringLiteral("whitelisted"), false},
+                {QStringLiteral("entryPaused"), false},
+                {QStringLiteral("addable"), false},
+                {QStringLiteral("addableReason"), QStringLiteral("仅用户级安装实例可以加入 B3 白名单。")},
+                {QStringLiteral("eligible"), false},
+                {QStringLiteral("blocked"), true}}}}};
+    int auto_update_whitelist_mutations_ = 0;
     QVariantMap pacman_preflight_{{QStringLiteral("state"), QStringLiteral("not_run")},
                                   {QStringLiteral("runId"), QString{}},
                                   {QStringLiteral("preflightId"), QString{}},

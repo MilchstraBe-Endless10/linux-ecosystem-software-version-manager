@@ -103,6 +103,7 @@
 #include "cli_path.hpp"
 #include "notification_history_store.hpp"
 #include "notification_digest.hpp"
+#include "auto_update_whitelist.hpp"
 #include "qt_software_list_model.hpp"
 #include "system_theme_icon_provider.hpp"
 #include "publisher_release.hpp"
@@ -367,6 +368,7 @@ struct AgentCliUpdateJob {
     QStringList arguments;
     QString commandLabel;
     bool automatic = false;
+    QString whitelistEntryId;
 };
 
 struct AgentCliUpdateRecord {
@@ -386,6 +388,7 @@ struct AgentCliUpdateRecord {
     QString finishedAtUtc;
     bool verified = false;
     bool automatic = false;
+    QString whitelistEntryId;
 };
 
 struct PacmanPostUpdateVerificationContext {
@@ -9907,6 +9910,8 @@ class SoftwareModel final : public QAbstractListModel {
     Q_PROPERTY(QVariantMap notificationDigestPreview READ notificationDigestPreview NOTIFY inventoryChanged)
     Q_PROPERTY(QString notificationDigestStatus READ notificationDigestStatus NOTIFY inventoryChanged)
     Q_PROPERTY(QString notificationDigestDeliveryState READ notificationDigestDeliveryState NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantMap autoUpdateWhitelist READ autoUpdateWhitelist NOTIFY inventoryChanged)
+    Q_PROPERTY(QString autoUpdateWhitelistStatus READ autoUpdateWhitelistStatus NOTIFY inventoryChanged)
     Q_PROPERTY(bool stressTest READ stressTest CONSTANT)
     Q_PROPERTY(int filterMode READ filterMode NOTIFY inventoryChanged)
     Q_PROPERTY(int updateCandidateFilterCount READ updateCandidateFilterCount NOTIFY inventoryChanged)
@@ -9968,6 +9973,8 @@ public:
         m_notificationHistoryStatus = QStringLiteral("隔离 E2E 尚未设置通知历史目录。");
         m_updateCheckPolicyStatus = QStringLiteral("隔离 E2E 未配置检查策略目录。");
         m_notificationDigestStatus = QStringLiteral("隔离 E2E 未配置摘要设置目录；更新摘要保持关闭。");
+        m_autoUpdateWhitelistStatus = QStringLiteral("隔离 E2E 未配置自动更新白名单目录；B3 保持关闭。");
+        m_agentCliAutoUpdateStatus = m_autoUpdateWhitelistStatus;
 #else
         const QString configLocation = QStandardPaths::writableLocation(
             QStandardPaths::AppConfigLocation);
@@ -9979,6 +9986,8 @@ public:
             m_pacmanHistoryPersistenceStatus = QStringLiteral("本机任务留痕位置不可用；确认后不会启动事务。");
             m_notificationHistoryStatus = QStringLiteral("通知记录不可用；软件检查和更新不受影响。");
             m_notificationDigestStatus = QStringLiteral("摘要设置存储不可用；更新摘要保持关闭。");
+            m_autoUpdateWhitelistStatus = QStringLiteral("自动更新白名单存储不可用；B3 保持关闭。");
+            m_agentCliAutoUpdateStatus = m_autoUpdateWhitelistStatus;
             refreshNotificationDigestPreview();
             return;
         }
@@ -9988,9 +9997,10 @@ public:
             QDir(appData).filePath(QStringLiteral("notification-history")));
         initializeNotificationDigestStore(
             QDir(appData).filePath(QStringLiteral("notification-digest.json")));
+        initializeAutoUpdateWhitelistStore(
+            QDir(appData).filePath(QStringLiteral("auto-update-whitelist.json")));
         initializeUnifiedTaskQueue(QDir(appData).filePath(QStringLiteral("task-queue.json")));
 #endif
-        loadAgentCliAutoUpdateSettings();
         loadPacmanRoutePreference();
         loadAgentCliUpdateRecords();
         loadFlatpakUpdateRecords();
@@ -14588,7 +14598,9 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
         }
         return result;
     }
-    bool agentCliAutoUpdateEnabled() const { return m_agentCliAutoUpdateEnabled; }
+    bool agentCliAutoUpdateEnabled() const { return m_autoUpdateWhitelistSettings.enabled; }
+    QVariantMap autoUpdateWhitelist() const { return buildAutoUpdateWhitelistMap(); }
+    QString autoUpdateWhitelistStatus() const { return m_autoUpdateWhitelistStatus; }
     QString pacmanRoutePreference() const { return m_pacmanRoutePreference; }
     QString agentCliAutoUpdateStatus() const { return m_agentCliAutoUpdateStatus; }
     bool agentCliAutoUpdateBusy() const
@@ -14756,6 +14768,15 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
             if (duplicateJob)
                 continue;
             if (!manual) {
+                const ecosystem::core::autoupdate::CandidateFacts facts =
+                    autoUpdateCandidateFacts(record, candidateVersion);
+                const ecosystem::core::autoupdate::Evaluation evaluation =
+                    ecosystem::core::autoupdate::evaluate_candidate(
+                        m_autoUpdateWhitelistSettings, facts);
+                if (evaluation.decision
+                    != ecosystem::core::autoupdate::WhitelistDecision::eligible)
+                    continue;
+                job.whitelistEntryId = QString::fromStdString(evaluation.entry_id);
                 if (m_agentCliAutoUpdateAttempted.contains(
                         job.instanceId + QLatin1Char('@') + job.toVersion))
                     continue;
@@ -14867,20 +14888,27 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
             return {{QStringLiteral("started"), false}, {QStringLiteral("paused"), true},
                     {QStringLiteral("detail"), m_agentCliAutoUpdateStatus}};
         }
-        if (!manual && !m_agentCliAutoUpdateEnabled)
+        if (!manual && !m_autoUpdateWhitelistSettings.enabled)
             return {{QStringLiteral("started"), false},
-                    {QStringLiteral("detail"), QStringLiteral("AI Agent CLI 自动更新已关闭。")}};
+                    {QStringLiteral("detail"), QStringLiteral("B3 高级自动更新已关闭。")}};
+        if (!manual && m_autoUpdateWhitelistSettings.entries.empty()) {
+            m_agentCliAutoUpdateStatus = QStringLiteral(
+                "B3 已开启但白名单为空；不自动更新任何实例。");
+            emit inventoryChanged();
+            return {{QStringLiteral("started"), false},
+                    {QStringLiteral("detail"), m_agentCliAutoUpdateStatus}};
+        }
         if (!manual && m_agentCliAutoUpdatePassCount >= 3)
             return {{QStringLiteral("started"), false},
                     {QStringLiteral("detail"), QStringLiteral("本次会话自动更新已达上限。")}};
         const QVector<AgentCliUpdateJob> jobs = agentCliUpdateJobs(manual);
         if (jobs.isEmpty()) {
-            if (manual) {
-                m_agentCliAutoUpdateStatus = QStringLiteral("没有可更新的 AI Agent CLI 实例。");
-                emit inventoryChanged();
-            }
+            m_agentCliAutoUpdateStatus = manual
+                ? QStringLiteral("没有可更新的 AI Agent CLI 实例。")
+                : QStringLiteral("B3 自动更新：没有符合白名单且通过预检的实例。");
+            emit inventoryChanged();
             return {{QStringLiteral("started"), false},
-                    {QStringLiteral("detail"), QStringLiteral("没有可更新的 AI Agent CLI 实例。")}};
+                    {QStringLiteral("detail"), m_agentCliAutoUpdateStatus}};
         }
         const QString nowUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
         m_agentCliUpdatePassRecordIds.clear();
@@ -14923,7 +14951,9 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
 
     void maybeRunAgentCliAutoUpdate()
     {
-        if (!m_agentCliAutoUpdateEnabled || m_visualReference || m_stressTest
+        if (!m_autoUpdateWhitelistSettings.enabled
+            || m_autoUpdateWhitelistSettings.entries.empty()
+            || m_visualReference || m_stressTest
             || m_scanRunning || agentCliAutoUpdateBusy() || m_unifiedTaskQueue.paused())
             return;
         if (!m_completedRunSnapshot || !m_completedRunSnapshot->coreSnapshot)
@@ -15048,6 +15078,10 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
         record.startedAtUtc = m_agentCliUpdateStartedAtUtc;
         record.finishedAtUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
         record.automatic = job.automatic;
+        record.whitelistEntryId = job.whitelistEntryId;
+        if (!succeeded && job.automatic && !job.whitelistEntryId.isEmpty())
+            recordAutoUpdateWhitelistResult(job.whitelistEntryId,
+                QStringLiteral("failed"), record.detail);
         m_agentCliUpdateRecords.prepend(record);
         while (m_agentCliUpdateRecords.size() > 50)
             m_agentCliUpdateRecords.removeLast();
@@ -15131,6 +15165,15 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
                 record.detail = QStringLiteral("更新命令已完成，但重新扫描仍显示版本 %1")
                     .arg(current->currentVersion);
             }
+            if (record.automatic && !record.whitelistEntryId.isEmpty()) {
+                const QString result = record.verified
+                    ? QStringLiteral("succeeded")
+                    : (record.state == QLatin1String("failed")
+                        ? QStringLiteral("failed")
+                        : QStringLiteral("verification_mismatch"));
+                recordAutoUpdateWhitelistResult(record.whitelistEntryId, result,
+                                                record.detail);
+            }
             changed = true;
             if (!record.taskId.isEmpty()) {
                 const QString nowUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
@@ -15204,52 +15247,178 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
         return true;
     }
 
-    void loadAgentCliAutoUpdateSettings()
+    Q_INVOKABLE bool setAutoUpdateWhitelistEnabled(bool enabled)
     {
-        QSettings settings(QSettings::IniFormat, QSettings::UserScope,
-                           QStringLiteral("Cosmos"),
-                           QStringLiteral("cosmos-software-version-manager"));
-        settings.setFallbacksEnabled(false);
-        bool enabled = true;
-        const bool valid = parseStoredNotificationBoolean(settings,
-                QStringLiteral("agentCliAutoUpdate/enabled"), true, &enabled)
-            && settings.status() == QSettings::NoError;
-        m_agentCliAutoUpdateSettingsValid = valid;
-        m_agentCliAutoUpdateEnabled = valid ? enabled : false;
-        m_agentCliAutoUpdateStatus = valid
-            ? (enabled
-                ? QStringLiteral("自动更新已开启：检查完成后自动更新有候选的 AI Agent CLI 实例，并重新扫描核验。")
-                : QStringLiteral("自动更新已关闭：仅显示候选版本，不执行更新。"))
-            : QStringLiteral("自动更新设置不可读或已损坏；已关闭自动更新。修正设置后可恢复。");
+        if (m_visualReference || m_stressTest) {
+            m_autoUpdateWhitelistStatus = QStringLiteral("当前是合成视图；未修改 B3 白名单设置。");
+            emit inventoryChanged();
+            return false;
+        }
+        if (!m_autoUpdateWhitelistStorageReady || m_autoUpdateWhitelistInvalid) {
+            m_autoUpdateWhitelistStatus = QStringLiteral(
+                "白名单设置存储不可用或已损坏；B3 开关未更改。");
+            emit inventoryChanged();
+            return false;
+        }
+        ecosystem::core::autoupdate::WhitelistSettings candidate = m_autoUpdateWhitelistSettings;
+        candidate.enabled = enabled;
+        const QString status = enabled
+            ? QStringLiteral("B3 高级自动更新已开启（白名单 %1 项）；仅合格实例可自动更新；不改变后台检查 C2、不预存 root 权限。")
+                .arg(candidate.entries.size())
+            : QStringLiteral("B3 高级自动更新已关闭；不会自动执行任何更新。");
+        const bool saved = persistAutoUpdateWhitelistSettings(candidate, status);
+        if (saved) {
+            m_agentCliAutoUpdateStatus = status;
+            if (enabled)
+                QTimer::singleShot(0, this, [this] { maybeRunAgentCliAutoUpdate(); });
+        }
+        return saved;
+    }
+
+    Q_INVOKABLE bool addAutoUpdateWhitelistEntry(const QString &instanceId,
+                                                 const QString &versionPolicy)
+    {
+        using namespace ecosystem::core::autoupdate;
+        if (m_visualReference || m_stressTest) {
+            m_autoUpdateWhitelistStatus = QStringLiteral("当前是合成视图；未修改 B3 白名单。");
+            emit inventoryChanged();
+            return false;
+        }
+        if (!m_autoUpdateWhitelistStorageReady || m_autoUpdateWhitelistInvalid) {
+            m_autoUpdateWhitelistStatus = QStringLiteral(
+                "白名单设置存储不可用或已损坏；未加入白名单。");
+            emit inventoryChanged();
+            return false;
+        }
+        const SoftwareRecord *record = nullptr;
+        for (const SoftwareRecord &candidateRecord : m_records) {
+            if (candidateRecord.instanceId == instanceId) {
+                record = &candidateRecord;
+                break;
+            }
+        }
+        if (!record) {
+            m_autoUpdateWhitelistStatus = QStringLiteral("未找到该安装实例；未加入白名单。");
+            emit inventoryChanged();
+            return false;
+        }
+        const QString candidateVersion = autoUpdateCandidateVersionForRecord(*record);
+        if (candidateVersion.isEmpty()
+            || candidateVersion == record->currentVersion) {
+            m_autoUpdateWhitelistStatus = QStringLiteral(
+                "该实例当前没有已确认的候选版本；未加入白名单。");
+            emit inventoryChanged();
+            return false;
+        }
+        VersionPolicy policy = VersionPolicy::minor;
+        const QString policyText = versionPolicy.trimmed().isEmpty()
+            ? QStringLiteral("minor") : versionPolicy.trimmed();
+        if (!parse_version_policy(policyText.toStdString(), &policy)) {
+            m_autoUpdateWhitelistStatus = QStringLiteral(
+                "版本策略无效（仅支持 patch / minor）；未加入白名单。");
+            emit inventoryChanged();
+            return false;
+        }
+        const CandidateFacts facts = autoUpdateCandidateFacts(*record, candidateVersion);
+        WhitelistSettings candidate = m_autoUpdateWhitelistSettings;
+        WhitelistEntry entry;
+        std::string error;
+        const QString nowUtc = QDateTime::currentDateTimeUtc()
+            .toString(Qt::ISODateWithMs);
+        if (!upsert_entry(&candidate, facts, policy, nowUtc.toStdString(),
+                          &entry, &error)) {
+            m_autoUpdateWhitelistStatus = QStringLiteral(
+                "无法加入 B3 白名单：%1").arg(QString::fromStdString(error));
+            emit inventoryChanged();
+            return false;
+        }
+        const QString status = QStringLiteral(
+            "已加入 B3 白名单：%1（%2 · 用户级 scope · %3）；仅授权该精确实例，不授权其他管理器、系统更新或完整系统升级。")
+            .arg(record->displayName, QString::fromStdString(record->identity.manager))
+            .arg(QString::fromUtf8(version_policy_label(policy)));
+        const bool saved = persistAutoUpdateWhitelistSettings(candidate, status);
+        if (saved && candidate.enabled)
+            QTimer::singleShot(0, this, [this] { maybeRunAgentCliAutoUpdate(); });
+        return saved;
+    }
+
+    Q_INVOKABLE bool setAutoUpdateWhitelistEntryPaused(const QString &entryId, bool paused)
+    {
+        using namespace ecosystem::core::autoupdate;
+        if (!m_autoUpdateWhitelistStorageReady || m_autoUpdateWhitelistInvalid) {
+            m_autoUpdateWhitelistStatus = QStringLiteral(
+                "白名单设置存储不可用或已损坏；未更改暂停状态。");
+            emit inventoryChanged();
+            return false;
+        }
+        WhitelistSettings candidate = m_autoUpdateWhitelistSettings;
+        std::string error;
+        if (!set_entry_paused(&candidate, entryId.toStdString(), paused, &error)) {
+            m_autoUpdateWhitelistStatus = QStringLiteral(
+                "无法更改白名单项暂停状态：%1").arg(QString::fromStdString(error));
+            emit inventoryChanged();
+            return false;
+        }
+        const QString status = paused
+            ? QStringLiteral("白名单项已暂停；不会自动更新该实例，恢复后可再次参与自动更新。")
+            : QStringLiteral("白名单项已恢复；仍需通过到期检查与预检才会自动更新。");
+        return persistAutoUpdateWhitelistSettings(candidate, status);
+    }
+
+    Q_INVOKABLE bool setAutoUpdateWhitelistEntryPolicy(const QString &entryId,
+                                                       const QString &versionPolicy)
+    {
+        using namespace ecosystem::core::autoupdate;
+        if (!m_autoUpdateWhitelistStorageReady || m_autoUpdateWhitelistInvalid) {
+            m_autoUpdateWhitelistStatus = QStringLiteral(
+                "白名单设置存储不可用或已损坏；未更改版本策略。");
+            emit inventoryChanged();
+            return false;
+        }
+        VersionPolicy policy = VersionPolicy::minor;
+        if (!parse_version_policy(versionPolicy.trimmed().toStdString(), &policy)) {
+            m_autoUpdateWhitelistStatus = QStringLiteral(
+                "版本策略无效（仅支持 patch / minor）；未更改。");
+            emit inventoryChanged();
+            return false;
+        }
+        WhitelistSettings candidate = m_autoUpdateWhitelistSettings;
+        std::string error;
+        if (!set_entry_version_policy(&candidate, entryId.toStdString(), policy, &error)) {
+            m_autoUpdateWhitelistStatus = QStringLiteral(
+                "无法更改白名单项版本策略：%1").arg(QString::fromStdString(error));
+            emit inventoryChanged();
+            return false;
+        }
+        return persistAutoUpdateWhitelistSettings(candidate,
+            QStringLiteral("白名单项版本策略已更新为：%1。")
+                .arg(QString::fromUtf8(version_policy_label(policy))));
+    }
+
+    Q_INVOKABLE bool removeAutoUpdateWhitelistEntry(const QString &entryId)
+    {
+        using namespace ecosystem::core::autoupdate;
+        if (!m_autoUpdateWhitelistStorageReady || m_autoUpdateWhitelistInvalid) {
+            m_autoUpdateWhitelistStatus = QStringLiteral(
+                "白名单设置存储不可用或已损坏；未移除白名单项。");
+            emit inventoryChanged();
+            return false;
+        }
+        WhitelistSettings candidate = m_autoUpdateWhitelistSettings;
+        std::string error;
+        if (!remove_entry(&candidate, entryId.toStdString(), &error)) {
+            m_autoUpdateWhitelistStatus = QStringLiteral(
+                "无法移除白名单项：%1").arg(QString::fromStdString(error));
+            emit inventoryChanged();
+            return false;
+        }
+        return persistAutoUpdateWhitelistSettings(candidate,
+            QStringLiteral("已移除 B3 白名单项；不会卸载已安装软件。"));
     }
 
     Q_INVOKABLE bool setAgentCliAutoUpdateEnabled(bool enabled)
     {
-        if (m_visualReference || m_stressTest) {
-            m_agentCliAutoUpdateStatus = QStringLiteral("当前是合成视图；未修改自动更新设置。");
-            emit inventoryChanged();
-            return false;
-        }
-        QSettings settings(QSettings::IniFormat, QSettings::UserScope,
-                           QStringLiteral("Cosmos"),
-                           QStringLiteral("cosmos-software-version-manager"));
-        settings.setFallbacksEnabled(false);
-        settings.setValue(QStringLiteral("agentCliAutoUpdate/enabled"), enabled);
-        settings.sync();
-        if (settings.status() != QSettings::NoError) {
-            m_agentCliAutoUpdateStatus = QStringLiteral("自动更新设置保存失败；原设置未更改。");
-            emit inventoryChanged();
-            return false;
-        }
-        m_agentCliAutoUpdateEnabled = enabled;
-        m_agentCliAutoUpdateSettingsValid = true;
-        m_agentCliAutoUpdateStatus = enabled
-            ? QStringLiteral("自动更新已开启：检查完成后自动更新有候选的 AI Agent CLI 实例，并重新扫描核验。")
-            : QStringLiteral("自动更新已关闭：仅显示候选版本，不执行更新。");
-        emit inventoryChanged();
-        if (enabled)
-            QTimer::singleShot(0, this, [this] { maybeRunAgentCliAutoUpdate(); });
-        return true;
+        return setAutoUpdateWhitelistEnabled(enabled);
     }
 
     QString agentCliUpdateRecordsPath() const
@@ -25999,6 +26168,353 @@ private:
         return generated;
     }
 
+    void initializeAutoUpdateWhitelistStore(const QString &path)
+    {
+        using namespace ecosystem::core::autoupdate;
+        m_autoUpdateWhitelistPath = path;
+        m_autoUpdateWhitelistSettings = WhitelistSettings{};
+        m_autoUpdateWhitelistStorageReady = false;
+        m_autoUpdateWhitelistInvalid = false;
+        m_agentCliAutoUpdateEnabled = false;
+        if (path.isEmpty()) {
+            m_autoUpdateWhitelistStatus = QStringLiteral(
+                "自动更新白名单存储不可用；B3 保持关闭。");
+            m_agentCliAutoUpdateStatus = m_autoUpdateWhitelistStatus;
+            return;
+        }
+        const QFileInfo info(path);
+        if (info.exists()) {
+            if (!info.isFile() || info.isSymLink() || info.size() > 256 * 1024) {
+                m_autoUpdateWhitelistInvalid = true;
+                m_autoUpdateWhitelistStatus = QStringLiteral(
+                    "白名单设置不是有效的私有文件或超过大小上限；B3 保持默认关闭且未覆盖原文件。");
+                m_agentCliAutoUpdateStatus = m_autoUpdateWhitelistStatus;
+                return;
+            }
+            QFile file(path);
+            if (!file.open(QIODevice::ReadOnly)) {
+                m_autoUpdateWhitelistInvalid = true;
+                m_autoUpdateWhitelistStatus = QStringLiteral(
+                    "白名单设置不可读；B3 保持默认关闭且未覆盖原文件。");
+                m_agentCliAutoUpdateStatus = m_autoUpdateWhitelistStatus;
+                return;
+            }
+            const QByteArray bytes = file.read(256 * 1024 + 1);
+            file.close();
+            WhitelistSettings loaded;
+            std::string error;
+            if (bytes.size() > 256 * 1024
+                || !settings_from_json(bytes.toStdString(), &loaded, &error)) {
+                m_autoUpdateWhitelistInvalid = true;
+                m_autoUpdateWhitelistStatus = QStringLiteral(
+                    "白名单设置损坏或不可读；B3 保持默认关闭且未覆盖原文件。%1")
+                    .arg(QString::fromStdString(error));
+                m_agentCliAutoUpdateStatus = m_autoUpdateWhitelistStatus;
+                return;
+            }
+            m_autoUpdateWhitelistSettings = loaded;
+        }
+        m_autoUpdateWhitelistStorageReady = true;
+        m_agentCliAutoUpdateEnabled = m_autoUpdateWhitelistSettings.enabled;
+        m_autoUpdateWhitelistStatus = m_autoUpdateWhitelistSettings.enabled
+            ? QStringLiteral("B3 高级自动更新已开启（白名单 %1 项）；仅合格实例可自动更新；不改变后台检查 C2、不预存 root 权限。")
+                .arg(m_autoUpdateWhitelistSettings.entries.size())
+            : QStringLiteral("B3 高级自动更新默认关闭；白名单不授权任何自动更新。");
+        m_agentCliAutoUpdateStatus = m_autoUpdateWhitelistStatus;
+    }
+
+    bool writeAutoUpdateWhitelistSettings(
+        const ecosystem::core::autoupdate::WhitelistSettings &settings)
+    {
+        using namespace ecosystem::core::autoupdate;
+        if (!m_autoUpdateWhitelistStorageReady || m_autoUpdateWhitelistInvalid
+            || m_autoUpdateWhitelistPath.isEmpty())
+            return false;
+        std::string error;
+        if (!validate_settings(settings, &error))
+            return false;
+        const QByteArray bytes = QByteArray::fromStdString(settings_to_json(settings));
+        QSaveFile file(m_autoUpdateWhitelistPath);
+        if (!file.open(QIODevice::WriteOnly))
+            return false;
+        if (file.write(bytes) != bytes.size()) {
+            file.cancelWriting();
+            return false;
+        }
+        if (!file.commit())
+            return false;
+        QFile::setPermissions(m_autoUpdateWhitelistPath,
+                              QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        return true;
+    }
+
+    bool persistAutoUpdateWhitelistSettings(
+        const ecosystem::core::autoupdate::WhitelistSettings &candidate,
+        const QString &statusOnSuccess)
+    {
+        if (!m_autoUpdateWhitelistStorageReady || m_autoUpdateWhitelistInvalid
+            || m_autoUpdateWhitelistPath.isEmpty()) {
+            m_autoUpdateWhitelistStatus = QStringLiteral(
+                "白名单设置存储不可用或已损坏；当前操作未更改设置。");
+            emit inventoryChanged();
+            return false;
+        }
+        if (!writeAutoUpdateWhitelistSettings(candidate)) {
+            m_autoUpdateWhitelistStatus = QStringLiteral(
+                "白名单设置保存失败；现有文件未覆盖。");
+            emit inventoryChanged();
+            return false;
+        }
+        m_autoUpdateWhitelistSettings = candidate;
+        m_autoUpdateWhitelistInvalid = false;
+        m_agentCliAutoUpdateEnabled = candidate.enabled;
+        m_autoUpdateWhitelistStatus = statusOnSuccess;
+        emit inventoryChanged();
+        return true;
+    }
+
+    QString autoUpdateCandidateVersionForRecord(const SoftwareRecord &record) const
+    {
+        if (record.coreUpdateStatus != QLatin1String("candidate"))
+            return {};
+        const int coreRow = coreRowForRecord(record);
+        if (coreRow < 0)
+            return {};
+        return m_coreModel.data(m_coreModel.index(coreRow, 0),
+            ecosystem::core::QtSoftwareListModel::CandidateVersionRole).toString();
+    }
+
+    ecosystem::core::autoupdate::CandidateFacts autoUpdateCandidateFacts(
+        const SoftwareRecord &record, const QString &candidateVersion,
+        QString *sourceIdentityOut = nullptr,
+        QString *sourceIdOut = nullptr) const
+    {
+        using namespace ecosystem::core::autoupdate;
+        CandidateFacts facts;
+        const QString manager = QString::fromStdString(record.identity.manager);
+        const QString packageId = QString::fromStdString(record.identity.package_id);
+        facts.instance_id = record.instanceId.toStdString();
+        facts.manager = manager.toStdString();
+        facts.package_id = packageId.toStdString();
+        facts.display_name = record.displayName.toStdString();
+        facts.scope = QString::fromStdString(record.identity.scope).toStdString();
+        QString sourceId = QString::fromStdString(
+            std::string(ecosystem::core::source_adapter_id(record.identity.manager)));
+        if (sourceId.isEmpty())
+            sourceId = manager;
+        QString sourceIdentity;
+        bool sourceVerified = false;
+        if (!record.querySourceFingerprint.isEmpty()) {
+            sourceIdentity = QStringLiteral("query:") + record.querySourceFingerprint;
+            sourceVerified = true;
+        } else if (!record.updateSourceUri.isEmpty()
+                   && !record.updateSourceEvidenceBasis.isEmpty()
+                   && record.updateSourceEvidenceBasis != QLatin1String("unknown")) {
+            sourceIdentity = QStringLiteral("uri:") + record.updateSourceUri
+                + QLatin1Char('|') + record.updateChannel
+                + QLatin1Char('|') + record.updateSourceEvidenceBasis;
+            sourceVerified = true;
+        } else if (!record.updateSource.isEmpty()
+                   && !record.updateSourceEvidenceBasis.isEmpty()
+                   && record.updateSourceEvidenceBasis != QLatin1String("unknown")) {
+            sourceIdentity = QStringLiteral("source:") + record.updateSource
+                + QLatin1Char('|') + record.updateChannel
+                + QLatin1Char('|') + record.updateSourceEvidenceBasis;
+            sourceVerified = true;
+        } else {
+            sourceIdentity = QStringLiteral("adapter:") + sourceId;
+        }
+        facts.source_id = sourceId.toStdString();
+        facts.source_identity_id = sourceIdentity.toStdString();
+        facts.source_verified = sourceVerified;
+        facts.installed_version = record.currentVersion.toStdString();
+        facts.candidate_version = candidateVersion.toStdString();
+        facts.system_package = facts.scope != "user" || manager == "pacman"
+            || manager == "rpm" || manager == "dpkg" || manager == "apt";
+        facts.requires_admin = facts.scope != "user";
+        facts.full_system_upgrade = manager == "pacman" || manager == "aur"
+            || manager == "yay" || manager == "paru";
+        facts.requires_manual_review = manager == "aur" || manager == "yay"
+            || manager == "paru";
+        facts.runtime_tool = isAgentCliRuntimeTool(manager, packageId);
+        const QString specifier = record.installedVersionSpecifier.trimmed();
+        facts.pinned = !specifier.isEmpty() && specifier != QLatin1String("*")
+            && specifier != QLatin1String("latest")
+            && specifier != QLatin1String("any")
+            && specifier != QLatin1String("stable");
+        facts.identity_unknown = record.instanceId.isEmpty()
+            || facts.package_id.empty() || facts.manager.empty();
+        const std::string entryId = make_entry_id(facts.manager, facts.scope,
+                                                  facts.instance_id, facts.package_id);
+        for (const WhitelistEntry &entry : m_autoUpdateWhitelistSettings.entries) {
+            if (entry.entry_id == entryId
+                && entry.source_identity_id != facts.source_identity_id) {
+                facts.source_changed = true;
+                break;
+            }
+        }
+        const std::string resource = QStringLiteral("agent-cli:%1:%2")
+            .arg(manager, packageId).toStdString();
+        using ecosystem::core::task_queue::TaskState;
+        for (const auto &task : m_unifiedTaskQueue.tasks()) {
+            if (task.state != TaskState::queued && task.state != TaskState::running
+                && task.state != TaskState::verifying
+                && task.state != TaskState::waiting_retry)
+                continue;
+            if (task.target == facts.instance_id || task.resource == resource) {
+                facts.manager_conflict = true;
+                break;
+            }
+        }
+        for (const AgentCliUpdateJob &job : m_agentCliUpdateQueue) {
+            if (job.instanceId == record.instanceId) {
+                facts.manager_conflict = true;
+                break;
+            }
+        }
+        if (sourceIdentityOut)
+            *sourceIdentityOut = sourceIdentity;
+        if (sourceIdOut)
+            *sourceIdOut = sourceId;
+        return facts;
+    }
+
+    QVariantMap buildAutoUpdateWhitelistMap() const
+    {
+        using namespace ecosystem::core::autoupdate;
+        QVariantList entries;
+        for (const WhitelistEntry &entry : m_autoUpdateWhitelistSettings.entries) {
+            entries.push_back(QVariantMap{
+                {QStringLiteral("entryId"), QString::fromStdString(entry.entry_id)},
+                {QStringLiteral("instanceId"), QString::fromStdString(entry.instance_id)},
+                {QStringLiteral("manager"), QString::fromStdString(entry.manager)},
+                {QStringLiteral("scope"), QString::fromStdString(entry.scope)},
+                {QStringLiteral("packageId"), QString::fromStdString(entry.package_id)},
+                {QStringLiteral("displayName"), QString::fromStdString(entry.display_name)},
+                {QStringLiteral("sourceId"), QString::fromStdString(entry.source_id)},
+                {QStringLiteral("sourceIdentityId"),
+                 QString::fromStdString(entry.source_identity_id)},
+                {QStringLiteral("versionPolicy"), QString::fromLatin1(
+                    version_policy_name(entry.version_policy))},
+                {QStringLiteral("versionPolicyLabel"), QString::fromUtf8(
+                    version_policy_label(entry.version_policy))},
+                {QStringLiteral("paused"), entry.paused},
+                {QStringLiteral("addedAtUtc"), QString::fromStdString(entry.added_at_utc)},
+                {QStringLiteral("lastAttemptAtUtc"),
+                 QString::fromStdString(entry.last_attempt_at_utc)},
+                {QStringLiteral("lastResult"), QString::fromStdString(entry.last_result)},
+                {QStringLiteral("lastDetail"), QString::fromStdString(entry.last_detail)}});
+        }
+        QVariantList candidates;
+        int eligibleCount = 0;
+        int blockedCount = 0;
+        int pausedCount = 0;
+        int whitelistedCount = static_cast<int>(m_autoUpdateWhitelistSettings.entries.size());
+        for (const WhitelistEntry &entry : m_autoUpdateWhitelistSettings.entries) {
+            if (entry.paused)
+                ++pausedCount;
+        }
+        for (const SoftwareRecord &record : m_records) {
+            if (!isAgentCliToolSource(record.identity.manager))
+                continue;
+            if (record.coreUpdateStatus != QLatin1String("candidate"))
+                continue;
+            const QString manager = QString::fromStdString(record.identity.manager);
+            if (!isManagerAdapterEnabled(manager))
+                continue;
+            const QString candidateVersion = autoUpdateCandidateVersionForRecord(record);
+            if (candidateVersion.isEmpty() || candidateVersion == record.currentVersion)
+                continue;
+            QString sourceIdentity;
+            QString sourceId;
+            const CandidateFacts facts = autoUpdateCandidateFacts(
+                record, candidateVersion, &sourceIdentity, &sourceId);
+            const Evaluation evaluation = evaluate_candidate(
+                m_autoUpdateWhitelistSettings, facts);
+            std::string addError;
+            const bool addable = can_add_whitelist_entry(facts, &addError);
+            const std::string entryId = make_entry_id(facts.manager, facts.scope,
+                                                      facts.instance_id, facts.package_id);
+            const WhitelistEntry *matchedEntry = nullptr;
+            for (const WhitelistEntry &entry : m_autoUpdateWhitelistSettings.entries) {
+                if (entry.entry_id == entryId) {
+                    matchedEntry = &entry;
+                    break;
+                }
+            }
+            if (evaluation.decision == WhitelistDecision::eligible)
+                ++eligibleCount;
+            else if (evaluation.decision == WhitelistDecision::paused)
+                ++pausedCount;
+            else if (evaluation.decision != WhitelistDecision::rule_not_matched
+                     && evaluation.decision != WhitelistDecision::disabled)
+                ++blockedCount;
+            const bool blockedDecision = evaluation.decision == WhitelistDecision::blocked_high_risk
+                || evaluation.decision == WhitelistDecision::waiting_manual_authorization
+                || evaluation.decision == WhitelistDecision::manager_conflict
+                || evaluation.decision == WhitelistDecision::source_unreachable;
+            candidates.push_back(QVariantMap{
+                {QStringLiteral("instanceId"), record.instanceId},
+                {QStringLiteral("displayName"), record.displayName},
+                {QStringLiteral("manager"), manager},
+                {QStringLiteral("scope"), QString::fromStdString(record.identity.scope)},
+                {QStringLiteral("packageId"), QString::fromStdString(record.identity.package_id)},
+                {QStringLiteral("installedVersion"), record.currentVersion},
+                {QStringLiteral("candidateVersion"), candidateVersion},
+                {QStringLiteral("sourceId"), sourceId},
+                {QStringLiteral("sourceIdentityId"), sourceIdentity},
+                {QStringLiteral("sourceVerified"), facts.source_verified},
+                {QStringLiteral("decision"), QString::fromLatin1(
+                    decision_name(evaluation.decision))},
+                {QStringLiteral("decisionLabel"), QString::fromUtf8(evaluation.label)},
+                {QStringLiteral("reason"), QString::fromStdString(evaluation.reason)},
+                {QStringLiteral("entryId"), QString::fromStdString(evaluation.entry_id)},
+                {QStringLiteral("whitelisted"), matchedEntry != nullptr},
+                {QStringLiteral("entryPaused"), matchedEntry && matchedEntry->paused},
+                {QStringLiteral("addable"), addable},
+                {QStringLiteral("addableReason"), addable
+                    ? QString{} : QString::fromStdString(addError)},
+                {QStringLiteral("eligible"),
+                 evaluation.decision == WhitelistDecision::eligible},
+                {QStringLiteral("blocked"), blockedDecision}});
+        }
+        return {
+            {QStringLiteral("enabled"), m_autoUpdateWhitelistSettings.enabled},
+            {QStringLiteral("storageReady"), m_autoUpdateWhitelistStorageReady},
+            {QStringLiteral("invalid"), m_autoUpdateWhitelistInvalid},
+            {QStringLiteral("status"), m_autoUpdateWhitelistStatus},
+            {QStringLiteral("entries"), entries},
+            {QStringLiteral("candidates"), candidates},
+            {QStringLiteral("whitelistedCount"), whitelistedCount},
+            {QStringLiteral("eligibleCount"), eligibleCount},
+            {QStringLiteral("blockedCount"), blockedCount},
+            {QStringLiteral("pausedCount"), pausedCount},
+            {QStringLiteral("notice"), QStringLiteral(
+                "B3 高级自动更新默认关闭；仅白名单中精确绑定安装实例 + 管理器 + 用户级 scope + 已验证来源身份的实例可自动更新。系统包、内核/基础包/驱动、完整系统升级、Omarchy/AUR 构建、Flatpak/AppImage（资格标准待产品确认）、语言运行时、固定版本、项目依赖及来源变化均不进入无人值守；开启 B3 不改变后台检查 C2，也不预存 root 权限。删除白名单不会卸载软件。")}};
+    }
+
+    void recordAutoUpdateWhitelistResult(const QString &entryId,
+                                         const QString &result,
+                                         const QString &detail)
+    {
+        using namespace ecosystem::core::autoupdate;
+        if (entryId.isEmpty() || !m_autoUpdateWhitelistStorageReady
+            || m_autoUpdateWhitelistInvalid)
+            return;
+        WhitelistSettings candidate = m_autoUpdateWhitelistSettings;
+        std::string error;
+        const QString nowUtc = QDateTime::currentDateTimeUtc()
+            .toString(Qt::ISODateWithMs);
+        if (!record_entry_result(&candidate, entryId.toStdString(),
+                                 result.toStdString(), detail.toStdString(),
+                                 nowUtc.toStdString(), &error))
+            return;
+        if (!writeAutoUpdateWhitelistSettings(candidate))
+            return;
+        m_autoUpdateWhitelistSettings = candidate;
+        emit inventoryChanged();
+    }
+
 public:
     bool notificationDigestSelfCheck()
     {
@@ -26066,6 +26582,67 @@ public:
             && preview.contains(QStringLiteral("operationFailures"))
             && preview.contains(QStringLiteral("sourceIssues"))
             && preview.contains(QStringLiteral("body"));
+        return ok;
+    }
+
+    bool autoUpdateWhitelistSelfCheck()
+    {
+        using namespace ecosystem::core::autoupdate;
+        WhitelistSettings defaults;
+        std::string error;
+        bool ok = !defaults.enabled && validate_settings(defaults, &error);
+        CandidateFacts candidate;
+        candidate.instance_id = "npm:self-check";
+        candidate.manager = "npm";
+        candidate.package_id = "self-check-cli";
+        candidate.display_name = "self-check-cli";
+        candidate.scope = "user";
+        candidate.source_id = "npm-global";
+        candidate.source_identity_id = "query:self-check";
+        candidate.installed_version = "1.0.0";
+        candidate.candidate_version = "1.0.1";
+        candidate.source_verified = true;
+        ok = ok && evaluate_candidate(defaults, candidate).decision
+            == WhitelistDecision::disabled;
+        WhitelistSettings settings;
+        settings.enabled = true;
+        WhitelistEntry entry;
+        ok = ok && upsert_entry(&settings, candidate, VersionPolicy::patch,
+                                "2026-12-29T12:00:00.000Z", &entry, &error)
+            && evaluate_candidate(settings, candidate).decision
+                == WhitelistDecision::eligible;
+        CandidateFacts changed = candidate;
+        changed.source_identity_id = "query:changed";
+        ok = ok && evaluate_candidate(settings, changed).decision
+            == WhitelistDecision::waiting_manual_authorization;
+        CandidateFacts system = candidate;
+        system.manager = "pacman";
+        system.scope = "system";
+        system.system_package = true;
+        ok = ok && evaluate_candidate(settings, system).decision
+            == WhitelistDecision::rule_not_matched
+            && !can_add_whitelist_entry(system, &error);
+        CandidateFacts pinned = candidate;
+        pinned.pinned = true;
+        ok = ok && !can_add_whitelist_entry(pinned, &error);
+        WhitelistSettings parsed;
+        ok = ok && settings_from_json(settings_to_json(settings), &parsed, &error)
+            && parsed.enabled && parsed.entries.size() == 1;
+        WhitelistSettings bad;
+        ok = ok && !settings_from_json(
+            R"({"schemaVersion":1,"enabled":true,"entries":[{"entryId":"bad"}]})",
+            &bad, &error) && !bad.enabled;
+        ok = ok && set_entry_paused(&settings, entry.entry_id, true, &error)
+            && evaluate_candidate(settings, candidate).decision
+                == WhitelistDecision::paused;
+        ok = ok && remove_entry(&settings, entry.entry_id, &error)
+            && settings.entries.empty();
+        const QVariantMap map = autoUpdateWhitelist();
+        ok = ok && map.contains(QStringLiteral("enabled"))
+            && map.contains(QStringLiteral("notice"))
+            && map.contains(QStringLiteral("entries"))
+            && map.contains(QStringLiteral("candidates"))
+            && map.contains(QStringLiteral("status"));
         return ok;
     }
 
@@ -27616,7 +28193,12 @@ private:
     QStringList m_sourceUnavailableErrors;
     int m_sourceNotInstalledCount = 0;
     QStringList m_sourceNotInstalledErrors;
-    bool m_agentCliAutoUpdateEnabled = true;
+    bool m_agentCliAutoUpdateEnabled = false;
+    ecosystem::core::autoupdate::WhitelistSettings m_autoUpdateWhitelistSettings;
+    QString m_autoUpdateWhitelistPath;
+    bool m_autoUpdateWhitelistStorageReady = false;
+    bool m_autoUpdateWhitelistInvalid = false;
+    QString m_autoUpdateWhitelistStatus = QStringLiteral("B3 高级自动更新默认关闭。");
     QString m_pacmanRoutePreference = QStringLiteral("auto");
     bool m_agentCliAutoUpdateSettingsValid = true;
     QString m_agentCliAutoUpdateStatus;
@@ -30369,6 +30951,7 @@ int main(int argc, char *argv[])
         const bool unifiedTaskQueueOk = softwareModel.unifiedTaskQueueSelfCheck();
         const bool recoveryDiagnosticsOk = softwareModel.recoveryDiagnosticsSelfCheck();
         const bool notificationDigestOk = softwareModel.notificationDigestSelfCheck();
+        const bool autoUpdateWhitelistOk = softwareModel.autoUpdateWhitelistSelfCheck();
         const bool coreBridgeOk = coreSnapshotBridgeSelfCheck();
         const bool npmPipxBridgeOk = npmPipxCandidateBridgeSelfCheck();
         const bool miseBridgeOk = miseCandidateBridgeSelfCheck();
@@ -30403,6 +30986,7 @@ int main(int argc, char *argv[])
                 << (unifiedTaskQueueOk ? "Unified task queue self-check passed" : "Unified task queue self-check failed")
                 << (recoveryDiagnosticsOk ? "Recovery diagnostics self-check passed" : "Recovery diagnostics self-check failed")
                 << (notificationDigestOk ? "Notification digest self-check passed" : "Notification digest self-check failed")
+                << (autoUpdateWhitelistOk ? "Auto-update whitelist self-check passed" : "Auto-update whitelist self-check failed")
                 << (coreBridgeOk ? "Core snapshot bridge self-check passed" : "Core snapshot bridge self-check failed")
                 << (npmPipxBridgeOk ? "npm/pipx candidate bridge self-check passed" : "npm/pipx candidate bridge self-check failed")
                 << (miseBridgeOk ? "mise candidate bridge self-check passed" : "mise candidate bridge self-check failed")
@@ -30430,7 +31014,8 @@ int main(int argc, char *argv[])
             | (!pacmanConfirmationBridgeOk ? 8388608 : 0)
             | (!unifiedTaskQueueOk ? 16777216 : 0)
             | (!recoveryDiagnosticsOk ? 33554432 : 0)
-            | (!notificationDigestOk ? 67108864 : 0);
+            | (!notificationDigestOk ? 67108864 : 0)
+            | (!autoUpdateWhitelistOk ? 134217728 : 0);
         // Give the mise regression a portable nonzero process status.
         if (!miseBridgeOk)
             return 1;

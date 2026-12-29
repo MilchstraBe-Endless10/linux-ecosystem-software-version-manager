@@ -10841,19 +10841,20 @@ ApplicationWindow {
 
                         ColumnLayout {
                             id: agentCliAutoUpdateCard
+                            objectName: "agentCliAutoUpdateCard"
                             anchors.fill: parent
                             anchors.margins: 16
                             spacing: 10
 
                             LiteralText {
-                                text: "AI Agent CLI 自动更新"
+                                text: "B3 高级自动更新（白名单）"
                                 color: root.ink
                                 font.pixelSize: 18
                                 font.bold: true
                             }
                             LiteralText {
                                 Layout.fillWidth: true
-                                text: "开启后，每次只读检查发现 AI Agent CLI 实例（npm / pnpm / Bun / pipx / uv / mise）有新版本时，会自动调用对应管理器升级并重新扫描核验，无需人工确认。mise 管理的语言运行时（如 node、python）不自动升级，避免破坏依赖它们的全局包；可在 AI Agent CLI 页面手动更新。"
+                                text: "默认关闭。开启后只对白名单中精确绑定安装实例 + 管理器 + 用户级 scope + 已验证来源身份的实例自动更新，并重新扫描核验。系统包、内核/基础包/驱动、完整系统升级、Omarchy/AUR 构建、Flatpak/AppImage（资格标准待确认）、语言运行时、固定版本、项目依赖及来源变化一律退出无人值守。开启 B3 不改变后台检查 C2，也不预存 root 权限。"
                                 color: root.mutedInk
                                 wrapMode: Text.WordWrap
                             }
@@ -10863,12 +10864,14 @@ ApplicationWindow {
                                 MotionSwitch {
                                     id: agentCliAutoUpdateSwitch
                                     objectName: "agentCliAutoUpdateSwitch"
-                                    text: "自动更新 AI Agent CLI"
-                                    checked: softwareModel.agentCliAutoUpdateEnabled
-                                    onToggled: softwareModel.setAgentCliAutoUpdateEnabled(checked)
+                                    text: "启用 B3 高级自动更新（默认关闭）"
+                                    checked: softwareModel.autoUpdateWhitelist.enabled === true
+                                    enabled: softwareModel.autoUpdateWhitelist.storageReady === true
+                                        && softwareModel.autoUpdateWhitelist.invalid !== true
+                                    onToggled: softwareModel.setAutoUpdateWhitelistEnabled(checked)
                                 }
                                 LiteralText {
-                                    text: "自动更新 AI Agent CLI"
+                                    text: "启用 B3 高级自动更新（默认关闭）"
                                     color: root.ink
                                     font.pixelSize: 12
                                     Layout.alignment: Qt.AlignVCenter
@@ -10876,9 +10879,182 @@ ApplicationWindow {
                                 Item { Layout.fillWidth: true }
                                 MotionButton {
                                     objectName: "agentCliAutoUpdateRunNowButton"
-                                    text: softwareModel.agentCliAutoUpdateBusy ? "正在更新…" : "立即执行一次"
+                                    text: softwareModel.agentCliAutoUpdateBusy ? "正在更新…" : "手动立即更新全部候选"
                                     enabled: !softwareModel.scanRunning && !softwareModel.agentCliAutoUpdateBusy
                                     onClicked: softwareModel.runAgentCliAutoUpdateNow()
+                                }
+                            }
+                            LiteralText {
+                                objectName: "autoUpdateWhitelistStatus"
+                                Layout.fillWidth: true
+                                text: softwareModel.autoUpdateWhitelistStatus || "B3 高级自动更新状态未知"
+                                color: root.historyStatusTone(softwareModel.autoUpdateWhitelistStatus)
+                                wrapMode: Text.WordWrap
+                            }
+                            LiteralText {
+                                objectName: "autoUpdateWhitelistNotice"
+                                Layout.fillWidth: true
+                                text: softwareModel.autoUpdateWhitelist.notice || ""
+                                color: root.mutedInk
+                                font.pixelSize: 11
+                                wrapMode: Text.WordWrap
+                            }
+                            LiteralText {
+                                objectName: "autoUpdateWhitelistSummary"
+                                Layout.fillWidth: true
+                                text: "白名单 " + Number(softwareModel.autoUpdateWhitelist.whitelistedCount || 0)
+                                    + " 项 · 符合条件 " + Number(softwareModel.autoUpdateWhitelist.eligibleCount || 0)
+                                    + " 项 · 被阻止 " + Number(softwareModel.autoUpdateWhitelist.blockedCount || 0)
+                                    + " 项 · 已暂停 " + Number(softwareModel.autoUpdateWhitelist.pausedCount || 0) + " 项"
+                                color: root.ink
+                                font.pixelSize: 12
+                                wrapMode: Text.WordWrap
+                            }
+                            Column {
+                                objectName: "autoUpdateWhitelistEntriesContainer"
+                                Layout.fillWidth: true
+                                width: agentCliAutoUpdateCard.width
+                                spacing: 4
+                                visible: (softwareModel.autoUpdateWhitelist.entries || []).length > 0
+
+                                Repeater {
+                                    model: softwareModel.autoUpdateWhitelist.entries || []
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        required property int index
+                                        objectName: "autoUpdateWhitelistEntry_" + index
+                                        width: parent ? parent.width : 0
+                                        height: entryContent.implicitHeight
+                                        color: "transparent"
+
+                                        ColumnLayout {
+                                            id: entryContent
+                                            width: parent.width
+                                            spacing: 4
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                LiteralText {
+                                                    objectName: "autoUpdateWhitelistEntryLabel_" + index
+                                                    Layout.fillWidth: true
+                                                    text: modelData.displayName + " · " + modelData.manager
+                                                        + " · " + modelData.scope + " · " + modelData.versionPolicyLabel
+                                                        + (modelData.paused ? " · 已暂停" : "")
+                                                    color: root.ink
+                                                    font.pixelSize: 11
+                                                    wrapMode: Text.WrapAnywhere
+                                                }
+                                                ComboBox {
+                                                    objectName: "autoUpdateWhitelistEntryPolicy_" + index
+                                                    Layout.preferredWidth: 148
+                                                    model: [
+                                                        { label: "仅补丁更新", value: "patch" },
+                                                        { label: "次版本与补丁更新", value: "minor" }
+                                                    ]
+                                                    textRole: "label"
+                                                    valueRole: "value"
+                                                    currentIndex: modelData.versionPolicy === "patch" ? 0 : 1
+                                                    onActivated: function(index) {
+                                                        currentIndex = index
+                                                        softwareModel.setAutoUpdateWhitelistEntryPolicy(
+                                                            modelData.entryId, index === 0 ? "patch" : "minor")
+                                                    }
+                                                }
+                                                MotionButton {
+                                                    objectName: "autoUpdateWhitelistPause_" + index
+                                                    text: modelData.paused ? "恢复" : "暂停"
+                                                    onClicked: softwareModel.setAutoUpdateWhitelistEntryPaused(
+                                                        modelData.entryId, !modelData.paused)
+                                                }
+                                                MotionButton {
+                                                    objectName: "autoUpdateWhitelistRemove_" + index
+                                                    text: "移除"
+                                                    onClicked: softwareModel.removeAutoUpdateWhitelistEntry(
+                                                        modelData.entryId)
+                                                }
+                                            }
+                                            LiteralText {
+                                                objectName: "autoUpdateWhitelistEntryResult_" + index
+                                                Layout.fillWidth: true
+                                                text: modelData.lastResult
+                                                    ? "最近结果：" + modelData.lastResult
+                                                        + (modelData.lastDetail ? " · " + modelData.lastDetail : "")
+                                                    : "尚未自动执行"
+                                                color: root.mutedInk
+                                                font.pixelSize: 10
+                                                wrapMode: Text.WordWrap
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            LiteralText {
+                                visible: (softwareModel.autoUpdateWhitelist.candidates || []).length > 0
+                                text: "待更新候选"
+                                color: root.ink
+                                font.pixelSize: 13
+                                font.bold: true
+                            }
+                            Column {
+                                objectName: "autoUpdateWhitelistCandidatesContainer"
+                                Layout.fillWidth: true
+                                width: agentCliAutoUpdateCard.width
+                                spacing: 4
+
+                                Repeater {
+                                    model: softwareModel.autoUpdateWhitelist.candidates || []
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        required property int index
+                                        objectName: "autoUpdateWhitelistCandidateRow_" + index
+                                        width: parent ? parent.width : 0
+                                        height: candidateContent.implicitHeight
+                                        color: "transparent"
+
+                                        ColumnLayout {
+                                            id: candidateContent
+                                            width: parent.width
+                                            spacing: 4
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                LiteralText {
+                                                    objectName: "autoUpdateWhitelistCandidate_" + index
+                                                    Layout.fillWidth: true
+                                                    text: modelData.displayName + " " + modelData.installedVersion
+                                                        + " → " + modelData.candidateVersion + " · " + modelData.manager
+                                                        + " · " + modelData.scope + " · " + modelData.decisionLabel
+                                                    color: modelData.eligible ? root.ink : root.mutedInk
+                                                    font.pixelSize: 11
+                                                    wrapMode: Text.WrapAnywhere
+                                                }
+                                                ComboBox {
+                                                    id: autoUpdateAddPolicyCombo
+                                                    objectName: "autoUpdateWhitelistAddPolicy_" + index
+                                                    Layout.preferredWidth: 148
+                                                    model: ["仅补丁更新", "次版本与补丁更新"]
+                                                    currentIndex: 1
+                                                }
+                                                MotionButton {
+                                                    objectName: "autoUpdateWhitelistAdd_" + index
+                                                    text: modelData.whitelisted ? "已在白名单" : "加入白名单"
+                                                    enabled: modelData.addable === true && modelData.whitelisted !== true
+                                                    onClicked: softwareModel.addAutoUpdateWhitelistEntry(
+                                                        modelData.instanceId,
+                                                        autoUpdateAddPolicyCombo.currentIndex === 0 ? "patch" : "minor")
+                                                }
+                                            }
+                                            LiteralText {
+                                                objectName: "autoUpdateWhitelistReason_" + index
+                                                Layout.fillWidth: true
+                                                text: modelData.reason
+                                                    + (modelData.addable === true ? "" : " · 不可加入：" + (modelData.addableReason || "资格不足"))
+                                                color: modelData.blocked || modelData.addable !== true ? "#9a6315" : root.mutedInk
+                                                font.pixelSize: 10
+                                                wrapMode: Text.WordWrap
+                                            }
+                                        }
+                                    }
                                 }
                             }
                             LiteralText {

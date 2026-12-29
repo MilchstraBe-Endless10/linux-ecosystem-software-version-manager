@@ -5628,6 +5628,77 @@ TestCase {
         compare(softwareModel.fakeExecutionCallCount, fakeExecutions)
     }
 
+    function test_auto_update_whitelist_default_off_and_management() {
+        mainWindow.reducedMotion = true
+        resizeMainWindowToActual(1672, 941)
+        const queries = softwareModel.manualCheckRequestCount
+        const confirmations = softwareModel.pacmanConfirmationCallCount
+        const executions = softwareModel.updateExecutionCallCount
+        const fakeExecutions = softwareModel.fakeExecutionCallCount
+        mouseClick(named("navItem_settings"))
+        tryCompare(mainWindow, "currentPageId", "settings")
+        verify(waitForPolish(mainWindow))
+        const card = named("agentCliAutoUpdateCard")
+        tryVerify(() => card.visible && card.width > 0 && card.height > 0, 3000)
+        const toggle = named("agentCliAutoUpdateSwitch")
+        revealInFlickable(toggle)
+        tryVerify(() => toggle.visible && toggle.enabled && toggle.width > 0)
+        compare(toggle.checked, false, "B3 auto-update whitelist must default to disabled")
+        verify(named("autoUpdateWhitelistNotice").text.indexOf("默认关闭") >= 0)
+        verify(named("autoUpdateWhitelistNotice").text.indexOf("C2") >= 0)
+        verify(named("autoUpdateWhitelistNotice").text.indexOf("系统包") >= 0)
+        verify(named("autoUpdateWhitelistCandidate_0").text.indexOf("B3 总开关关闭") >= 0)
+        verify(named("autoUpdateWhitelistCandidate_1").text.indexOf("system") >= 0)
+        verify(named("autoUpdateWhitelistReason_1").text.indexOf("不可加入") >= 0)
+        const add0 = named("autoUpdateWhitelistAdd_0")
+        const add1 = named("autoUpdateWhitelistAdd_1")
+        revealInFlickable(add0)
+        compare(add0.enabled, true, "verified user-scope candidate must be addable")
+        compare(add1.enabled, false, "system-scope candidate must never be addable")
+        revealAndClick(add0)
+        tryVerify(() => softwareModel.autoUpdateWhitelist.whitelistedCount === 1)
+        tryVerify(() => softwareModel.autoUpdateWhitelistMutationCountForTest() === 1)
+        tryVerify(() => named("autoUpdateWhitelistEntry_0") !== null)
+        verify(named("autoUpdateWhitelistEntryLabel_0").text.indexOf("fixture-cli") >= 0)
+        verify(named("autoUpdateWhitelistStatus").text.indexOf("已加入 B3 白名单") >= 0)
+        tryVerify(() => named("autoUpdateWhitelistAdd_0").text.indexOf("已在白名单") >= 0)
+
+        revealInFlickable(toggle)
+        tryVerify(() => toggle.visible && toggle.enabled)
+        verify(pointerInputDriver.clickItemCenter(toggle).eventSent)
+        tryVerify(() => softwareModel.autoUpdateWhitelist.enabled === true)
+        tryVerify(() => softwareModel.autoUpdateWhitelist.eligibleCount === 1)
+        tryVerify(() => named("autoUpdateWhitelistCandidate_0").text.indexOf("符合自动更新条件") >= 0)
+        verify(named("autoUpdateWhitelistStatus").text.indexOf("C2") >= 0)
+
+        revealAndClick(named("autoUpdateWhitelistPause_0"))
+        tryVerify(() => softwareModel.autoUpdateWhitelist.pausedCount === 1)
+        tryVerify(() => named("autoUpdateWhitelistCandidate_0").text.indexOf("已暂停") >= 0)
+        revealAndClick(named("autoUpdateWhitelistPause_0"))
+        tryVerify(() => softwareModel.autoUpdateWhitelist.pausedCount === 0)
+        tryVerify(() => named("autoUpdateWhitelistCandidate_0").text.indexOf("符合自动更新条件") >= 0)
+
+        const entryPolicy = named("autoUpdateWhitelistEntryPolicy_0")
+        revealInFlickable(entryPolicy)
+        entryPolicy.currentIndex = 0
+        entryPolicy.activated(0)
+        tryVerify(() => softwareModel.autoUpdateWhitelist.entries[0].versionPolicy === "patch")
+
+        revealAndClick(named("autoUpdateWhitelistRemove_0"))
+        tryVerify(() => softwareModel.autoUpdateWhitelist.whitelistedCount === 0)
+        verify(named("autoUpdateWhitelistStatus").text.indexOf("不会卸载") >= 0)
+        tryVerify(() => named("autoUpdateWhitelistCandidate_0").text.indexOf("规则不匹配") >= 0)
+
+        revealInFlickable(toggle)
+        tryVerify(() => toggle.visible && toggle.enabled)
+        verify(pointerInputDriver.clickItemCenter(toggle).eventSent)
+        tryVerify(() => softwareModel.autoUpdateWhitelist.enabled === false)
+        compare(softwareModel.manualCheckRequestCount, queries)
+        compare(softwareModel.pacmanConfirmationCallCount, confirmations)
+        compare(softwareModel.updateExecutionCallCount, executions)
+        compare(softwareModel.fakeExecutionCallCount, fakeExecutions)
+    }
+
     function test_batch_target_never_borrows_an_unbound_version() {
         compare(mainWindow.batchTargetLabel({ checkState: "identity_mismatch", candidateVersion: "9" }),
                 "候选身份不符")
