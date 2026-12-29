@@ -64,16 +64,7 @@ def make_runtime(root: Path, env: dict[str, str], repo: Path) -> None:
     for branch in ("stable", "beta"):
         run(["flatpak", "build-export", "--no-update-summary", "--runtime",
              str(repo), str(runtime), branch], env)
-    # Flatpak 1.18.6 build-init requires the SDK/runtime ref to be installed
-    # before creating an app build directory (for each app branch); 1.18.4 did
-    # not. Install both synthetic runtime branches from a temporary bootstrap
-    # remote, then remove it so only the HTTP test remote remains configured.
     run(["flatpak", "build-update-repo", "--no-update-appstream", str(repo)], env)
-    bootstrap = "ci-bootstrap"
-    run(["flatpak", "remote-add", "--user", "--no-gpg-verify", bootstrap, repo.as_uri()], env)
-    for branch in ("stable", "beta"):
-        run(["flatpak", "install", "--user", "--assumeyes", bootstrap, f"{RUNTIME_ID}//{branch}"], env)
-    run(["flatpak", "remote-delete", "--user", "--force", bootstrap], env)
 
 
 def make_app(root: Path, env: dict[str, str], repo: Path, branch: str,
@@ -203,15 +194,23 @@ def main() -> int:
             env.pop(key, None)
 
         make_runtime(root, env, dirs["repo"])
-        make_app(root, env, dirs["repo"], "stable", "old payload")
-        make_app(root, env, dirs["repo"], "beta", "unchanged beta payload")
-        run(["flatpak", "build-update-repo", "--no-update-appstream", str(dirs["repo"])], env)
 
         server, thread, remote_url = start_local_repo_server(root)
         try:
             for scope in ("user", "system"):
                 run(["flatpak", "remote-add", f"--{scope}", "--no-gpg-verify",
                      "--no-enumerate", REMOTE, remote_url], env)
+            # Flatpak 1.18.6 build-init requires the SDK/runtime ref to be
+            # installed for the app branch before creating an app build
+            # directory; 1.18.4 did not. Install the synthetic runtime from
+            # the same HTTP test remote so no extra remote is configured.
+            for branch in ("stable", "beta"):
+                run(["flatpak", "install", "--user", "--assumeyes", REMOTE,
+                     f"{RUNTIME_ID}//{branch}"], env)
+            make_app(root, env, dirs["repo"], "stable", "old payload")
+            make_app(root, env, dirs["repo"], "beta", "unchanged beta payload")
+            run(["flatpak", "build-update-repo", "--no-update-appstream", str(dirs["repo"])], env)
+            clear_summary_caches(root)
             run(["flatpak", "install", "--user", "--assumeyes", REMOTE,
                  f"{APP_ID}//stable"], env)
             run(["flatpak", "install", "--user", "--assumeyes", REMOTE,
