@@ -54,6 +54,7 @@ struct GithubLatestRelease {
     std::string matched_asset_name;
     std::string matched_asset_download_url;
     std::uint64_t matched_asset_size = 0;
+    std::string matched_asset_sha256;
     bool has_matching_asset = false;
     std::string detail;
 };

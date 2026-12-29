@@ -2425,6 +2425,13 @@ ApplicationWindow {
         reason: "当前 SoftwareModel 不提供桌面入口只读检查计划。",
         canCheck: false
     })
+    readonly property var appImageReplacePreview: softwareModel.appImageReplacePreview || ({
+        state: "not_available",
+        stateLabel: "当前模型未接入 AppImage 安全替换",
+        reason: "当前 SoftwareModel 不提供 AppImage 安全替换预览。",
+        canPrepare: false,
+        requiresConfirmation: true
+    })
     readonly property var recoveryReport: softwareModel.recoveryDiagnostics || ({
         readOnly: true,
         autoRollback: false,
@@ -4250,6 +4257,87 @@ ApplicationWindow {
             text: root.pacmanCloseGuardMessage
             wrapMode: Text.Wrap
             padding: 16
+        }
+    }
+
+    Dialog {
+        id: appImageReplaceDialog
+        objectName: "appImageReplaceDialog"
+        title: "确认 AppImage 安全替换"
+        modal: true
+        anchors.centerIn: parent
+        width: Math.min(680, root.width - 48)
+        padding: 16
+        closePolicy: Popup.CloseOnEscape
+
+        contentItem: ColumnLayout {
+            spacing: 8
+            LiteralText {
+                Layout.fillWidth: true
+                text: "确认安全替换此 AppImage？"
+                color: root.ink
+                font.pixelSize: 15
+                font.bold: true
+            }
+            LiteralText {
+                objectName: "appImageReplaceDialogTarget"
+                Layout.fillWidth: true
+                text: "目标：" + (softwareModel.appImageReplacePending.targetPath || "未提供")
+                color: root.ink
+                font.pixelSize: 10
+                wrapMode: Text.Wrap
+            }
+            LiteralText {
+                objectName: "appImageReplaceDialogAsset"
+                Layout.fillWidth: true
+                text: "版本：" + (softwareModel.appImageReplacePending.installedVersion || "?")
+                    + " → " + (softwareModel.appImageReplacePending.latestVersion || "?")
+                    + " · 来源：" + (softwareModel.appImageReplacePending.sourceTarget || "?")
+                    + " · 资产：" + (softwareModel.appImageReplacePending.assetName || "?")
+                    + " · " + (softwareModel.appImageReplacePending.assetSizeLabel || "")
+                color: root.mutedInk
+                font.pixelSize: 9
+                wrapMode: Text.Wrap
+            }
+            LiteralText {
+                objectName: "appImageReplaceDialogDigest"
+                Layout.fillWidth: true
+                text: "SHA-256：" + (softwareModel.appImageReplacePending.assetSha256 || "缺失")
+                color: root.mutedInk
+                font.pixelSize: 9
+                wrapMode: Text.Wrap
+            }
+            LiteralText {
+                objectName: "appImageReplaceDialogNotice"
+                Layout.fillWidth: true
+                text: "将下载资产到目标目录暂存文件，校验大小、SHA-256 与 .upd_info 同源后才原子替换；新文件权限固定 0700（不继承旧权限），旧版备份保留以便显式回滚。不会执行 AppImage、不授予 B3 自动更新、不绕过系统级人工确认；系统目录或 root 拥有的目标会被阻止。"
+                color: root.mutedInk
+                font.pixelSize: 9
+                wrapMode: Text.Wrap
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Item { Layout.fillWidth: true }
+                MotionButton {
+                    objectName: "cancelAppImageReplaceButton"
+                    text: "取消"
+                    onClicked: {
+                        softwareModel.cancelAppImageReplacement()
+                        appImageReplaceDialog.close()
+                    }
+                }
+                MotionButton {
+                    objectName: "confirmAppImageReplaceButton"
+                    text: "确认下载并安全替换"
+                    enabled: !root.visualReferenceMode && !softwareModel.appImageReplaceBusy
+                             && (softwareModel.appImageReplacePending.targetPath || "").length > 0
+                    onClicked: {
+                        softwareModel.confirmAppImageReplacement()
+                        appImageReplaceDialog.close()
+                    }
+                }
+            }
         }
     }
 
@@ -16368,6 +16456,170 @@ ApplicationWindow {
                         font.pixelSize: 8
                         wrapMode: Text.Wrap
                         maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+            Rectangle {
+                id: appImageReplacePanel
+                objectName: "appImageReplacePanel"
+                visible: root.detailTabIndex === 3
+                         && root.selectedDetailInstance().identityManager === "xdg-desktop"
+                         && (root.desktopUpdatePlan.appImagePath || "").length > 0
+                width: parent.width
+                height: root.height < 800 ? 332 : 372
+                radius: 14
+                color: (root.darkMode ? root.nightSurface : "#f7f9ffff")
+                border.color: (root.darkMode ? root.nightInset : "#d4def4")
+                property var latestRecord: (softwareModel.appImageReplaceRecords || [])[0] || ({})
+                property var rollbackRecord: {
+                    var records = softwareModel.appImageReplaceRecords || []
+                    for (var i = 0; i < records.length; ++i) {
+                        if (records[i].rollbackAvailable === true)
+                            return records[i]
+                    }
+                    return ({})
+                }
+
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 11
+                    spacing: 4
+                    LiteralText {
+                        text: "AppImage 安全替换（显式确认）"
+                        color: root.ink
+                        font.pixelSize: 13
+                        font.bold: true
+                    }
+                    LiteralText {
+                        objectName: "appImageReplacePlanState"
+                        width: parent.width
+                        text: root.appImageReplacePreview.stateLabel || "尚未准备 AppImage 安全替换"
+                        color: root.appImageReplacePreview.canPrepare === true ? root.ink : "#a56b12"
+                        font.pixelSize: 11
+                        font.bold: true
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    LiteralText {
+                        objectName: "appImageReplaceTarget"
+                        width: parent.width
+                        text: "目标 · " + (root.appImageReplacePreview.targetPath || "未登记 AppImage 路径")
+                        color: root.mutedInk
+                        font.pixelSize: 8
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    LiteralText {
+                        objectName: "appImageReplaceAsset"
+                        width: parent.width
+                        text: root.appImageReplacePreview.assetName
+                            ? "资产 · " + root.appImageReplacePreview.assetName
+                              + " · " + (root.appImageReplacePreview.assetSizeLabel || "")
+                              + " · " + (root.appImageReplacePreview.installedVersion || "?")
+                              + " → " + (root.appImageReplacePreview.latestVersion || "?")
+                            : "资产 · 尚无候选检查记录"
+                        color: root.mutedInk
+                        font.pixelSize: 8
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    LiteralText {
+                        objectName: "appImageReplaceDigest"
+                        width: parent.width
+                        text: "SHA-256 · " + (root.appImageReplacePreview.assetSha256
+                                             || "缺失（保持只读，不下载不替换）")
+                        color: root.appImageReplacePreview.assetSha256 ? root.mutedInk : "#a56b12"
+                        font.pixelSize: 8
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    LiteralText {
+                        objectName: "appImageReplaceReason"
+                        width: parent.width
+                        text: root.appImageReplacePreview.reason || "需先完成只读检查并确认候选新版本。"
+                        color: root.mutedInk
+                        font.pixelSize: 8
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    RowLayout {
+                        width: parent.width
+                        spacing: 8
+                        MotionButton {
+                            objectName: "prepareAppImageReplaceButton"
+                            Layout.fillWidth: true
+                            text: softwareModel.appImageReplaceBusy
+                                ? "安全替换进行中…" : "准备安全替换（需确认）"
+                            enabled: !root.visualReferenceMode && !softwareModel.scanRunning
+                                     && !softwareModel.appImageReplaceBusy
+                                     && root.appImageReplacePreview.canPrepare === true
+                                     && typeof softwareModel.prepareAppImageReplacement === "function"
+                            font.pixelSize: 9
+                            onClicked: {
+                                var prepared = softwareModel.prepareAppImageReplacement()
+                                if (prepared && prepared.prepared === true)
+                                    appImageReplaceDialog.open()
+                            }
+                        }
+                        MotionButton {
+                            objectName: "rollbackAppImageReplacementButton"
+                            Layout.fillWidth: true
+                            visible: appImageReplacePanel.rollbackRecord.rollbackAvailable === true
+                            text: "恢复旧版（按哈希核验）"
+                            enabled: !root.visualReferenceMode && !softwareModel.scanRunning
+                                     && !softwareModel.appImageReplaceBusy
+                                     && appImageReplacePanel.rollbackRecord.rollbackAvailable === true
+                                     && typeof softwareModel.rollbackAppImageReplacement === "function"
+                            font.pixelSize: 9
+                            onClicked: softwareModel.rollbackAppImageReplacement(
+                                appImageReplacePanel.rollbackRecord.replacementId)
+                        }
+                    }
+                    LiteralText {
+                        objectName: "appImageReplaceStatus"
+                        width: parent.width
+                        text: softwareModel.appImageReplaceStatus || "尚未准备 AppImage 安全替换"
+                        color: text.indexOf("失败") >= 0 || text.indexOf("未准备") >= 0
+                            || text.indexOf("未开始") >= 0 || text.indexOf("未回滚") >= 0
+                            ? "#a56b12" : root.mutedInk
+                        font.pixelSize: 8
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 3
+                        elide: Text.ElideRight
+                    }
+                    LiteralText {
+                        objectName: "appImageReplaceLastRecord"
+                        width: parent.width
+                        visible: (appImageReplacePanel.latestRecord.replacementId || "").length > 0
+                        text: appImageReplacePanel.latestRecord.replacementId
+                            ? "最近记录 · " + (appImageReplacePanel.latestRecord.state || "未知")
+                              + " · " + (appImageReplacePanel.latestRecord.installedVersion || "?")
+                              + " → " + (appImageReplacePanel.latestRecord.latestVersion || "?")
+                              + (appImageReplacePanel.latestRecord.backupAvailable ? " · 备份可用" : " · 无可用备份")
+                            : ""
+                        color: root.mutedInk
+                        font.pixelSize: 8
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    LiteralText {
+                        objectName: "appImageReplaceBoundaryNotice"
+                        width: parent.width
+                        text: (root.appImageReplacePreview.notice || "")
+                            + " " + (root.appImageReplacePreview.permissionNotice || "")
+                            + " " + (root.appImageReplacePreview.backupNotice || "")
+                            + " " + (root.appImageReplacePreview.systemBoundaryNotice || "")
+                        color: root.mutedInk
+                        font.pixelSize: 8
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 3
                         elide: Text.ElideRight
                     }
                 }

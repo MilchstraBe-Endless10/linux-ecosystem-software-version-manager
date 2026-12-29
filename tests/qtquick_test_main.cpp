@@ -107,6 +107,11 @@ class FixtureInventoryModel final : public QAbstractListModel
     Q_PROPERTY(QVariantMap desktopUpdatePlan READ desktopUpdatePlan NOTIFY inventoryChanged)
     Q_PROPERTY(QString desktopUpdateStatus READ desktopUpdateStatus NOTIFY inventoryChanged)
     Q_PROPERTY(bool desktopUpdateCheckBusy READ desktopUpdateCheckBusy NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantMap appImageReplacePreview READ appImageReplacePreview NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantMap appImageReplacePending READ appImageReplacePending NOTIFY inventoryChanged)
+    Q_PROPERTY(QString appImageReplaceStatus READ appImageReplaceStatus NOTIFY inventoryChanged)
+    Q_PROPERTY(bool appImageReplaceBusy READ appImageReplaceBusy NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantList appImageReplaceRecords READ appImageReplaceRecords NOTIFY inventoryChanged)
     Q_PROPERTY(int desktopUpdateCheckCallCount READ desktopUpdateCheckCallCount NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap unifiedTaskQueue READ unifiedTaskQueue NOTIFY inventoryChanged)
     Q_PROPERTY(QString unifiedTaskQueueStatus READ unifiedTaskQueueStatus NOTIFY inventoryChanged)
@@ -642,6 +647,177 @@ public:
     QString desktopUpdateStatus() const { return desktop_update_status_; }
     bool desktopUpdateCheckBusy() const { return false; }
     int desktopUpdateCheckCallCount() const { return desktop_update_check_call_count_; }
+    QVariantMap appImageReplacePreview() const { return app_image_replace_preview_; }
+    QVariantMap appImageReplacePending() const { return app_image_replace_pending_; }
+    QString appImageReplaceStatus() const { return app_image_replace_status_; }
+    bool appImageReplaceBusy() const { return app_image_replace_busy_; }
+    QVariantList appImageReplaceRecords() const { return app_image_replace_records_; }
+    Q_INVOKABLE int appImagePrepareCallCountForTest() const
+    {
+        return app_image_prepare_calls_;
+    }
+    Q_INVOKABLE int appImageConfirmCallCountForTest() const
+    {
+        return app_image_confirm_calls_;
+    }
+    Q_INVOKABLE int appImageRollbackCallCountForTest() const
+    {
+        return app_image_rollback_calls_;
+    }
+    Q_INVOKABLE void setAppImageReplacePlanForTest(bool ready)
+    {
+        if (desktop_update_plan_.isEmpty()
+            || desktop_update_plan_.value(QStringLiteral("sourceKind")).toString().isEmpty()) {
+            setDesktopUpdatePlanForTest(true);
+        }
+        desktop_update_plan_.insert(QStringLiteral("appImagePath"),
+            QStringLiteral("/home/fixture/Applications/Fixture-1.0.0-x86_64.AppImage"));
+        const QString sha256 = QStringLiteral(
+            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
+        app_image_replace_preview_ = {
+            {QStringLiteral("state"), ready ? QStringLiteral("ready") : QStringLiteral("blocked")},
+            {QStringLiteral("stateLabel"), ready
+                ? QStringLiteral("可准备安全替换（需显式确认）")
+                : QStringLiteral("尚无候选检查记录")},
+            {QStringLiteral("reason"), ready
+                ? QStringLiteral("已找到候选检查记录与资产 SHA-256；准备后仍需显式确认才会下载并替换。")
+                : QStringLiteral("请先完成只读检查并确认候选新版本（检查记录需含资产 SHA-256 摘要）。")},
+            {QStringLiteral("canPrepare"), ready},
+            {QStringLiteral("requiresConfirmation"), true},
+            {QStringLiteral("instanceId"), desktop_selected_instance_id_},
+            {QStringLiteral("displayName"), QStringLiteral("Fixture AppImage")},
+            {QStringLiteral("targetPath"),
+             QStringLiteral("/home/fixture/Applications/Fixture-1.0.0-x86_64.AppImage")},
+            {QStringLiteral("installedVersion"), QStringLiteral("1.0.0")},
+            {QStringLiteral("latestVersion"), ready ? QStringLiteral("2.0.0") : QString{}},
+            {QStringLiteral("latestTag"), ready ? QStringLiteral("v2.0.0") : QString{}},
+            {QStringLiteral("sourceKind"), QStringLiteral("appimage-gh-releases-zsync")},
+            {QStringLiteral("sourceKindLabel"),
+             QStringLiteral("AppImage .upd_info · gh-releases-zsync (latest)")},
+            {QStringLiteral("sourceTarget"), QStringLiteral("fixture/app")},
+            {QStringLiteral("assetPattern"), QStringLiteral("Fixture-*-x86_64.AppImage")},
+            {QStringLiteral("assetName"), ready
+                ? QStringLiteral("Fixture-2.0.0-x86_64.AppImage") : QString{}},
+            {QStringLiteral("assetSize"), ready ? qlonglong(123456) : qlonglong(0)},
+            {QStringLiteral("assetSizeLabel"), ready
+                ? QStringLiteral("123456 字节") : QString{}},
+            {QStringLiteral("assetSha256"), ready ? sha256 : QString{}},
+            {QStringLiteral("downloadUrl"), ready
+                ? QStringLiteral("https://github.com/fixture/app/releases/download/v2.0.0/Fixture-2.0.0-x86_64.AppImage")
+                : QString{}},
+            {QStringLiteral("checkId"), ready ? QStringLiteral("desktop-check-fixture") : QString{}},
+            {QStringLiteral("notice"), QStringLiteral(
+                "安全替换仅针对用户级、已验证 .upd_info 的 AppImage：需先有候选新版本的只读检查记录（含资产 SHA-256 摘要）；下载后校验大小 / SHA-256 / .upd_info 同源，原子替换并保留旧版备份；新文件权限 0700（不继承旧权限）；不执行 AppImage、不授予 B3 自动更新、不绕过系统级人工确认。")},
+            {QStringLiteral("permissionNotice"), QStringLiteral(
+                "新文件权限固定为 0700，不继承旧文件的权限位或扩展属性；旧版备份保留在同一目录，可显式回滚。")},
+            {QStringLiteral("backupNotice"), QStringLiteral(
+                "替换前先备份旧版；替换失败自动恢复旧版，成功后保留备份以便按哈希核验回滚。")},
+            {QStringLiteral("systemBoundaryNotice"), QStringLiteral(
+                "系统目录、root 拥有或父目录允许组/其他用户写入的目标会被阻止，需系统级人工确认，不由 GUI 替换。")}};
+        app_image_replace_pending_.clear();
+        emit inventoryChanged();
+    }
+    Q_INVOKABLE QVariantMap prepareAppImageReplacement()
+    {
+        ++app_image_prepare_calls_;
+        if (!app_image_replace_preview_.value(QStringLiteral("canPrepare")).toBool()) {
+            app_image_replace_pending_.clear();
+            app_image_replace_status_ = QStringLiteral("未准备安全替换 · %1")
+                .arg(app_image_replace_preview_.value(QStringLiteral("reason")).toString());
+            emit inventoryChanged();
+            return {{QStringLiteral("prepared"), false},
+                    {QStringLiteral("detail"), app_image_replace_status_}};
+        }
+        app_image_replace_pending_ = app_image_replace_preview_;
+        app_image_replace_status_ = QStringLiteral(
+            "已准备安全替换计划，等待显式确认（尚未下载、校验或替换文件）。");
+        emit inventoryChanged();
+        return {{QStringLiteral("prepared"), true},
+                {QStringLiteral("detail"), app_image_replace_status_}};
+    }
+    Q_INVOKABLE QVariantMap cancelAppImageReplacement()
+    {
+        app_image_replace_pending_.clear();
+        app_image_replace_status_ = QStringLiteral("已取消待确认的 AppImage 安全替换。");
+        emit inventoryChanged();
+        return {{QStringLiteral("cancelled"), true},
+                {QStringLiteral("detail"), app_image_replace_status_}};
+    }
+    Q_INVOKABLE QVariantMap confirmAppImageReplacement()
+    {
+        ++app_image_confirm_calls_;
+        if (app_image_replace_pending_.isEmpty()
+            || !app_image_replace_preview_.value(QStringLiteral("canPrepare")).toBool()) {
+            app_image_replace_status_ = QStringLiteral("未开始安全替换 · 尚未准备安全替换计划。");
+            emit inventoryChanged();
+            return {{QStringLiteral("started"), false},
+                    {QStringLiteral("detail"), app_image_replace_status_}};
+        }
+        const QVariantMap pending = app_image_replace_pending_;
+        QVariantMap record{
+            {QStringLiteral("replacementId"), QStringLiteral("appimage-replace-fixture-1")},
+            {QStringLiteral("instanceId"), pending.value(QStringLiteral("instanceId"))},
+            {QStringLiteral("checkId"), pending.value(QStringLiteral("checkId"))},
+            {QStringLiteral("displayName"), pending.value(QStringLiteral("displayName"))},
+            {QStringLiteral("targetPath"), pending.value(QStringLiteral("targetPath"))},
+            {QStringLiteral("backupPath"),
+             QStringLiteral("/home/fixture/Applications/.Fixture-1.0.0-x86_64.AppImage.cosmos-backup-fixture")},
+            {QStringLiteral("sourceKind"), pending.value(QStringLiteral("sourceKind"))},
+            {QStringLiteral("sourceKindLabel"), pending.value(QStringLiteral("sourceKindLabel"))},
+            {QStringLiteral("sourceTarget"), pending.value(QStringLiteral("sourceTarget"))},
+            {QStringLiteral("assetPattern"), pending.value(QStringLiteral("assetPattern"))},
+            {QStringLiteral("assetName"), pending.value(QStringLiteral("assetName"))},
+            {QStringLiteral("assetSize"), pending.value(QStringLiteral("assetSize"))},
+            {QStringLiteral("assetSha256"), pending.value(QStringLiteral("assetSha256"))},
+            {QStringLiteral("downloadUrl"), pending.value(QStringLiteral("downloadUrl"))},
+            {QStringLiteral("installedVersion"), pending.value(QStringLiteral("installedVersion"))},
+            {QStringLiteral("latestVersion"), pending.value(QStringLiteral("latestVersion"))},
+            {QStringLiteral("latestTag"), pending.value(QStringLiteral("latestTag"))},
+            {QStringLiteral("oldSha256"), QString(64, QLatin1Char('0'))},
+            {QStringLiteral("newSha256"), pending.value(QStringLiteral("assetSha256"))},
+            {QStringLiteral("oldSize"), 100},
+            {QStringLiteral("newSize"), pending.value(QStringLiteral("assetSize"))},
+            {QStringLiteral("newMode"), QStringLiteral("0700")},
+            {QStringLiteral("verifiedByHash"), true},
+            {QStringLiteral("verifiedByUpdinfo"), true},
+            {QStringLiteral("state"), QStringLiteral("replaced")},
+            {QStringLiteral("detail"), QStringLiteral(
+                "已下载并校验大小、SHA-256 与 .upd_info 同源，原子替换成功；新文件权限 0700；旧版备份保留，可按哈希核验显式回滚。")},
+            {QStringLiteral("startedAtUtc"), QStringLiteral("2026-12-29T13:50:00.000Z")},
+            {QStringLiteral("finishedAtUtc"), QStringLiteral("2026-12-29T13:50:05.000Z")},
+            {QStringLiteral("backupAvailable"), true},
+            {QStringLiteral("rollbackAvailable"), true},
+            {QStringLiteral("readOnly"), false}};
+        app_image_replace_records_.prepend(record);
+        app_image_replace_pending_.clear();
+        app_image_replace_status_ = QStringLiteral(
+            "已安全替换 AppImage：Fixture AppImage · 1.0.0 → 2.0.0 · SHA-256 / .upd_info 校验通过；旧版备份保留，可显式回滚。");
+        emit inventoryChanged();
+        return {{QStringLiteral("started"), true},
+                {QStringLiteral("detail"), app_image_replace_status_}};
+    }
+    Q_INVOKABLE QVariantMap rollbackAppImageReplacement(const QString &replacementId)
+    {
+        ++app_image_rollback_calls_;
+        for (int i = 0; i < app_image_replace_records_.size(); ++i) {
+            QVariantMap record = app_image_replace_records_.at(i).toMap();
+            if (record.value(QStringLiteral("replacementId")).toString() != replacementId)
+                continue;
+            record.insert(QStringLiteral("state"), QStringLiteral("rolled_back"));
+            record.insert(QStringLiteral("backupAvailable"), false);
+            record.insert(QStringLiteral("rollbackAvailable"), false);
+            record.insert(QStringLiteral("detail"), QStringLiteral(
+                "已按替换记录哈希核验并恢复旧版；当前目标为旧版备份内容，权限 0700。"));
+            app_image_replace_records_[i] = record;
+            app_image_replace_status_ = QStringLiteral(
+                "已回滚 AppImage 到旧版并核验哈希：Fixture AppImage");
+            emit inventoryChanged();
+            return {{QStringLiteral("restored"), true},
+                    {QStringLiteral("detail"), app_image_replace_status_}};
+        }
+        return {{QStringLiteral("restored"), false},
+                {QStringLiteral("detail"), QStringLiteral("未找到对应的 AppImage 替换记录。")}};
+    }
     Q_INVOKABLE void selectDesktopUpdatePlanInstance(const QString &instanceId)
     {
         if (desktop_selected_instance_id_ == instanceId)
@@ -2984,6 +3160,14 @@ private:
     QString desktop_update_status_ = QStringLiteral("尚未检查桌面入口更新源");
     QString desktop_selected_instance_id_;
     int desktop_update_check_call_count_ = 0;
+    QVariantMap app_image_replace_preview_;
+    QVariantMap app_image_replace_pending_;
+    QString app_image_replace_status_ = QStringLiteral("尚未准备 AppImage 安全替换");
+    bool app_image_replace_busy_ = false;
+    QVariantList app_image_replace_records_;
+    int app_image_prepare_calls_ = 0;
+    int app_image_confirm_calls_ = 0;
+    int app_image_rollback_calls_ = 0;
     QVariantMap unified_task_queue_;
     QString unified_task_queue_status_ = QStringLiteral("统一任务队列空闲");
     int unified_queue_pause_calls_ = 0;

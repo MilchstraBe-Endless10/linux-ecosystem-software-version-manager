@@ -644,6 +644,22 @@ std::optional<GithubLatestRelease> parse_github_latest_release(
             const double size = asset.value(QStringLiteral("size")).toDouble(-1.0);
             if (size >= 0.0 && size <= 1.0e12)
                 release.matched_asset_size = static_cast<std::uint64_t>(size);
+            const QString digest = asset.value(QStringLiteral("digest")).toString().trimmed();
+            if (digest.startsWith(QStringLiteral("sha256:"), Qt::CaseInsensitive)) {
+                const QString hex = digest.mid(7).toLower();
+                if (hex.size() == 64) {
+                    bool validHex = true;
+                    for (const QChar character : hex) {
+                        if (!((character >= QLatin1Char('0') && character <= QLatin1Char('9'))
+                              || (character >= QLatin1Char('a') && character <= QLatin1Char('f')))) {
+                            validHex = false;
+                            break;
+                        }
+                    }
+                    if (validHex)
+                        release.matched_asset_sha256 = hex.toStdString();
+                }
+            }
             release.has_matching_asset = true;
             break;
         }

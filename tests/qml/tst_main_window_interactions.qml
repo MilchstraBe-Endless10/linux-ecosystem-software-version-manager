@@ -4445,6 +4445,75 @@ TestCase {
         tryCompare(named("desktopUpdateStatus"), "text", softwareModel.desktopUpdateStatus)
     }
 
+    function test_appimage_safe_replacement_requires_prepare_and_confirmation() {
+        mainWindow.reducedMotion = true
+        compare(softwareModel.installDesktopUpdateSourceRowForTest(), 0)
+        mainWindow.setSelected(0, true, true)
+        mainWindow.detailTabIndex = 3
+        tryVerify(() => mainWindow.selectedDetailInstance().identityManager === "xdg-desktop")
+        tryCompare(named("desktopUpdateSourcePanel"), "visible", true)
+        tryCompare(named("detailPanel"), "opacity", 1)
+        const queries = softwareModel.manualCheckRequestCount
+        const confirmations = softwareModel.pacmanConfirmationCallCount
+        const executions = softwareModel.updateExecutionCallCount
+        softwareModel.setAppImageReplacePlanForTest(false)
+        verify(waitForPolish(mainWindow))
+        tryCompare(named("appImageReplacePanel"), "visible", true)
+        tryCompare(named("appImageReplacePlanState"), "text", "尚无候选检查记录")
+        const prepareButton = named("prepareAppImageReplaceButton")
+        compare(prepareButton.enabled, false,
+                "an AppImage without a candidate check record must not be replaceable")
+        verify(named("appImageReplaceReason").text.indexOf("只读检查") >= 0)
+        verify(named("appImageReplaceBoundaryNotice").text.indexOf("不绕过系统级") >= 0)
+        verify(named("appImageReplaceBoundaryNotice").text.indexOf("0700") >= 0)
+        compare(named("rollbackAppImageReplacementButton").visible, false)
+
+        softwareModel.setAppImageReplacePlanForTest(true)
+        tryCompare(named("appImageReplacePlanState"), "text", "可准备安全替换（需显式确认）")
+        tryVerify(() => prepareButton.enabled)
+        tryVerify(() => named("appImageReplaceDigest").text.indexOf("0123456789abcdef") >= 0)
+        verify(named("appImageReplaceTarget").text.indexOf("Fixture-1.0.0-x86_64.AppImage") >= 0)
+        revealAndClick(prepareButton)
+        tryVerify(() => softwareModel.appImagePrepareCallCountForTest() === 1)
+        const dialog = named("appImageReplaceDialog")
+        tryCompare(dialog, "opened", true)
+        verify(waitForPolish(mainWindow))
+        verify(named("appImageReplaceDialogTarget").text.indexOf("Fixture-1.0.0-x86_64.AppImage") >= 0)
+        verify(named("appImageReplaceDialogDigest").text.indexOf("0123456789abcdef") >= 0)
+        verify(named("appImageReplaceDialogNotice").text.indexOf("0700") >= 0)
+        verify(named("appImageReplaceDialogNotice").text.indexOf("不绕过系统级") >= 0)
+        compare(softwareModel.appImageConfirmCallCountForTest(), 0)
+        mouseClick(named("cancelAppImageReplaceButton"))
+        tryVerify(() => !dialog.opened)
+        verify(waitForPolish(mainWindow))
+        wait(300)
+        compare(softwareModel.appImageConfirmCallCountForTest(), 0)
+        compare(softwareModel.appImageReplaceRecords.length, 0)
+
+        revealInFlickable(prepareButton)
+        verify(pointerInputDriver.clickItemCenter(prepareButton).eventSent)
+        tryVerify(() => softwareModel.appImagePrepareCallCountForTest() === 2)
+        tryCompare(dialog, "opened", true)
+        verify(waitForPolish(mainWindow))
+        mouseClick(named("confirmAppImageReplaceButton"))
+        tryVerify(() => softwareModel.appImageConfirmCallCountForTest() === 1)
+        tryVerify(() => !dialog.opened)
+        verify(waitForPolish(mainWindow))
+        wait(300)
+        tryVerify(() => softwareModel.appImageReplaceRecords.length === 1)
+        verify(softwareModel.appImageReplaceStatus.indexOf("已安全替换") >= 0)
+        tryVerify(() => named("appImageReplaceLastRecord").visible)
+        tryVerify(() => named("rollbackAppImageReplacementButton").visible)
+        revealAndClick(named("rollbackAppImageReplacementButton"))
+        tryVerify(() => softwareModel.appImageRollbackCallCountForTest() === 1)
+        tryVerify(() => softwareModel.appImageReplaceRecords[0].state === "rolled_back")
+        verify(softwareModel.appImageReplaceStatus.indexOf("已回滚") >= 0)
+        compare(softwareModel.desktopUpdateCheckCallCount, 0)
+        compare(softwareModel.manualCheckRequestCount, queries)
+        compare(softwareModel.pacmanConfirmationCallCount, confirmations)
+        compare(softwareModel.updateExecutionCallCount, executions)
+    }
+
     function test_aur_delegated_plan_panel_requires_available_plan_and_delegates_to_helper() {
         mainWindow.reducedMotion = true
         compare(softwareModel.installAurDelegatedPlanRowForTest(), 0)

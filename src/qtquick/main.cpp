@@ -104,6 +104,7 @@
 #include "notification_history_store.hpp"
 #include "notification_digest.hpp"
 #include "auto_update_whitelist.hpp"
+#include "appimage_replace.hpp"
 #include "qt_software_list_model.hpp"
 #include "system_theme_icon_provider.hpp"
 #include "publisher_release.hpp"
@@ -9862,6 +9863,11 @@ class SoftwareModel final : public QAbstractListModel {
     Q_PROPERTY(QString desktopUpdateStatus READ desktopUpdateStatus NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantList desktopUpdateRecords READ desktopUpdateRecords NOTIFY inventoryChanged)
     Q_PROPERTY(bool desktopUpdateCheckBusy READ desktopUpdateCheckBusy NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantMap appImageReplacePreview READ appImageReplacePreview NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantMap appImageReplacePending READ appImageReplacePending NOTIFY inventoryChanged)
+    Q_PROPERTY(QString appImageReplaceStatus READ appImageReplaceStatus NOTIFY inventoryChanged)
+    Q_PROPERTY(bool appImageReplaceBusy READ appImageReplaceBusy NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantList appImageReplaceRecords READ appImageReplaceRecords NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap unifiedTaskQueue READ unifiedTaskQueue NOTIFY inventoryChanged)
     Q_PROPERTY(QString unifiedTaskQueueStatus READ unifiedTaskQueueStatus NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap recoveryDiagnostics READ recoveryDiagnostics NOTIFY inventoryChanged)
@@ -10006,6 +10012,7 @@ public:
         loadFlatpakUpdateRecords();
         loadAurDelegationRecords();
         loadDesktopUpdateRecords();
+        loadAppImageReplaceRecords();
     }
 
 #ifdef COSMOS_NATIVE_ACCEPTANCE
@@ -16789,6 +16796,8 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
             QString releaseUrl;
             QString matchedAssetName;
             QString matchedAssetDownloadUrl;
+            std::uint64_t matchedAssetSize = 0;
+            QString matchedAssetSha256;
             QString detail;
             if (aborted) {
                 state = QStringLiteral("timeout");
@@ -16823,6 +16832,8 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
                     matchedAssetName = QString::fromStdString(release->matched_asset_name);
                     matchedAssetDownloadUrl =
                         QString::fromStdString(release->matched_asset_download_url);
+                    matchedAssetSize = release->matched_asset_size;
+                    matchedAssetSha256 = QString::fromStdString(release->matched_asset_sha256);
                     if (latestVersion.isEmpty()) {
                         state = QStringLiteral("unknown");
                         relation = QStringLiteral("unknown");
@@ -16882,6 +16893,8 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
                 {QStringLiteral("releaseUrl"), releaseUrl},
                 {QStringLiteral("matchedAssetName"), matchedAssetName},
                 {QStringLiteral("matchedAssetDownloadUrl"), matchedAssetDownloadUrl},
+                {QStringLiteral("matchedAssetSize"), static_cast<qlonglong>(matchedAssetSize)},
+                {QStringLiteral("matchedAssetSha256"), matchedAssetSha256},
                 {QStringLiteral("detail"), detail},
                 {QStringLiteral("checkedAtUtc"), checkedAtUtc},
                 {QStringLiteral("readOnly"), true}};
@@ -16896,6 +16909,809 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
         });
         return {{QStringLiteral("started"), true},
                 {QStringLiteral("detail"), m_desktopUpdateStatus}};
+    }
+
+    QVariantMap appImageReplacePreview() const
+    {
+        return buildAppImageReplacePreview();
+    }
+
+    QVariantMap appImageReplacePending() const
+    {
+        return m_appImageReplacePending;
+    }
+
+    QString appImageReplaceStatus() const
+    {
+        return m_appImageReplaceStatus;
+    }
+
+    bool appImageReplaceBusy() const
+    {
+        return m_appImageReplaceBusy;
+    }
+
+    QVariantList appImageReplaceRecords() const
+    {
+        QVariantList result;
+        for (const QVariant &value : m_appImageReplaceRecords) {
+            QVariantMap record = value.toMap();
+            const QString backupPath = record.value(QStringLiteral("backupPath")).toString();
+            const QFileInfo backupInfo(backupPath);
+            const bool backupAvailable = !backupPath.isEmpty() && backupInfo.exists()
+                && backupInfo.isFile() && !backupInfo.isSymLink();
+            const bool targetAvailable = QFileInfo(
+                record.value(QStringLiteral("targetPath")).toString()).isFile();
+            record.insert(QStringLiteral("backupAvailable"), backupAvailable);
+            record.insert(QStringLiteral("rollbackAvailable"),
+                          record.value(QStringLiteral("state")).toString()
+                              == QLatin1String("replaced")
+                          && backupAvailable && targetAvailable);
+            result.push_back(record);
+        }
+        return result;
+    }
+
+    QString appImageReplaceRecordsPath() const
+    {
+        const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        if (appData.isEmpty())
+            return {};
+        return QDir(appData).filePath(QStringLiteral("appimage-replacements.json"));
+    }
+
+    void loadAppImageReplaceRecords()
+    {
+        const QString path = appImageReplaceRecordsPath();
+        if (path.isEmpty())
+            return;
+        QFile file(path);
+        if (!file.exists() || !file.open(QIODevice::ReadOnly))
+            return;
+        const QByteArray bytes = file.read(1024 * 1024 + 1);
+        file.close();
+        if (bytes.size() > 1024 * 1024) {
+            m_appImageReplaceStatus = QStringLiteral(
+                "AppImage 替换记录文件超过 1 MiB；历史未加载，未覆盖原文件。");
+            return;
+        }
+        QJsonParseError parseError;
+        const QJsonDocument document = QJsonDocument::fromJson(bytes, &parseError);
+        if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+            m_appImageReplaceStatus = QStringLiteral(
+                "AppImage 替换记录文件损坏；历史未加载，未覆盖原文件。");
+            return;
+        }
+        const QJsonValue recordsValue = document.object().value(QStringLiteral("records"));
+        if (!recordsValue.isArray()) {
+            m_appImageReplaceStatus = QStringLiteral(
+                "AppImage 替换记录缺少 records 数组；历史未加载，未覆盖原文件。");
+            return;
+        }
+        m_appImageReplaceRecords.clear();
+        const QJsonArray records = recordsValue.toArray();
+        for (const QJsonValue &value : records) {
+            if (!value.isObject())
+                continue;
+            const QVariantMap record = value.toObject().toVariantMap();
+            if (record.value(QStringLiteral("replacementId")).toString().isEmpty()
+                || record.value(QStringLiteral("targetPath")).toString().isEmpty()
+                || record.value(QStringLiteral("state")).toString().isEmpty())
+                continue;
+            m_appImageReplaceRecords.push_back(record);
+            if (m_appImageReplaceRecords.size() >= 50)
+                break;
+        }
+    }
+
+    void persistAppImageReplaceRecords()
+    {
+        const QString path = appImageReplaceRecordsPath();
+        if (path.isEmpty())
+            return;
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        const QByteArray bytes = QJsonDocument(QJsonObject{
+            {QStringLiteral("version"), 1},
+            {QStringLiteral("records"), QJsonArray::fromVariantList(m_appImageReplaceRecords)}})
+            .toJson(QJsonDocument::Indented);
+        QSaveFile file(path);
+        if (!file.open(QIODevice::WriteOnly)
+            || file.write(bytes) != bytes.size()
+            || !file.commit())
+            return;
+        QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    }
+
+    QVariantMap buildAppImageReplacePreview() const
+    {
+        using namespace ecosystem::core::appimage;
+        const QString notice = QStringLiteral(
+            "安全替换仅针对用户级、已验证 .upd_info 的 AppImage：需先有候选新版本的只读检查记录（含资产 SHA-256 摘要）；"
+            "下载后校验大小 / SHA-256 / .upd_info 同源，原子替换并保留旧版备份；新文件权限 0700（不继承旧权限）；"
+            "不执行 AppImage、不授予 B3 自动更新、不绕过系统级人工确认。");
+        const QString permissionNotice = QStringLiteral(
+            "新文件权限固定为 0700，不继承旧文件的权限位或扩展属性；旧版备份保留在同一目录，可显式回滚。");
+        const QString backupNotice = QStringLiteral(
+            "替换前先备份旧版；替换失败自动恢复旧版，成功后保留备份以便按哈希核验回滚。");
+        const QString systemBoundaryNotice = QStringLiteral(
+            "系统目录、root 拥有或父目录允许组/其他用户写入的目标会被阻止，需系统级人工确认，不由 GUI 替换。");
+        auto makeBlocked = [&](const QString &state, const QString &stateLabel,
+                               const QString &reason, const QVariantMap &record = {},
+                               const QVariantMap &check = {}) {
+            QVariantMap map;
+            map.insert(QStringLiteral("state"), state);
+            map.insert(QStringLiteral("stateLabel"), stateLabel);
+            map.insert(QStringLiteral("reason"), reason);
+            map.insert(QStringLiteral("canPrepare"), false);
+            map.insert(QStringLiteral("requiresConfirmation"), true);
+            map.insert(QStringLiteral("instanceId"), m_selectedDesktopPlanInstanceId);
+            map.insert(QStringLiteral("displayName"), record.value(QStringLiteral("displayName")));
+            map.insert(QStringLiteral("targetPath"), record.value(QStringLiteral("desktopUpdateAppImagePath")));
+            map.insert(QStringLiteral("installedVersion"), record.value(QStringLiteral("currentVersion")));
+            map.insert(QStringLiteral("sourceKind"), record.value(QStringLiteral("desktopUpdateKind")));
+            map.insert(QStringLiteral("sourceKindLabel"), desktopUpdateKindLabel(
+                record.value(QStringLiteral("desktopUpdateKind")).toString()));
+            map.insert(QStringLiteral("sourceTarget"), record.value(QStringLiteral("desktopUpdateTarget")));
+            map.insert(QStringLiteral("assetPattern"), record.value(QStringLiteral("desktopUpdateAssetPattern")));
+            map.insert(QStringLiteral("latestVersion"), check.value(QStringLiteral("latestVersion")));
+            map.insert(QStringLiteral("latestTag"), check.value(QStringLiteral("latestTag")));
+            map.insert(QStringLiteral("assetName"), check.value(QStringLiteral("matchedAssetName")));
+            map.insert(QStringLiteral("assetSize"), check.value(QStringLiteral("matchedAssetSize")));
+            map.insert(QStringLiteral("assetSha256"), check.value(QStringLiteral("matchedAssetSha256")));
+            map.insert(QStringLiteral("downloadUrl"), check.value(QStringLiteral("matchedAssetDownloadUrl")));
+            map.insert(QStringLiteral("checkId"), check.value(QStringLiteral("checkId")));
+            map.insert(QStringLiteral("notice"), notice);
+            map.insert(QStringLiteral("permissionNotice"), permissionNotice);
+            map.insert(QStringLiteral("backupNotice"), backupNotice);
+            map.insert(QStringLiteral("systemBoundaryNotice"), systemBoundaryNotice);
+            return map;
+        };
+        if (m_visualReference || m_stressTest)
+            return makeBlocked(QStringLiteral("blocked"), QStringLiteral("合成视图不可替换"),
+                               QStringLiteral("当前是合成视图；未准备安全替换。"));
+        if (m_appImageReplaceBusy)
+            return makeBlocked(QStringLiteral("busy"), QStringLiteral("安全替换进行中"),
+                               QStringLiteral("正在执行 AppImage 安全替换；请等待完成。"));
+        if (m_scanRunning)
+            return makeBlocked(QStringLiteral("blocked"), QStringLiteral("扫描刷新中"),
+                               QStringLiteral("扫描刷新中；等待扫描完成后再准备安全替换。"));
+        if (m_selectedDesktopPlanInstanceId.isEmpty())
+            return makeBlocked(QStringLiteral("no_instance_selected"), QStringLiteral("未选择桌面入口"),
+                               QStringLiteral("请先选择一个具体的桌面入口记录。"));
+        const auto matches = [this](const SoftwareRecord &record) {
+            return record.identity.manager == "xdg-desktop"
+                && record.instanceId == m_selectedDesktopPlanInstanceId;
+        };
+        const auto row = std::find_if(m_records.cbegin(), m_records.cend(), matches);
+        if (row == m_records.cend()
+            || std::find_if(row + 1, m_records.cend(), matches) != m_records.cend())
+            return makeBlocked(QStringLiteral("blocked"), QStringLiteral("未找到桌面入口记录"),
+                               QStringLiteral("当前快照中没有唯一匹配的桌面入口记录。"));
+        const SoftwareRecord &recordRow = *row;
+        const QVariantMap recordMap{
+            {QStringLiteral("displayName"), recordRow.displayName},
+            {QStringLiteral("desktopUpdateAppImagePath"), recordRow.desktopUpdateAppImagePath},
+            {QStringLiteral("currentVersion"), recordRow.currentVersion},
+            {QStringLiteral("desktopUpdateKind"), recordRow.desktopUpdateKind},
+            {QStringLiteral("desktopUpdateTarget"), recordRow.desktopUpdateTarget},
+            {QStringLiteral("desktopUpdateAssetPattern"), recordRow.desktopUpdateAssetPattern}};
+        const QString targetPath = recordRow.desktopUpdateAppImagePath;
+        if (recordRow.desktopUpdateKind != QLatin1String("appimage-gh-releases-zsync"))
+            return makeBlocked(QStringLiteral("blocked"), QStringLiteral("仅支持 AppImage gh-releases-zsync 安全替换"),
+                               recordRow.desktopUpdateDetail.isEmpty()
+                                   ? QStringLiteral("该桌面入口没有可验证的 AppImage gh-releases-zsync 更新源；保持只读。")
+                                   : recordRow.desktopUpdateDetail, recordMap);
+        if (targetPath.isEmpty())
+            return makeBlocked(QStringLiteral("blocked"), QStringLiteral("未登记 AppImage 目标路径"),
+                               QStringLiteral("当前桌面入口未登记 AppImage 文件路径，无法安全替换。"), recordMap);
+        QVariantMap check;
+        for (const QVariant &value : m_desktopUpdateRecords) {
+            const QVariantMap candidate = value.toMap();
+            if (candidate.value(QStringLiteral("instanceId")).toString() != recordRow.instanceId)
+                continue;
+            if (candidate.value(QStringLiteral("state")).toString() != QLatin1String("candidate")
+                || candidate.value(QStringLiteral("relation")).toString() != QLatin1String("candidate"))
+                continue;
+            if (candidate.value(QStringLiteral("sourceKind")).toString()
+                    != QLatin1String("appimage-gh-releases-zsync"))
+                continue;
+            if (candidate.value(QStringLiteral("sourceTarget")).toString()
+                    != recordRow.desktopUpdateTarget)
+                continue;
+            if (candidate.value(QStringLiteral("assetPattern")).toString()
+                    != recordRow.desktopUpdateAssetPattern)
+                continue;
+            check = candidate;
+            break;
+        }
+        if (check.isEmpty())
+            return makeBlocked(QStringLiteral("no_check"), QStringLiteral("尚无候选检查记录"),
+                               QStringLiteral("请先完成只读检查并确认候选新版本（检查记录需含资产 SHA-256 摘要）。"), recordMap);
+        if (check.value(QStringLiteral("installedVersion")).toString() != recordRow.currentVersion) {
+            return makeBlocked(QStringLiteral("blocked"), QStringLiteral("检查记录与当前版本不一致"),
+                               QStringLiteral("当前已装版本与候选检查记录不一致；请重新生成计划并只读检查。"),
+                               recordMap, check);
+        }
+        const QString checkId = check.value(QStringLiteral("checkId")).toString();
+        for (const QVariant &value : m_appImageReplaceRecords) {
+            const QVariantMap existing = value.toMap();
+            if (existing.value(QStringLiteral("state")).toString() == QLatin1String("replaced")
+                && existing.value(QStringLiteral("checkId")).toString() == checkId
+                && existing.value(QStringLiteral("targetPath")).toString() == targetPath) {
+                return makeBlocked(QStringLiteral("blocked"), QStringLiteral("该检查记录已完成安全替换"),
+                                   QStringLiteral("该候选检查记录已完成一次安全替换；请重新扫描并只读检查新版本后再替换。"),
+                                   recordMap, check);
+            }
+        }
+        AppImageReplaceRequest request;
+        request.instance_id = recordRow.instanceId.toStdString();
+        request.check_id = check.value(QStringLiteral("checkId")).toString().toStdString();
+        request.source_kind = check.value(QStringLiteral("sourceKind")).toString().toStdString();
+        request.source_target = check.value(QStringLiteral("sourceTarget")).toString().toStdString();
+        request.asset_pattern = check.value(QStringLiteral("assetPattern")).toString().toStdString();
+        request.check_state = check.value(QStringLiteral("state")).toString().toStdString();
+        request.relation = check.value(QStringLiteral("relation")).toString().toStdString();
+        request.installed_version = check.value(QStringLiteral("installedVersion")).toString().toStdString();
+        request.latest_version = check.value(QStringLiteral("latestVersion")).toString().toStdString();
+        request.latest_tag = check.value(QStringLiteral("latestTag")).toString().toStdString();
+        request.matched_asset_name = check.value(QStringLiteral("matchedAssetName")).toString().toStdString();
+        request.matched_asset_download_url = check.value(QStringLiteral("matchedAssetDownloadUrl")).toString().toStdString();
+        request.matched_asset_size = check.value(QStringLiteral("matchedAssetSize")).toULongLong();
+        request.matched_asset_sha256 = check.value(QStringLiteral("matchedAssetSha256")).toString().toStdString();
+        request.target_path = targetPath.toStdString();
+        std::string validationError;
+        if (!validate_replacement_request(request, &validationError))
+            return makeBlocked(QStringLiteral("blocked"), QStringLiteral("替换前校验未通过"),
+                               QString::fromStdString(validationError), recordMap, check);
+        if (!validate_target_path(targetPath, &validationError))
+            return makeBlocked(QStringLiteral("blocked"), QStringLiteral("目标文件校验未通过"),
+                               QString::fromStdString(validationError), recordMap, check);
+        using ecosystem::core::task_queue::TaskState;
+        for (const auto &task : m_unifiedTaskQueue.tasks()) {
+            if (task.state != TaskState::queued && task.state != TaskState::running
+                && task.state != TaskState::verifying
+                && task.state != TaskState::waiting_retry)
+                continue;
+            if (task.target == targetPath
+                || task.resource == QStringLiteral("appimage:%1").arg(targetPath)) {
+                return makeBlocked(QStringLiteral("blocked"), QStringLiteral("存在冲突任务"),
+                                   QStringLiteral("统一任务队列中已有针对同一 AppImage 目标的活动任务；等待完成后再替换。"),
+                                   recordMap, check);
+            }
+        }
+        QVariantMap map = makeBlocked(QStringLiteral("ready"),
+                                      QStringLiteral("可准备安全替换（需显式确认）"),
+                                      QStringLiteral("已找到候选检查记录与资产 SHA-256；准备后仍需显式确认才会下载并替换。"),
+                                      recordMap, check);
+        map.insert(QStringLiteral("canPrepare"), true);
+        map.insert(QStringLiteral("assetSizeLabel"),
+                   QStringLiteral("%1 字节").arg(static_cast<qulonglong>(request.matched_asset_size)));
+        return map;
+    }
+
+    Q_INVOKABLE QVariantMap prepareAppImageReplacement()
+    {
+        const QVariantMap preview = buildAppImageReplacePreview();
+        if (!preview.value(QStringLiteral("canPrepare")).toBool()) {
+            m_appImageReplacePending.clear();
+            m_appImageReplaceStatus = QStringLiteral("未准备安全替换 · %1")
+                .arg(preview.value(QStringLiteral("reason")).toString());
+            emit inventoryChanged();
+            return {{QStringLiteral("prepared"), false},
+                    {QStringLiteral("detail"), m_appImageReplaceStatus},
+                    {QStringLiteral("preview"), preview}};
+        }
+        m_appImageReplacePending = preview;
+        m_appImageReplaceStatus = QStringLiteral(
+            "已准备安全替换计划，等待显式确认（尚未下载、校验或替换文件）。");
+        emit inventoryChanged();
+        return {{QStringLiteral("prepared"), true},
+                {QStringLiteral("detail"), m_appImageReplaceStatus},
+                {QStringLiteral("preview"), preview}};
+    }
+
+    Q_INVOKABLE QVariantMap cancelAppImageReplacement()
+    {
+        if (m_appImageReplaceBusy)
+            return {{QStringLiteral("cancelled"), false},
+                    {QStringLiteral("detail"),
+                     QStringLiteral("安全替换正在执行，不能取消已开始的下载或替换。")}};
+        m_appImageReplacePending.clear();
+        m_appImageReplaceStatus = QStringLiteral("已取消待确认的 AppImage 安全替换。");
+        emit inventoryChanged();
+        return {{QStringLiteral("cancelled"), true},
+                {QStringLiteral("detail"), m_appImageReplaceStatus}};
+    }
+
+    Q_INVOKABLE QVariantMap confirmAppImageReplacement()
+    {
+        using namespace ecosystem::core::appimage;
+        const auto blocked = [this](const QString &detail) {
+            m_appImageReplaceStatus = QStringLiteral("未开始安全替换 · %1").arg(detail);
+            emit inventoryChanged();
+            return QVariantMap{{QStringLiteral("started"), false},
+                               {QStringLiteral("detail"), detail}};
+        };
+        if (m_visualReference || m_stressTest)
+            return blocked(QStringLiteral("当前是合成视图；未下载或替换任何文件。"));
+        if (m_appImageReplaceBusy)
+            return blocked(QStringLiteral("已有一个 AppImage 安全替换进行中。"));
+        if (m_appImageReplacePending.isEmpty())
+            return blocked(QStringLiteral("尚未准备安全替换计划；请先点击“准备安全替换”。"));
+        if (m_scanRunning)
+            return blocked(QStringLiteral("扫描刷新中；等待扫描完成后再确认。"));
+        const QVariantMap preview = buildAppImageReplacePreview();
+        const QStringList stableKeys{
+            QStringLiteral("instanceId"), QStringLiteral("checkId"),
+            QStringLiteral("targetPath"), QStringLiteral("sourceTarget"),
+            QStringLiteral("assetPattern"), QStringLiteral("assetName"),
+            QStringLiteral("downloadUrl"), QStringLiteral("assetSha256"),
+            QStringLiteral("assetSize"), QStringLiteral("latestVersion"),
+            QStringLiteral("installedVersion"), QStringLiteral("sourceKind")};
+        bool unchanged = preview.value(QStringLiteral("canPrepare")).toBool();
+        for (const QString &key : stableKeys) {
+            if (preview.value(key) != m_appImageReplacePending.value(key)) {
+                unchanged = false;
+                break;
+            }
+        }
+        if (!unchanged) {
+            m_appImageReplacePending.clear();
+            return blocked(QStringLiteral("待确认计划已失效（实例、检查记录、来源、摘要或目标文件已变化）；请重新准备。"));
+        }
+        AppImageReplaceRequest request;
+        request.instance_id = preview.value(QStringLiteral("instanceId")).toString().toStdString();
+        request.check_id = preview.value(QStringLiteral("checkId")).toString().toStdString();
+        request.source_kind = preview.value(QStringLiteral("sourceKind")).toString().toStdString();
+        request.source_target = preview.value(QStringLiteral("sourceTarget")).toString().toStdString();
+        request.asset_pattern = preview.value(QStringLiteral("assetPattern")).toString().toStdString();
+        request.check_state = QStringLiteral("candidate").toStdString();
+        request.relation = QStringLiteral("candidate").toStdString();
+        request.installed_version = preview.value(QStringLiteral("installedVersion")).toString().toStdString();
+        request.latest_version = preview.value(QStringLiteral("latestVersion")).toString().toStdString();
+        request.latest_tag = preview.value(QStringLiteral("latestTag")).toString().toStdString();
+        request.matched_asset_name = preview.value(QStringLiteral("assetName")).toString().toStdString();
+        request.matched_asset_download_url = preview.value(QStringLiteral("downloadUrl")).toString().toStdString();
+        request.matched_asset_size = preview.value(QStringLiteral("assetSize")).toULongLong();
+        request.matched_asset_sha256 = preview.value(QStringLiteral("assetSha256")).toString().toStdString();
+        request.target_path = preview.value(QStringLiteral("targetPath")).toString().toStdString();
+        std::string validationError;
+        if (!validate_replacement_request(request, &validationError)
+            || !validate_target_path(QString::fromStdString(request.target_path), &validationError)) {
+            m_appImageReplacePending.clear();
+            return blocked(QString::fromStdString(validationError));
+        }
+        const int port = releaseProxyPort();
+        if (port < 0)
+            return blocked(QStringLiteral("网络代理配置无效；未下载任何文件。"));
+        const QUrl downloadUrl(QString::fromStdString(request.matched_asset_download_url));
+        std::string urlError;
+        const std::size_t slash = request.source_target.find('/');
+        const std::string owner = slash == std::string::npos ? std::string{}
+            : request.source_target.substr(0, slash);
+        const std::string repo = slash == std::string::npos ? std::string{}
+            : request.source_target.substr(slash + 1);
+        if (!is_safe_download_url(downloadUrl.toString().toStdString(), owner, repo,
+                                  request.matched_asset_name, &urlError))
+            return blocked(QString::fromStdString(urlError));
+        const QString targetPath = QString::fromStdString(request.target_path);
+        const QString targetDir = QFileInfo(targetPath).absolutePath();
+        const QString stagingPath = QDir(targetDir).filePath(
+            QStringLiteral(".%1.cosmos-download-%2.part")
+                .arg(QFileInfo(targetPath).fileName(),
+                     QUuid::createUuid().toString(QUuid::Id128).left(12)));
+        auto *file = new QFile(stagingPath, this);
+        if (!file->open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+            const QString openError = file->errorString();
+            delete file;
+            return blocked(QStringLiteral("无法在目标目录创建暂存下载文件：%1").arg(openError));
+        }
+        QFile::setPermissions(stagingPath,
+                              QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        m_appImageActiveRequest = request;
+        m_appImageActivePlan = preview;
+        m_appImageActivePlan.insert(QStringLiteral("startedAtUtc"),
+            QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs));
+        m_appImageStagingPath = stagingPath;
+        m_appImageDownloadFile = file;
+        m_appImageDownloadBytes = 0;
+        m_appImageDownloadWriteFailed = false;
+        m_appImageDownloadSizeExceeded = false;
+        m_appImageDownloadTimedOut = false;
+        m_appImageReplaceBusy = true;
+        m_appImageReplacePending.clear();
+        m_appImageNetwork = new QNetworkAccessManager(this);
+        if (port > 0)
+            m_appImageNetwork->setProxy(QNetworkProxy(QNetworkProxy::HttpProxy,
+                                                      QStringLiteral("127.0.0.1"),
+                                                      static_cast<quint16>(port)));
+        m_appImageReplaceStatus = QStringLiteral(
+            "正在下载 AppImage 资产（不执行）：%1").arg(
+                QString::fromStdString(request.matched_asset_name));
+        emit inventoryChanged();
+        startAppImageDownloadRequest(downloadUrl, 5);
+        return {{QStringLiteral("started"), true},
+                {QStringLiteral("detail"), m_appImageReplaceStatus}};
+    }
+
+    Q_INVOKABLE QVariantMap rollbackAppImageReplacement(const QString &replacementId)
+    {
+        using namespace ecosystem::core::appimage;
+        const auto blocked = [this](const QString &detail) {
+            m_appImageReplaceStatus = QStringLiteral("未回滚 AppImage · %1").arg(detail);
+            emit inventoryChanged();
+            return QVariantMap{{QStringLiteral("restored"), false},
+                               {QStringLiteral("detail"), detail}};
+        };
+        if (m_visualReference || m_stressTest)
+            return blocked(QStringLiteral("当前是合成视图；未修改任何文件。"));
+        if (m_appImageReplaceBusy)
+            return blocked(QStringLiteral("AppImage 安全替换正在执行；请等待完成。"));
+        if (m_scanRunning)
+            return blocked(QStringLiteral("扫描刷新中；等待扫描完成后再回滚。"));
+        int index = -1;
+        for (int i = 0; i < m_appImageReplaceRecords.size(); ++i) {
+            if (m_appImageReplaceRecords.at(i).toMap().value(
+                    QStringLiteral("replacementId")).toString() == replacementId) {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0)
+            return blocked(QStringLiteral("未找到对应的 AppImage 替换记录。"));
+        QVariantMap record = m_appImageReplaceRecords.at(index).toMap();
+        if (record.value(QStringLiteral("state")).toString() != QLatin1String("replaced"))
+            return blocked(QStringLiteral("该替换记录当前状态不可回滚。"));
+        const QString targetPath = record.value(QStringLiteral("targetPath")).toString();
+        const QString backupPath = record.value(QStringLiteral("backupPath")).toString();
+        const QString expectedNew = record.value(QStringLiteral("newSha256")).toString();
+        const QString expectedOld = record.value(QStringLiteral("oldSha256")).toString();
+        AppImageRollbackResult rollbackResult;
+        std::string error;
+        if (!rollback_appimage_file(targetPath, backupPath, expectedNew.toStdString(),
+                                    expectedOld.toStdString(), &rollbackResult, &error)) {
+            const QString detail = QString::fromStdString(error);
+            record.insert(QStringLiteral("lastRollbackError"), detail);
+            record.insert(QStringLiteral("lastRollbackAtUtc"),
+                          QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs));
+            m_appImageReplaceRecords[index] = record;
+            persistAppImageReplaceRecords();
+            return blocked(detail);
+        }
+        record.insert(QStringLiteral("state"), QStringLiteral("rolled_back"));
+        record.insert(QStringLiteral("rolledBackAtUtc"),
+                      QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs));
+        record.insert(QStringLiteral("detail"), QStringLiteral(
+            "已按替换记录哈希核验并恢复旧版；当前目标为旧版备份内容，权限 0700。"));
+        m_appImageReplaceRecords[index] = record;
+        persistAppImageReplaceRecords();
+        m_appImageReplaceStatus = QStringLiteral(
+            "已回滚 AppImage 到旧版并核验哈希：%1").arg(
+                record.value(QStringLiteral("displayName")).toString());
+        emit inventoryChanged();
+        QTimer::singleShot(0, this, [this] { startLocalScan(false); });
+        return {{QStringLiteral("restored"), true},
+                {QStringLiteral("detail"), m_appImageReplaceStatus},
+                {QStringLiteral("replacementId"), replacementId}};
+    }
+
+    bool isAllowedAppImageRedirectUrl(const QUrl &url) const
+    {
+        if (!url.isValid() || url.scheme() != QLatin1String("https")
+            || !url.userInfo().isEmpty()
+            || (url.port() != -1 && url.port() != 443))
+            return false;
+        const QString host = url.host();
+        if (host == QLatin1String("objects.githubusercontent.com")
+            || host == QLatin1String("release-assets.githubusercontent.com"))
+            return url.path().startsWith(QLatin1Char('/')) && !url.hasFragment();
+        if (host == QLatin1String("github.com")) {
+            using namespace ecosystem::core::appimage;
+            const std::size_t slash = m_appImageActiveRequest.source_target.find('/');
+            if (slash == std::string::npos)
+                return false;
+            std::string error;
+            return is_safe_download_url(
+                url.toString(QUrl::RemoveQuery | QUrl::RemoveFragment).toStdString(),
+                m_appImageActiveRequest.source_target.substr(0, slash),
+                m_appImageActiveRequest.source_target.substr(slash + 1),
+                m_appImageActiveRequest.matched_asset_name, &error);
+        }
+        return false;
+    }
+
+    void cleanupAppImageDownload(bool removeStaging)
+    {
+        if (m_appImageDownloadFile) {
+            if (m_appImageDownloadFile->isOpen())
+                m_appImageDownloadFile->close();
+            m_appImageDownloadFile->deleteLater();
+            m_appImageDownloadFile = nullptr;
+        }
+        if (removeStaging && !m_appImageStagingPath.isEmpty())
+            QFile::remove(m_appImageStagingPath);
+        m_appImageStagingPath.clear();
+        if (m_appImageReply) {
+            m_appImageReply->disconnect(this);
+            m_appImageReply->deleteLater();
+            m_appImageReply = nullptr;
+        }
+        if (m_appImageNetwork) {
+            m_appImageNetwork->deleteLater();
+            m_appImageNetwork = nullptr;
+        }
+    }
+
+    void appendAppImageReplaceRecord(const QVariantMap &record)
+    {
+        m_appImageReplaceRecords.prepend(record);
+        while (m_appImageReplaceRecords.size() > 50)
+            m_appImageReplaceRecords.removeLast();
+        persistAppImageReplaceRecords();
+    }
+
+    QVariantMap baseAppImageReplaceRecord(const QString &state, const QString &detail,
+                                          const QString &startedAtUtc) const
+    {
+        const QString finishedAtUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+        const ecosystem::core::appimage::AppImageReplaceRequest &request = m_appImageActiveRequest;
+        return {
+            {QStringLiteral("replacementId"),
+             QStringLiteral("appimage-replace-%1").arg(
+                 QString::fromLatin1(QUuid::createUuid().toRfc4122().toHex()))},
+            {QStringLiteral("instanceId"), QString::fromStdString(request.instance_id)},
+            {QStringLiteral("checkId"), QString::fromStdString(request.check_id)},
+            {QStringLiteral("displayName"),
+             m_appImageActivePlan.value(QStringLiteral("displayName")).toString()},
+            {QStringLiteral("targetPath"), QString::fromStdString(request.target_path)},
+            {QStringLiteral("backupPath"), QString{}},
+            {QStringLiteral("sourceKind"), QString::fromStdString(request.source_kind)},
+            {QStringLiteral("sourceKindLabel"),
+             m_appImageActivePlan.value(QStringLiteral("sourceKindLabel")).toString()},
+            {QStringLiteral("sourceTarget"), QString::fromStdString(request.source_target)},
+            {QStringLiteral("assetPattern"), QString::fromStdString(request.asset_pattern)},
+            {QStringLiteral("assetName"), QString::fromStdString(request.matched_asset_name)},
+            {QStringLiteral("assetSize"), static_cast<qlonglong>(request.matched_asset_size)},
+            {QStringLiteral("assetSha256"), QString::fromStdString(request.matched_asset_sha256)},
+            {QStringLiteral("downloadUrl"), QString::fromStdString(request.matched_asset_download_url)},
+            {QStringLiteral("installedVersion"), QString::fromStdString(request.installed_version)},
+            {QStringLiteral("latestVersion"), QString::fromStdString(request.latest_version)},
+            {QStringLiteral("latestTag"), QString::fromStdString(request.latest_tag)},
+            {QStringLiteral("oldSha256"), QString{}},
+            {QStringLiteral("newSha256"), QString{}},
+            {QStringLiteral("oldSize"), 0},
+            {QStringLiteral("newSize"), 0},
+            {QStringLiteral("newMode"), QStringLiteral("0700")},
+            {QStringLiteral("verifiedByHash"), false},
+            {QStringLiteral("verifiedByUpdinfo"), false},
+            {QStringLiteral("state"), state},
+            {QStringLiteral("detail"), detail},
+            {QStringLiteral("startedAtUtc"), startedAtUtc},
+            {QStringLiteral("finishedAtUtc"), finishedAtUtc},
+            {QStringLiteral("readOnly"), false}};
+    }
+
+    void finishAppImageReplaceFailure(const QString &state, const QString &detail,
+                                      const QString &startedAtUtc,
+                                      const ecosystem::core::appimage::AppImageReplaceResult *replaceResult = nullptr)
+    {
+        QVariantMap record = baseAppImageReplaceRecord(state, detail, startedAtUtc);
+        if (replaceResult) {
+            record.insert(QStringLiteral("oldSha256"),
+                          QString::fromStdString(replaceResult->old_sha256));
+            record.insert(QStringLiteral("oldSize"),
+                          static_cast<qlonglong>(replaceResult->old_size));
+            record.insert(QStringLiteral("newSha256"),
+                          QString::fromStdString(replaceResult->new_sha256));
+            record.insert(QStringLiteral("newSize"),
+                          static_cast<qlonglong>(replaceResult->new_size));
+            record.insert(QStringLiteral("backupPath"),
+                          QString::fromStdString(replaceResult->backup_path));
+        }
+        appendAppImageReplaceRecord(record);
+        cleanupAppImageDownload(true);
+        m_appImageReplaceBusy = false;
+        m_appImageReplacePending.clear();
+        m_appImageReplaceStatus = QStringLiteral("AppImage 安全替换失败（%1）：%2")
+            .arg(state, detail);
+        emit inventoryChanged();
+    }
+
+    void finishAppImageReplaceSuccess(const ecosystem::core::appimage::AppImageReplaceResult &result,
+                                      const QString &startedAtUtc)
+    {
+        const QString detail = QStringLiteral(
+            "已下载并校验大小、SHA-256 与 .upd_info 同源，原子替换成功；新文件权限 0700；旧版备份保留，可按哈希核验显式回滚。");
+        QVariantMap record = baseAppImageReplaceRecord(
+            QStringLiteral("replaced"), detail, startedAtUtc);
+        record.insert(QStringLiteral("backupPath"),
+                      QString::fromStdString(result.backup_path));
+        record.insert(QStringLiteral("oldSha256"),
+                      QString::fromStdString(result.old_sha256));
+        record.insert(QStringLiteral("newSha256"),
+                      QString::fromStdString(result.new_sha256));
+        record.insert(QStringLiteral("oldSize"),
+                      static_cast<qlonglong>(result.old_size));
+        record.insert(QStringLiteral("newSize"),
+                      static_cast<qlonglong>(result.new_size));
+        record.insert(QStringLiteral("newMode"), QStringLiteral("0700"));
+        record.insert(QStringLiteral("verifiedByHash"), true);
+        record.insert(QStringLiteral("verifiedByUpdinfo"), true);
+        appendAppImageReplaceRecord(record);
+        cleanupAppImageDownload(false);
+        m_appImageReplaceBusy = false;
+        m_appImageReplacePending.clear();
+        m_appImageReplaceStatus = QStringLiteral(
+            "已安全替换 AppImage：%1 · %2 → %3 · SHA-256 / .upd_info 校验通过；旧版备份保留，可显式回滚。")
+            .arg(m_appImageActivePlan.value(QStringLiteral("displayName")).toString(),
+                 QString::fromStdString(m_appImageActiveRequest.installed_version),
+                 QString::fromStdString(m_appImageActiveRequest.latest_version));
+        emit inventoryChanged();
+        QTimer::singleShot(0, this, [this] { startLocalScan(false); });
+    }
+
+    void startAppImageDownloadRequest(const QUrl &url, int redirectsLeft)
+    {
+        if (!m_appImageNetwork || !m_appImageDownloadFile)
+            return;
+        QNetworkRequest request(url);
+        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                             QNetworkRequest::ManualRedirectPolicy);
+        request.setAttribute(QNetworkRequest::CacheLoadControlAttribute,
+                             QNetworkRequest::AlwaysNetwork);
+        request.setAttribute(QNetworkRequest::CookieLoadControlAttribute,
+                             QNetworkRequest::Manual);
+        request.setAttribute(QNetworkRequest::CookieSaveControlAttribute,
+                             QNetworkRequest::Manual);
+        request.setAttribute(QNetworkRequest::AuthenticationReuseAttribute,
+                             QNetworkRequest::Manual);
+        request.setRawHeader("User-Agent", "Cosmos-Software-Version-Manager");
+        request.setRawHeader("Cache-Control", "no-cache");
+        request.setRawHeader("Accept", "application/octet-stream");
+        QNetworkReply *reply = m_appImageNetwork->get(request);
+        m_appImageReply = reply;
+        reply->setReadBufferSize(1024 * 1024);
+        QTimer::singleShot(120000, reply, [reply] {
+            if (!reply->isFinished()) {
+                reply->setProperty("cosmosAppImageTimedOut", true);
+                reply->abort();
+            }
+        });
+        connect(reply, &QNetworkReply::readyRead, this, [this, reply] {
+            if (reply != m_appImageReply || !m_appImageDownloadFile
+                || m_appImageDownloadWriteFailed || m_appImageDownloadSizeExceeded)
+                return;
+            const int status = reply->attribute(
+                QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            if (status != 200)
+                return;
+            const QByteArray chunk = reply->readAll();
+            if (chunk.isEmpty())
+                return;
+            const std::uint64_t expected = m_appImageActiveRequest.matched_asset_size;
+            if (static_cast<std::uint64_t>(m_appImageDownloadBytes)
+                + static_cast<std::uint64_t>(chunk.size()) > expected) {
+                m_appImageDownloadSizeExceeded = true;
+                reply->abort();
+                return;
+            }
+            if (m_appImageDownloadFile->write(chunk) != chunk.size()) {
+                m_appImageDownloadWriteFailed = true;
+                reply->abort();
+                return;
+            }
+            m_appImageDownloadBytes += chunk.size();
+        });
+        connect(reply, &QNetworkReply::finished, this,
+                [this, reply, redirectsLeft, url] {
+            if (reply != m_appImageReply)
+                return;
+            const int status = reply->attribute(
+                QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const QNetworkReply::NetworkError networkError = reply->error();
+            const QString networkErrorText = reply->errorString();
+            const bool timedOut = reply->property("cosmosAppImageTimedOut").toBool();
+            const QByteArray location = reply->rawHeader("Location");
+            const QByteArray remaining = status == 200 ? reply->readAll() : QByteArray{};
+            reply->deleteLater();
+            m_appImageReply = nullptr;
+            const QString startedAtUtc = m_appImageActivePlan.value(
+                QStringLiteral("startedAtUtc")).toString();
+            if (m_appImageDownloadSizeExceeded) {
+                finishAppImageReplaceFailure(QStringLiteral("download_failed"),
+                    QStringLiteral("下载大小超过检查记录中的资产大小，已中止；目标文件未改动。"),
+                    startedAtUtc);
+                return;
+            }
+            if (m_appImageDownloadWriteFailed) {
+                finishAppImageReplaceFailure(QStringLiteral("download_failed"),
+                    QStringLiteral("写入暂存下载文件失败；目标文件未改动。"), startedAtUtc);
+                return;
+            }
+            if (status == 301 || status == 302 || status == 303 || status == 307
+                || status == 308) {
+                if (location.isEmpty() || redirectsLeft <= 0) {
+                    finishAppImageReplaceFailure(QStringLiteral("download_failed"),
+                        QStringLiteral("下载重定向无效或次数过多；目标文件未改动。"),
+                        startedAtUtc);
+                    return;
+                }
+                const QUrl next = url.resolved(QUrl::fromEncoded(location));
+                if (!isAllowedAppImageRedirectUrl(next)) {
+                    finishAppImageReplaceFailure(QStringLiteral("download_failed"),
+                        QStringLiteral("下载重定向目标不在受信任 GitHub 资产主机范围；已阻断，目标文件未改动。"),
+                        startedAtUtc);
+                    return;
+                }
+                startAppImageDownloadRequest(next, redirectsLeft - 1);
+                return;
+            }
+            if (timedOut) {
+                finishAppImageReplaceFailure(QStringLiteral("download_failed"),
+                    QStringLiteral("下载超时（120 秒）；目标文件未改动。"), startedAtUtc);
+                return;
+            }
+            if (networkError != QNetworkReply::NoError || status != 200) {
+                const QString detail = status > 0
+                    ? QStringLiteral("下载失败（HTTP %1：%2）；目标文件未改动。")
+                          .arg(status).arg(networkErrorText)
+                    : QStringLiteral("下载失败（%1）；目标文件未改动。").arg(networkErrorText);
+                finishAppImageReplaceFailure(QStringLiteral("download_failed"), detail,
+                                             startedAtUtc);
+                return;
+            }
+            if (!remaining.isEmpty() && m_appImageDownloadFile) {
+                const std::uint64_t expected = m_appImageActiveRequest.matched_asset_size;
+                if (static_cast<std::uint64_t>(m_appImageDownloadBytes)
+                    + static_cast<std::uint64_t>(remaining.size()) > expected) {
+                    finishAppImageReplaceFailure(QStringLiteral("download_failed"),
+                        QStringLiteral("下载大小超过检查记录中的资产大小，已中止；目标文件未改动。"),
+                        startedAtUtc);
+                    return;
+                }
+                if (m_appImageDownloadFile->write(remaining) != remaining.size()) {
+                    finishAppImageReplaceFailure(QStringLiteral("download_failed"),
+                        QStringLiteral("写入暂存下载文件失败；目标文件未改动。"), startedAtUtc);
+                    return;
+                }
+                m_appImageDownloadBytes += remaining.size();
+            }
+            if (m_appImageDownloadFile) {
+                m_appImageDownloadFile->close();
+                m_appImageDownloadFile->deleteLater();
+                m_appImageDownloadFile = nullptr;
+            }
+            if (static_cast<std::uint64_t>(m_appImageDownloadBytes)
+                != m_appImageActiveRequest.matched_asset_size) {
+                finishAppImageReplaceFailure(QStringLiteral("download_failed"),
+                    QStringLiteral("下载大小与检查记录不一致（预期 %1，实际 %2）；目标文件未改动。")
+                        .arg(static_cast<qulonglong>(m_appImageActiveRequest.matched_asset_size))
+                        .arg(static_cast<qulonglong>(m_appImageDownloadBytes)),
+                    startedAtUtc);
+                return;
+            }
+            std::string verifyError;
+            if (!ecosystem::core::appimage::verify_downloaded_appimage(
+                    m_appImageActiveRequest, m_appImageStagingPath, &verifyError)) {
+                finishAppImageReplaceFailure(QStringLiteral("verification_failed"),
+                    QStringLiteral("下载文件校验失败：%1；目标文件未改动。")
+                        .arg(QString::fromStdString(verifyError)),
+                    startedAtUtc);
+                return;
+            }
+            ecosystem::core::appimage::AppImageReplaceResult replaceResult;
+            std::string replaceError;
+            if (!ecosystem::core::appimage::replace_appimage_file(
+                    m_appImageActiveRequest, m_appImageStagingPath, &replaceResult,
+                    &replaceError)) {
+                finishAppImageReplaceFailure(
+                    replaceResult.rolled_back ? QStringLiteral("rolled_back")
+                                              : QStringLiteral("replace_failed"),
+                    QString::fromStdString(replaceError), startedAtUtc, &replaceResult);
+                return;
+            }
+            finishAppImageReplaceSuccess(replaceResult, startedAtUtc);
+        });
     }
 
     QVariantMap pipxUpdatePlan() const
@@ -26516,6 +27332,52 @@ private:
     }
 
 public:
+    bool appImageReplaceSelfCheck()
+    {
+        using namespace ecosystem::core::appimage;
+        std::string error;
+        std::string sha;
+        bool ok = parse_sha256_digest("sha256:" + std::string(64, 'a'), &sha, &error)
+            && sha == std::string(64, 'a')
+            && !parse_sha256_digest("md5:abc", &sha, &error)
+            && is_protected_system_path("/usr/bin/app.AppImage")
+            && !is_protected_system_path("/home/user/Applications/App.AppImage")
+            && is_safe_download_url(
+                "https://github.com/owner/repo/releases/download/v1.1.0/App-1.1.0.AppImage",
+                "owner", "repo", "App-1.1.0.AppImage", &error)
+            && !is_safe_download_url(
+                "http://github.com/owner/repo/releases/download/v1.1.0/App-1.1.0.AppImage",
+                "owner", "repo", "App-1.1.0.AppImage", &error);
+        AppImageReplaceRequest request;
+        request.instance_id = "xdg-desktop:self";
+        request.check_id = "desktop-check-self";
+        request.source_kind = "appimage-gh-releases-zsync";
+        request.source_target = "owner/repo";
+        request.asset_pattern = "App-*.AppImage";
+        request.check_state = "candidate";
+        request.relation = "candidate";
+        request.installed_version = "1.0.0";
+        request.latest_version = "1.1.0";
+        request.latest_tag = "v1.1.0";
+        request.matched_asset_name = "App-1.1.0.AppImage";
+        request.matched_asset_download_url =
+            "https://github.com/owner/repo/releases/download/v1.1.0/App-1.1.0.AppImage";
+        request.matched_asset_size = 123;
+        request.matched_asset_sha256 = std::string(64, 'a');
+        request.target_path = "/home/user/Applications/App-1.0.0.AppImage";
+        ok = ok && validate_replacement_request(request, &error);
+        AppImageReplaceRequest missingDigest = request;
+        missingDigest.matched_asset_sha256.clear();
+        ok = ok && !validate_replacement_request(missingDigest, &error);
+        AppImageReplaceRequest systemTarget = request;
+        systemTarget.target_path = "/opt/app/App-1.0.0.AppImage";
+        ok = ok && !validate_replacement_request(systemTarget, &error);
+        AppImageReplaceRequest wrongSource = request;
+        wrongSource.source_kind = "appimage-zsync";
+        ok = ok && !validate_replacement_request(wrongSource, &error);
+        return ok;
+    }
+
     bool notificationDigestSelfCheck()
     {
         using namespace ecosystem::core::notify;
@@ -27996,6 +28858,20 @@ private:
     QVariantList m_desktopUpdateRecords;
     QString m_selectedDesktopPlanInstanceId;
     bool m_desktopUpdateCheckBusy = false;
+    QVariantMap m_appImageReplacePending;
+    QString m_appImageReplaceStatus = QStringLiteral("尚未准备 AppImage 安全替换");
+    bool m_appImageReplaceBusy = false;
+    QVariantList m_appImageReplaceRecords;
+    QNetworkAccessManager *m_appImageNetwork = nullptr;
+    QNetworkReply *m_appImageReply = nullptr;
+    QFile *m_appImageDownloadFile = nullptr;
+    ecosystem::core::appimage::AppImageReplaceRequest m_appImageActiveRequest;
+    QVariantMap m_appImageActivePlan;
+    QString m_appImageStagingPath;
+    qint64 m_appImageDownloadBytes = 0;
+    bool m_appImageDownloadWriteFailed = false;
+    bool m_appImageDownloadSizeExceeded = false;
+    bool m_appImageDownloadTimedOut = false;
     ecosystem::core::task_queue::TaskQueue m_unifiedTaskQueue;
     QString m_unifiedTaskQueuePath;
     bool m_unifiedTaskQueuePersistenceReady = false;
@@ -30952,6 +31828,7 @@ int main(int argc, char *argv[])
         const bool recoveryDiagnosticsOk = softwareModel.recoveryDiagnosticsSelfCheck();
         const bool notificationDigestOk = softwareModel.notificationDigestSelfCheck();
         const bool autoUpdateWhitelistOk = softwareModel.autoUpdateWhitelistSelfCheck();
+        const bool appImageReplaceOk = softwareModel.appImageReplaceSelfCheck();
         const bool coreBridgeOk = coreSnapshotBridgeSelfCheck();
         const bool npmPipxBridgeOk = npmPipxCandidateBridgeSelfCheck();
         const bool miseBridgeOk = miseCandidateBridgeSelfCheck();
@@ -30987,6 +31864,7 @@ int main(int argc, char *argv[])
                 << (recoveryDiagnosticsOk ? "Recovery diagnostics self-check passed" : "Recovery diagnostics self-check failed")
                 << (notificationDigestOk ? "Notification digest self-check passed" : "Notification digest self-check failed")
                 << (autoUpdateWhitelistOk ? "Auto-update whitelist self-check passed" : "Auto-update whitelist self-check failed")
+                << (appImageReplaceOk ? "AppImage replacement self-check passed" : "AppImage replacement self-check failed")
                 << (coreBridgeOk ? "Core snapshot bridge self-check passed" : "Core snapshot bridge self-check failed")
                 << (npmPipxBridgeOk ? "npm/pipx candidate bridge self-check passed" : "npm/pipx candidate bridge self-check failed")
                 << (miseBridgeOk ? "mise candidate bridge self-check passed" : "mise candidate bridge self-check failed")
@@ -31015,7 +31893,8 @@ int main(int argc, char *argv[])
             | (!unifiedTaskQueueOk ? 16777216 : 0)
             | (!recoveryDiagnosticsOk ? 33554432 : 0)
             | (!notificationDigestOk ? 67108864 : 0)
-            | (!autoUpdateWhitelistOk ? 134217728 : 0);
+            | (!autoUpdateWhitelistOk ? 134217728 : 0)
+            | (!appImageReplaceOk ? 268435456 : 0);
         // Give the mise regression a portable nonzero process status.
         if (!miseBridgeOk)
             return 1;

@@ -366,7 +366,7 @@ void testParseLatestRelease()
         "html_url": "https://github.com/owner/repo/releases/tag/v1.4.2",
         "published_at": "2026-11-01T10:00:00Z",
         "assets": [
-            {"name": "App-1.4.2-x86_64.AppImage", "browser_download_url": "https://github.com/owner/repo/releases/download/v1.4.2/App-1.4.2-x86_64.AppImage", "size": 123456789},
+            {"name": "App-1.4.2-x86_64.AppImage", "browser_download_url": "https://github.com/owner/repo/releases/download/v1.4.2/App-1.4.2-x86_64.AppImage", "size": 123456789, "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"},
             {"name": "App-1.4.2-aarch64.AppImage", "browser_download_url": "https://github.com/owner/repo/releases/download/v1.4.2/App-1.4.2-aarch64.AppImage", "size": 98765432}
         ]
     })";
@@ -384,6 +384,8 @@ void testParseLatestRelease()
         CHECK_EQ_STR(release->matched_asset_download_url,
                      "https://github.com/owner/repo/releases/download/v1.4.2/App-1.4.2-x86_64.AppImage");
         CHECK(release->matched_asset_size == 123456789ULL);
+        CHECK_EQ_STR(release->matched_asset_sha256,
+                     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
         CHECK(release->detail.empty());
     }
 
@@ -456,6 +458,19 @@ void testParseLatestRelease()
     if (insecure) {
         CHECK(insecure->has_matching_asset);
         CHECK(insecure->matched_asset_download_url.empty());
+        CHECK(insecure->matched_asset_sha256.empty());
+    }
+
+    const QByteArray badDigest = R"({
+        "tag_name": "v3.0.1",
+        "assets": [{"name": "App.AppImage", "browser_download_url": "https://github.com/owner/repo/releases/download/v3.0.1/App.AppImage", "size": 10, "digest": "sha256:not-hex"}, {"name": "App.AppImage", "digest": "md5:abc"}]
+    })";
+    const auto bad = parse_github_latest_release(badDigest, "App.AppImage", error);
+    CHECK(bad.has_value());
+    if (bad) {
+        CHECK(bad->matched_asset_sha256.empty());
+        CHECK_EQ_STR(bad->matched_asset_download_url,
+                     "https://github.com/owner/repo/releases/download/v3.0.1/App.AppImage");
     }
 }
 
