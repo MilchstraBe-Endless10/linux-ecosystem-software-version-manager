@@ -2445,6 +2445,23 @@ ApplicationWindow {
         reason: "当前 SoftwareModel 不提供桌面入口只读检查计划。",
         canCheck: false
     })
+    readonly property var recoveryReport: softwareModel.recoveryDiagnostics || ({
+        readOnly: true,
+        autoRollback: false,
+        hasExecutableRecovery: false,
+        kind: "unknown",
+        kindLabel: "故障类型待核实",
+        taskId: "",
+        sourceLabel: "",
+        target: "",
+        notice: "只读诊断：不会自动回滚、不会重放写入、不会清除包锁或强杀进程。",
+        knownFacts: [],
+        uncertainties: [],
+        actions: [],
+        potentialImpacts: [],
+        logLines: []
+    })
+    readonly property var recoverySubjects: softwareModel.recoveryDiagnosticSubjects || []
     readonly property var pipxPlan: softwareModel.pipxUpdatePlan || ({
         state: "not_available",
         stateLabel: "当前模型未接入 pipx 计划",
@@ -2933,6 +2950,9 @@ ApplicationWindow {
         return 0
     }
 
+    function selectRecoverySubject(subjectId) {
+        softwareModel.selectRecoveryDiagnosticSubject(subjectId || "")
+    }
     function showDiagnosticActionResult(result) {
         root.diagnosticActionSucceeded = !!result.success
         root.diagnosticActionMessage = result.message || "诊断操作失败。"
@@ -11266,8 +11286,6 @@ ApplicationWindow {
                 readonly property bool insights: root.currentPageId === "insights"
                 property var resourceReading: ({})
                 property var memorySamples: []
-                readonly property var recoveryEvidence: !insights && visible
-                    ? softwareModel.latestRecoveryEvidence || ({}) : ({})
                 function usage(value) {
                     return typeof value === "number" ? Math.round(value) + "%" : "未读到数据"
                 }
@@ -11587,13 +11605,7 @@ ApplicationWindow {
                                                 + " / " + evidencePage.gib(evidencePage.resourceReading.storageTotalBytes, 1073741824) + "  ·  " : "")
                                                 + evidencePage.usage(evidencePage.resourceReading.storageAvailablePercent)],
                                                 ["来源诊断", "错误 " + softwareModel.sourceErrorCount + " 项   ·   不可用 " + softwareModel.sourceUnavailableCount + " 项"]
-                                            ] : [
-                                                ["故障阶段", evidencePage.recoveryEvidence.displayFailureStage || "没有可核对的故障阶段"],
-                                                ["处理状态", evidencePage.recoveryEvidence.displayState || "无匹配记录"],
-                                                ["组件变化", evidencePage.recoveryEvidence.displayComponentChanges || "当前记录未提供组件变化"],
-                                                ["人工介入", evidencePage.recoveryEvidence.displayManualIntervention || "暂无人工处理记录"],
-                                                ["恢复能力与恢复点", evidencePage.recoveryEvidence.displayRecovery || "暂无已验证的恢复点或回滚能力"]
-                                            ]
+                                            ] : []
                                             delegate: Rectangle {
                                                 required property var modelData
                                                 width: parent.width
@@ -11618,6 +11630,245 @@ ApplicationWindow {
                                                         Layout.fillWidth: true
                                                         text: modelData[1]; color: root.mutedInk
                                                         wrapMode: Text.Wrap; horizontalAlignment: Text.AlignRight
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Column {
+                                            visible: !evidencePage.insights
+                                            width: parent.width
+                                            spacing: 8
+                                            Rectangle {
+                                                objectName: "recoverySubjectSelectorCard"
+                                                visible: root.recoverySubjects.length > 1
+                                                width: parent.width
+                                                height: visible ? recoverySubjectColumn.implicitHeight + 22 : 0
+                                                radius: 12
+                                                color: (root.darkMode ? root.nightSurface : "#bdffffff")
+                                                border.color: root.line
+                                                ColumnLayout {
+                                                    id: recoverySubjectColumn
+                                                    anchors.fill: parent
+                                                    anchors.margins: 11
+                                                    spacing: 6
+                                                    LiteralText {
+                                                        text: "只读诊断对象（" + root.recoverySubjects.length + " 项）"
+                                                        color: root.ink; font.bold: true; font.pixelSize: 12
+                                                    }
+                                                    Flow {
+                                                        id: recoverySubjectFlow
+                                                        Layout.fillWidth: true
+                                                        spacing: 6
+                                                        Repeater {
+                                                            model: root.recoverySubjects
+                                                            delegate: MotionButton {
+                                                                required property var modelData
+                                                                required property int index
+                                                                objectName: "recoverySubjectButton_" + index
+                                                                height: 30
+                                                                text: modelData.kindLabel + " · " + (modelData.title || modelData.target || modelData.subjectId)
+                                                                highlighted: root.recoveryReport.subjectId === modelData.subjectId
+                                                                onClicked: root.selectRecoverySubject(modelData.subjectId)
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            Rectangle {
+                                                objectName: "recoveryDiagnosisSummary"
+                                                width: parent.width
+                                                height: recoverySummaryColumn.implicitHeight + 22
+                                                radius: 12
+                                                color: (root.darkMode ? root.nightSurface : "#bdffffff")
+                                                border.color: root.line
+                                                ColumnLayout {
+                                                    id: recoverySummaryColumn
+                                                    anchors.fill: parent
+                                                    anchors.margins: 11
+                                                    spacing: 4
+                                                    LiteralText {
+                                                        Layout.fillWidth: true
+                                                        wrapMode: Text.Wrap
+                                                        text: "故障诊断 · " + (root.recoveryReport.kindLabel || "故障类型待核实")
+                                                        color: root.ink; font.bold: true
+                                                    }
+                                                    LiteralText {
+                                                        objectName: "recoveryDiagnosisIdentity"
+                                                        Layout.fillWidth: true
+                                                        wrapMode: Text.Wrap
+                                                        color: root.mutedInk; font.pixelSize: 12
+                                                        text: [
+                                                            root.recoveryReport.taskId ? "任务 ID：" + root.recoveryReport.taskId : "",
+                                                            root.recoveryReport.sourceLabel || root.recoveryReport.manager || "",
+                                                            root.recoveryReport.target ? "目标：" + root.recoveryReport.target : "",
+                                                            root.recoveryReport.updatedAtUtc || root.recoveryReport.createdAtUtc || ""
+                                                        ].filter(Boolean).join(" · ") || "当前没有待核实的故障记录"
+                                                    }
+                                                    LiteralText {
+                                                        objectName: "recoveryDiagnosisNotice"
+                                                        Layout.fillWidth: true
+                                                        wrapMode: Text.Wrap
+                                                        color: "#a56b12"; font.pixelSize: 12
+                                                        text: root.recoveryReport.notice || "只读诊断：不会自动回滚、不会重放写入、不会清除包锁或强杀进程。"
+                                                    }
+                                                }
+                                            }
+                                            Rectangle {
+                                                objectName: "recoveryKnownFactsBlock"
+                                                width: parent.width
+                                                height: knownFactsColumn.implicitHeight + 22
+                                                radius: 12
+                                                color: (root.darkMode ? root.nightSurface : "#bdffffff")
+                                                border.color: root.line
+                                                ColumnLayout {
+                                                    id: knownFactsColumn
+                                                    anchors.fill: parent
+                                                    anchors.margins: 11
+                                                    spacing: 4
+                                                    LiteralText { text: "已知事实"; color: root.ink; font.bold: true }
+                                                    Repeater {
+                                                        model: root.recoveryReport.knownFacts || []
+                                                        delegate: LiteralText {
+                                                            required property var modelData
+                                                            required property int index
+                                                            objectName: "recoveryKnownFact_" + index
+                                                            Layout.fillWidth: true
+                                                            wrapMode: Text.Wrap
+                                                            color: root.mutedInk; font.pixelSize: 12
+                                                            text: "· " + modelData
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            Rectangle {
+                                                objectName: "recoveryUncertaintiesBlock"
+                                                width: parent.width
+                                                height: uncertaintiesColumn.implicitHeight + 22
+                                                radius: 12
+                                                color: (root.darkMode ? root.nightSurface : "#bdffffff")
+                                                border.color: root.line
+                                                ColumnLayout {
+                                                    id: uncertaintiesColumn
+                                                    anchors.fill: parent
+                                                    anchors.margins: 11
+                                                    spacing: 4
+                                                    LiteralText { text: "尚不确定"; color: root.ink; font.bold: true }
+                                                    Repeater {
+                                                        model: root.recoveryReport.uncertainties || []
+                                                        delegate: LiteralText {
+                                                            required property var modelData
+                                                            required property int index
+                                                            objectName: "recoveryUncertainty_" + index
+                                                            Layout.fillWidth: true
+                                                            wrapMode: Text.Wrap
+                                                            color: root.mutedInk; font.pixelSize: 12
+                                                            text: "· " + modelData
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            Rectangle {
+                                                objectName: "recoveryActionsBlock"
+                                                width: parent.width
+                                                height: recoveryActionsColumn.implicitHeight + 22
+                                                radius: 12
+                                                color: (root.darkMode ? root.nightSurface : "#bdffffff")
+                                                border.color: root.line
+                                                ColumnLayout {
+                                                    id: recoveryActionsColumn
+                                                    anchors.fill: parent
+                                                    anchors.margins: 11
+                                                    spacing: 6
+                                                    LiteralText {
+                                                        Layout.fillWidth: true
+                                                        wrapMode: Text.Wrap
+                                                        text: "可执行操作（只读诊断 / 人工指导）"
+                                                        color: root.ink; font.bold: true
+                                                    }
+                                                    Repeater {
+                                                        model: root.recoveryReport.actions || []
+                                                        delegate: Rectangle {
+                                                            required property var modelData
+                                                            required property int index
+                                                            objectName: "recoveryAction_" + index
+                                                            Layout.fillWidth: true
+                                                            height: recoveryActionColumn.implicitHeight + 18
+                                                            radius: 9
+                                                            color: root.darkMode ? root.nightInset : "#f4f7ff"
+                                                            border.color: root.line
+                                                            ColumnLayout {
+                                                                id: recoveryActionColumn
+                                                                anchors.fill: parent
+                                                                anchors.margins: 9
+                                                                spacing: 3
+                                                                LiteralText {
+                                                                    objectName: "recoveryActionTitle_" + index
+                                                                    Layout.fillWidth: true; wrapMode: Text.Wrap
+                                                                    text: modelData.title + "（仅人工指导 · 不可自动执行）"
+                                                                    color: root.ink; font.bold: true
+                                                                }
+                                                                LiteralText { objectName: "recoveryActionFact_" + index; Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.mutedInk; font.pixelSize: 12; text: "已确认事实：" + (modelData.confirmedFact || "") }
+                                                                LiteralText { objectName: "recoveryActionBasis_" + index; Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.mutedInk; font.pixelSize: 12; text: "诊断依据：" + (modelData.diagnosticBasis || "") }
+                                                                LiteralText { objectName: "recoveryActionScope_" + index; Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.mutedInk; font.pixelSize: 12; text: "影响范围：" + (modelData.impactScope || "") }
+                                                                LiteralText { objectName: "recoveryActionRisk_" + index; Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.mutedInk; font.pixelSize: 12; text: "风险等级：" + (modelData.riskLabel || "待核实") + " · 是否改变系统：" + (modelData.changesSystem ? "是（需另行批准）" : "否") + " · 是否需要管理员权限：" + (modelData.requiresAdmin ? "是（本应用不执行）" : "否") }
+                                                                LiteralText { objectName: "recoveryActionGuidance_" + index; Layout.fillWidth: true; wrapMode: Text.Wrap; color: root.mutedInk; font.pixelSize: 12; text: "人工指导：" + (modelData.guidance || "") }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            Rectangle {
+                                                objectName: "recoveryPotentialImpactsBlock"
+                                                width: parent.width
+                                                height: potentialImpactsColumn.implicitHeight + 22
+                                                radius: 12
+                                                color: (root.darkMode ? root.nightSurface : "#bdffffff")
+                                                border.color: root.line
+                                                ColumnLayout {
+                                                    id: potentialImpactsColumn
+                                                    anchors.fill: parent
+                                                    anchors.margins: 11
+                                                    spacing: 4
+                                                    LiteralText { text: "潜在影响"; color: root.ink; font.bold: true }
+                                                    Repeater {
+                                                        model: root.recoveryReport.potentialImpacts || []
+                                                        delegate: LiteralText {
+                                                            required property var modelData
+                                                            required property int index
+                                                            objectName: "recoveryImpact_" + index
+                                                            Layout.fillWidth: true
+                                                            wrapMode: Text.Wrap
+                                                            color: root.mutedInk; font.pixelSize: 12
+                                                            text: "· " + modelData
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            Rectangle {
+                                                objectName: "recoveryLogBlock"
+                                                visible: (root.recoveryReport.logLines || []).length > 0
+                                                width: parent.width
+                                                height: visible ? recoveryLogColumn.implicitHeight + 22 : 0
+                                                radius: 12
+                                                color: (root.darkMode ? root.nightSurface : "#bdffffff")
+                                                border.color: root.line
+                                                ColumnLayout {
+                                                    id: recoveryLogColumn
+                                                    anchors.fill: parent
+                                                    anchors.margins: 11
+                                                    spacing: 4
+                                                    LiteralText { text: "最近诊断输出（已脱敏）"; color: root.ink; font.bold: true }
+                                                    Repeater {
+                                                        model: root.recoveryReport.logLines || []
+                                                        delegate: LiteralText {
+                                                            required property var modelData
+                                                            required property int index
+                                                            objectName: "recoveryLogLine_" + index
+                                                            Layout.fillWidth: true
+                                                            wrapMode: Text.Wrap
+                                                            color: root.mutedInk; font.pixelSize: 11
+                                                            text: modelData
+                                                        }
                                                     }
                                                 }
                                             }

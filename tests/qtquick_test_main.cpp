@@ -112,6 +112,9 @@ class FixtureInventoryModel final : public QAbstractListModel
     Q_PROPERTY(QString unifiedTaskQueueStatus READ unifiedTaskQueueStatus NOTIFY inventoryChanged)
     Q_PROPERTY(int unifiedTaskQueuePauseCallCount READ unifiedTaskQueuePauseCallCount NOTIFY inventoryChanged)
     Q_PROPERTY(int unifiedTaskQueueCancelCallCount READ unifiedTaskQueueCancelCallCount NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantMap recoveryDiagnostics READ recoveryDiagnostics NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantList recoveryDiagnosticSubjects READ recoveryDiagnosticSubjects NOTIFY inventoryChanged)
+    Q_PROPERTY(int recoveryDiagnosticSelectCallCount READ recoveryDiagnosticSelectCallCount NOTIFY inventoryChanged)
     Q_PROPERTY(bool pacmanAdapterEnabled READ pacmanAdapterEnabled CONSTANT)
     Q_PROPERTY(QVariantMap pacmanPreflight READ pacmanPreflight NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap pacmanUpdateConfirmation READ pacmanUpdateConfirmation NOTIFY inventoryChanged)
@@ -709,6 +712,161 @@ public:
                 : QStringLiteral("网页应用，无本地更新源")},
             {QStringLiteral("readOnlyNotice"), QStringLiteral(
                 "只读检查：仅查询 GitHub Releases latest 元数据；不下载资产、不替换文件、不执行 AppImage 或安装程序。")}};
+        emit inventoryChanged();
+    }
+    QVariantMap recoveryDiagnostics() const { return recovery_diagnostics_; }
+    QVariantList recoveryDiagnosticSubjects() const { return recovery_subjects_; }
+    int recoveryDiagnosticSelectCallCount() const { return recovery_select_calls_; }
+    Q_INVOKABLE QVariantMap selectRecoveryDiagnosticSubject(const QString &subjectId)
+    {
+        ++recovery_select_calls_;
+        if (!subjectId.isEmpty()
+            && subjectId != recovery_diagnostics_.value(QStringLiteral("subjectId")).toString()) {
+            if (!recovery_second_diagnostics_.isEmpty()
+                && recovery_second_diagnostics_.value(QStringLiteral("subjectId")).toString()
+                    == subjectId) {
+                recovery_diagnostics_ = recovery_second_diagnostics_;
+                emit inventoryChanged();
+                return recovery_diagnostics_;
+            }
+            return {{QStringLiteral("ok"), false},
+                    {QStringLiteral("detail"), QStringLiteral("未找到该诊断对象；未更改只读诊断选择。")}};
+        }
+        emit inventoryChanged();
+        return recovery_diagnostics_;
+    }
+    Q_INVOKABLE void setRecoveryDiagnosticsForTest(bool withFault)
+    {
+        recovery_select_calls_ = 0;
+        if (!withFault) {
+            recovery_subjects_.clear();
+            recovery_second_diagnostics_.clear();
+            recovery_diagnostics_ = {
+                {QStringLiteral("ok"), true},
+                {QStringLiteral("readOnly"), true},
+                {QStringLiteral("autoRollback"), false},
+                {QStringLiteral("hasExecutableRecovery"), false},
+                {QStringLiteral("kind"), QStringLiteral("none")},
+                {QStringLiteral("kindLabel"), QStringLiteral("当前无待处理故障")},
+                {QStringLiteral("subjectId"), QString{}},
+                {QStringLiteral("subjectCount"), 0},
+                {QStringLiteral("taskId"), QString{}},
+                {QStringLiteral("knownFacts"), QVariantList{QStringLiteral("当前没有待核实、失败或需人工介入的任务记录。")}},
+                {QStringLiteral("uncertainties"), QVariantList{QStringLiteral("未发现故障记录不等于系统绝对健康。")}},
+                {QStringLiteral("potentialImpacts"), QVariantList{QStringLiteral("只读诊断不改变系统状态。")}},
+                {QStringLiteral("actions"), QVariantList{QVariantMap{
+                    {QStringLiteral("title"), QStringLiteral("查看任务历史与脱敏诊断")},
+                    {QStringLiteral("confirmedFact"), QStringLiteral("当前没有待处理的故障记录。")},
+                    {QStringLiteral("diagnosticBasis"), QStringLiteral("任务队列与来源检查均未报告失败。")},
+                    {QStringLiteral("impactScope"), QStringLiteral("仅打开只读任务历史与诊断导出。")},
+                    {QStringLiteral("riskLevel"), QStringLiteral("low")},
+                    {QStringLiteral("riskLabel"), QStringLiteral("低")},
+                    {QStringLiteral("changesSystem"), false},
+                    {QStringLiteral("requiresAdmin"), false},
+                    {QStringLiteral("executable"), false},
+                    {QStringLiteral("guidance"), QStringLiteral("可导出脱敏诊断；不执行软件事务。")}}}},
+                {QStringLiteral("logLines"), QVariantList{}},
+                {QStringLiteral("notice"), QStringLiteral(
+                    "只读诊断：不会自动回滚、不会重放写入、不会清除包锁或强杀进程；可执行操作均为人工指导，不提供未经验证的恢复按钮。")}};
+            emit inventoryChanged();
+            return;
+        }
+        recovery_subjects_ = QVariantList{
+            QVariantMap{
+                {QStringLiteral("subjectId"), QStringLiteral("task-unknown")},
+                {QStringLiteral("kind"), QStringLiteral("interrupted_state_unknown")},
+                {QStringLiteral("kindLabel"), QStringLiteral("状态待核实（安装中断 / 异常退出）")},
+                {QStringLiteral("stateLabel"), QStringLiteral("状态待核实")},
+                {QStringLiteral("title"), QStringLiteral("Fixture CLI 2.0.0 → 3.0.0")},
+                {QStringLiteral("manager"), QStringLiteral("task_queue")},
+                {QStringLiteral("sourceLabel"), QStringLiteral("统一任务队列 · 安装写入")},
+                {QStringLiteral("target"), QStringLiteral("npm:fixture-cli")},
+                {QStringLiteral("updatedAtUtc"), QStringLiteral("2026-12-29T12:00:00Z")}},
+            QVariantMap{
+                {QStringLiteral("subjectId"), QStringLiteral("task-failed")},
+                {QStringLiteral("kind"), QStringLiteral("write_failed")},
+                {QStringLiteral("kindLabel"), QStringLiteral("写入失败（不自动重试）")},
+                {QStringLiteral("stateLabel"), QStringLiteral("失败")},
+                {QStringLiteral("title"), QStringLiteral("Fixture CLI 1.0.0 → 2.0.0")},
+                {QStringLiteral("manager"), QStringLiteral("task_queue")},
+                {QStringLiteral("sourceLabel"), QStringLiteral("统一任务队列 · 安装写入")},
+                {QStringLiteral("target"), QStringLiteral("npm:fixture-cli")},
+                {QStringLiteral("updatedAtUtc"), QStringLiteral("2026-12-29T11:00:00Z")}}};
+        recovery_diagnostics_ = {
+            {QStringLiteral("ok"), true},
+            {QStringLiteral("readOnly"), true},
+            {QStringLiteral("autoRollback"), false},
+            {QStringLiteral("hasExecutableRecovery"), false},
+            {QStringLiteral("kind"), QStringLiteral("interrupted_state_unknown")},
+            {QStringLiteral("kindLabel"), QStringLiteral("状态待核实（安装中断 / 异常退出）")},
+            {QStringLiteral("subjectId"), QStringLiteral("task-unknown")},
+            {QStringLiteral("subjectCount"), 2},
+            {QStringLiteral("taskId"), QStringLiteral("task-unknown")},
+            {QStringLiteral("manager"), QStringLiteral("统一任务队列 · 安装写入")},
+            {QStringLiteral("sourceLabel"), QStringLiteral("统一任务队列 · 安装写入")},
+            {QStringLiteral("target"), QStringLiteral("npm:fixture-cli")},
+            {QStringLiteral("title"), QStringLiteral("Fixture CLI 2.0.0 → 3.0.0")},
+            {QStringLiteral("stateLabel"), QStringLiteral("状态待核实")},
+            {QStringLiteral("updatedAtUtc"), QStringLiteral("2026-12-29T12:00:00Z")},
+            {QStringLiteral("knownFacts"), QVariantList{
+                QStringLiteral("任务 ID：task-unknown"),
+                QStringLiteral("当前状态：状态待核实")}},
+            {QStringLiteral("uncertainties"), QVariantList{
+                QStringLiteral("包数据库与实际安装状态尚未重新扫描核实。")}},
+            {QStringLiteral("potentialImpacts"), QVariantList{
+                QStringLiteral("盲目续装、重复执行写入或自动回滚可能造成重复写入。")}},
+            {QStringLiteral("actions"), QVariantList{QVariantMap{
+                {QStringLiteral("title"), QStringLiteral("只读重新扫描核验包数据库与实例")},
+                {QStringLiteral("confirmedFact"), QStringLiteral("任务状态待核实，不能确认写入是否完成。")},
+                {QStringLiteral("diagnosticBasis"), QStringLiteral("任务状态与故障阶段（执行阶段状态待核实）。")},
+                {QStringLiteral("impactScope"), QStringLiteral("只读查询，不写入、不重放事务、不自动回滚。")},
+                {QStringLiteral("riskLevel"), QStringLiteral("low")},
+                {QStringLiteral("riskLabel"), QStringLiteral("低")},
+                {QStringLiteral("changesSystem"), false},
+                {QStringLiteral("requiresAdmin"), false},
+                {QStringLiteral("executable"), false},
+                {QStringLiteral("guidance"), QStringLiteral("在应用内重新扫描核验；核实前禁止自动重试。")}}}},
+            {QStringLiteral("logLines"), QVariantList{
+                QStringLiteral("line-a"), QStringLiteral("line-b")}},
+            {QStringLiteral("notice"), QStringLiteral(
+                "只读诊断：不会自动回滚、不会重放写入、不会清除包锁或强杀进程；可执行操作均为人工指导，不提供未经验证的恢复按钮。")}};
+        recovery_second_diagnostics_ = {
+            {QStringLiteral("ok"), true},
+            {QStringLiteral("readOnly"), true},
+            {QStringLiteral("autoRollback"), false},
+            {QStringLiteral("hasExecutableRecovery"), false},
+            {QStringLiteral("kind"), QStringLiteral("write_failed")},
+            {QStringLiteral("kindLabel"), QStringLiteral("写入失败（不自动重试）")},
+            {QStringLiteral("subjectId"), QStringLiteral("task-failed")},
+            {QStringLiteral("subjectCount"), 2},
+            {QStringLiteral("taskId"), QStringLiteral("task-failed")},
+            {QStringLiteral("manager"), QStringLiteral("统一任务队列 · 安装写入")},
+            {QStringLiteral("sourceLabel"), QStringLiteral("统一任务队列 · 安装写入")},
+            {QStringLiteral("target"), QStringLiteral("npm:fixture-cli")},
+            {QStringLiteral("title"), QStringLiteral("Fixture CLI 1.0.0 → 2.0.0")},
+            {QStringLiteral("stateLabel"), QStringLiteral("失败")},
+            {QStringLiteral("updatedAtUtc"), QStringLiteral("2026-12-29T11:00:00Z")},
+            {QStringLiteral("knownFacts"), QVariantList{
+                QStringLiteral("任务 ID：task-failed"),
+                QStringLiteral("写入尝试：是（不自动重试写入）")}},
+            {QStringLiteral("uncertainties"), QVariantList{
+                QStringLiteral("是否已发生部分写入或钩子副作用需重新扫描核验。")}},
+            {QStringLiteral("potentialImpacts"), QVariantList{
+                QStringLiteral("自动重试写入可能造成重复写入；本应用禁止写入自动重试。")}},
+            {QStringLiteral("actions"), QVariantList{QVariantMap{
+                {QStringLiteral("title"), QStringLiteral("重新执行写入前重新授权")},
+                {QStringLiteral("confirmedFact"), QStringLiteral("写入失败不自动重试（自动重试次数为 0）。")},
+                {QStringLiteral("diagnosticBasis"), QStringLiteral("写入任务策略与失败记录。")},
+                {QStringLiteral("impactScope"), QStringLiteral("重新执行写入会重新预检并可能改变系统。")},
+                {QStringLiteral("riskLevel"), QStringLiteral("medium")},
+                {QStringLiteral("riskLabel"), QStringLiteral("中")},
+                {QStringLiteral("changesSystem"), true},
+                {QStringLiteral("requiresAdmin"), true},
+                {QStringLiteral("executable"), false},
+                {QStringLiteral("guidance"), QStringLiteral("由用户重新发起并批准新的更新计划。")}}}},
+            {QStringLiteral("logLines"), QVariantList{QStringLiteral("line-failed")}},
+            {QStringLiteral("notice"), QStringLiteral(
+                "只读诊断：不会自动回滚、不会重放写入、不会清除包锁或强杀进程；可执行操作均为人工指导，不提供未经验证的恢复按钮。")}};
         emit inventoryChanged();
     }
     QVariantMap unifiedTaskQueue() const { return unified_task_queue_; }
@@ -2461,6 +2619,10 @@ private:
     QString unified_task_queue_status_ = QStringLiteral("统一任务队列空闲");
     int unified_queue_pause_calls_ = 0;
     int unified_queue_cancel_calls_ = 0;
+    QVariantMap recovery_diagnostics_;
+    QVariantMap recovery_second_diagnostics_;
+    QVariantList recovery_subjects_;
+    int recovery_select_calls_ = 0;
     QVariantMap pacman_preflight_{{QStringLiteral("state"), QStringLiteral("not_run")},
                                   {QStringLiteral("runId"), QString{}},
                                   {QStringLiteral("preflightId"), QString{}},

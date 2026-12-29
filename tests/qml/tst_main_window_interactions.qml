@@ -5464,6 +5464,59 @@ TestCase {
         compare(softwareModel.updateExecutionCallCount, executions)
     }
 
+    function test_recovery_diagnostics_four_blocks_are_read_only() {
+        mainWindow.reducedMotion = true
+        resizeMainWindowToActual(1672, 941)
+        softwareModel.setRecoveryDiagnosticsForTest(true)
+        const queries = softwareModel.manualCheckRequestCount
+        const confirmations = softwareModel.pacmanConfirmationCallCount
+        const executions = softwareModel.updateExecutionCallCount
+        const fakeExecutions = softwareModel.fakeExecutionCallCount
+        mouseClick(named("navItem_recovery"))
+        tryCompare(mainWindow, "currentPageId", "recovery")
+        tryVerify(() => mainWindow.recoveryReport.kind === "interrupted_state_unknown")
+        for (const block of ["recoveryDiagnosisSummary", "recoveryKnownFactsBlock",
+                             "recoveryUncertaintiesBlock", "recoveryActionsBlock",
+                             "recoveryPotentialImpactsBlock", "recoveryLogBlock"]) {
+            const item = named(block)
+            tryVerify(() => item.visible && item.height > 0)
+        }
+        verify(named("recoveryKnownFact_0").text.indexOf("任务 ID：task-unknown") >= 0)
+        verify(named("recoveryDiagnosisNotice").text.indexOf("不会自动回滚") >= 0)
+        const report = mainWindow.recoveryReport
+        verify(report.readOnly === true && report.autoRollback === false
+               && report.hasExecutableRecovery === false)
+        compare(report.actions.length, 1)
+        verify(report.actions[0].executable === false)
+        verify(named("recoveryActionTitle_0").text.indexOf("仅人工指导") >= 0)
+        verify(named("recoveryActionFact_0").text.indexOf("已确认事实：") === 0)
+        verify(named("recoveryActionBasis_0").text.indexOf("诊断依据：") === 0)
+        verify(named("recoveryActionScope_0").text.indexOf("影响范围：") === 0)
+        verify(named("recoveryActionRisk_0").text.indexOf("是否改变系统：否") >= 0)
+        verify(named("recoveryActionRisk_0").text.indexOf("是否需要管理员权限：否") >= 0)
+        verify(named("recoveryActionGuidance_0").text.indexOf("人工指导：") === 0)
+        const subjectButton = named("recoverySubjectButton_1")
+        verify(waitForRendering(subjectButton))
+        mouseClick(subjectButton)
+        tryCompare(softwareModel, "recoveryDiagnosticSelectCallCount", 1)
+        tryVerify(() => mainWindow.recoveryReport.kind === "write_failed")
+        verify(named("recoveryDiagnosisIdentity").text.indexOf("任务 ID：task-failed") >= 0)
+        verify(named("recoveryActionRisk_0").text.indexOf("是否改变系统：是（需另行批准）") >= 0)
+        verify(named("recoveryActionRisk_0").text.indexOf("是否需要管理员权限：是（本应用不执行）") >= 0)
+        const history = named("evidenceAction")
+        verify(waitForRendering(history))
+        mouseClick(history)
+        const dialog = named("pacmanHistoryDialog")
+        tryCompare(dialog, "opened", true)
+        keyClick(Qt.Key_Escape)
+        tryCompare(dialog, "visible", false)
+        compare(softwareModel.manualCheckRequestCount, queries)
+        compare(softwareModel.pacmanConfirmationCallCount, confirmations)
+        compare(softwareModel.updateExecutionCallCount, executions)
+        compare(softwareModel.fakeExecutionCallCount, fakeExecutions)
+        softwareModel.setRecoveryDiagnosticsForTest(false)
+    }
+
     function test_batch_target_never_borrows_an_unbound_version() {
         compare(mainWindow.batchTargetLabel({ checkState: "identity_mismatch", candidateVersion: "9" }),
                 "候选身份不符")

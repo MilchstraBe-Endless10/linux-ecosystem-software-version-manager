@@ -77,6 +77,7 @@
 #include "aur_helper_update.hpp"
 #include "desktop_update_source.hpp"
 #include "task_queue.hpp"
+#include "recovery_diagnostics.hpp"
 #include "npm_global_adapter.hpp"
 #include "npm_query_authorization_store.hpp"
 #include "pnpm_global_adapter.hpp"
@@ -389,6 +390,21 @@ struct AgentCliUpdateRecord {
 struct PacmanPostUpdateVerificationContext {
     ecosystem::inventory::pacman::SystemUpdateVerificationRequest request;
     QString verificationRunId;
+};
+
+struct RecoveryDiagnosticSubject {
+    QString subjectId;
+    QString title;
+    QString manager;
+    QString sourceLabel;
+    QString target;
+    QString stateLabel;
+    QString createdAtUtc;
+    QString updatedAtUtc;
+    QString installedVersion;
+    QString targetVersion;
+    int priority = 0;
+    ecosystem::core::recovery::DiagnosticInput input;
 };
 
 #ifdef COSMOS_SOFTWAREMODEL_BROKER_E2E
@@ -9844,6 +9860,8 @@ class SoftwareModel final : public QAbstractListModel {
     Q_PROPERTY(bool desktopUpdateCheckBusy READ desktopUpdateCheckBusy NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap unifiedTaskQueue READ unifiedTaskQueue NOTIFY inventoryChanged)
     Q_PROPERTY(QString unifiedTaskQueueStatus READ unifiedTaskQueueStatus NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantMap recoveryDiagnostics READ recoveryDiagnostics NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantList recoveryDiagnosticSubjects READ recoveryDiagnosticSubjects NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap pipxUpdatePlan READ pipxUpdatePlan NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap npmGlobalUpdatePlan READ npmGlobalUpdatePlan NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap pacmanUpdatePlan READ pacmanUpdatePlan NOTIFY inventoryChanged)
@@ -17857,6 +17875,586 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
                 return entry;
         }
         return {};
+    }
+
+    QList<RecoveryDiagnosticSubject> buildRecoveryDiagnosticSubjects() const
+    {
+        using namespace ecosystem::core::recovery;
+        using namespace ecosystem::core::task_queue;
+        QList<RecoveryDiagnosticSubject> subjects;
+        const auto splitLogLines = [](const QString &text) {
+            std::vector<std::string> lines;
+            const QStringList parts = redactSensitiveUrlsInText(text).split(QLatin1Char('\n'));
+            for (const QString &part : parts) {
+                const QString line = part.trimmed();
+                if (!line.isEmpty())
+                    lines.push_back(line.toStdString());
+            }
+            return lines;
+        };
+        const auto addSubject = [&subjects](RecoveryDiagnosticSubject subject) {
+            if (subject.subjectId.isEmpty()) {
+                subject.subjectId = QStringLiteral("%1:%2:%3")
+                    .arg(subject.manager, subject.target,
+                         subject.updatedAtUtc.isEmpty()
+                             ? subject.createdAtUtc : subject.updatedAtUtc);
+            }
+            subjects.push_back(std::move(subject));
+        };
+
+        for (const auto &task : m_unifiedTaskQueue.tasks()) {
+            if (task.state != TaskState::state_unknown && task.state != TaskState::failed
+                && task.state != TaskState::waiting_retry)
+                continue;
+            RecoveryDiagnosticSubject subject;
+            subject.subjectId = QString::fromStdString(task.task_id);
+            subject.title = QString::fromStdString(task.title);
+            subject.manager = QStringLiteral("task_queue");
+            subject.sourceLabel = QStringLiteral("统一任务队列 · %1")
+                .arg(unifiedTaskQueueKindLabel(task.kind));
+            subject.target = QString::fromStdString(task.target);
+            subject.stateLabel = unifiedTaskQueueStateLabel(task.state);
+            subject.createdAtUtc = QString::fromStdString(task.created_at_utc);
+            subject.updatedAtUtc = QString::fromStdString(task.updated_at_utc);
+            subject.priority = task.state == TaskState::state_unknown ? 0
+                : (task.write ? 30 : 25);
+            DiagnosticInput &input = subject.input;
+            input.task_id = task.task_id;
+            input.manager = subject.sourceLabel.toStdString();
+            input.target = task.target;
+            input.title = task.title;
+            input.state = task_state_name(task.state);
+            input.write_attempted = task.write;
+            if (task.state == TaskState::state_unknown)
+                input.failure_stage = "execution_state_unknown";
+            else if (task.write)
+                input.failure_stage = "execution";
+            else
+                input.failure_stage = "read_only_check";
+            input.error_detail = task.last_error.empty() ? task.detail : task.last_error;
+            if (!task.detail.empty() && task.detail != input.error_detail)
+                input.extra_facts.push_back("任务详情：" + task.detail);
+            input.created_at_utc = task.created_at_utc;
+            input.updated_at_utc = task.updated_at_utc;
+            input.log_lines = splitLogLines(QString::fromStdString(task.detail));
+            addSubject(std::move(subject));
+        }
+
+        int pacmanOrder = 0;
+        for (const QVariant &value : m_pacmanHistoryAllRecords) {
+            const QVariantMap entry = value.toMap();
+            const QString taskState = entry.value(QStringLiteral("taskState")).toString();
+            const QString failureStage = entry.value(QStringLiteral("failureStage")).toString();
+            const QString intervention = entry.value(QStringLiteral("manualInterventionState")).toString();
+            if (entry.value(QStringLiteral("resolved")).toBool())
+                continue;
+            bool lockConflict = false;
+            bool signatureFailed = false;
+            QString lockHolder;
+            const QVariantMap preflightEvidence = entry.value(QStringLiteral("preflightEvidence")).toMap();
+            const QVariantList preflightChecks = preflightEvidence
+                .value(QStringLiteral("checks")).toList();
+            for (const QVariant &checkValue : preflightChecks) {
+                const QVariantMap check = checkValue.toMap();
+                if (check.value(QStringLiteral("status")).toString() != QLatin1String("blocked"))
+                    continue;
+                const QString id = check.value(QStringLiteral("id")).toString();
+                const QString label = check.value(QStringLiteral("label")).toString();
+                const QString detail = check.value(QStringLiteral("detail")).toString();
+                if (id.contains(QStringLiteral("lock")) || label.contains(QStringLiteral("锁"))
+                    || detail.contains(QStringLiteral("锁"))) {
+                    lockConflict = true;
+                    if (lockHolder.isEmpty())
+                        lockHolder = detail;
+                }
+                if (id.contains(QStringLiteral("signature"))
+                    || id.contains(QStringLiteral("keyring"))
+                    || label.contains(QStringLiteral("签名"))
+                    || detail.contains(QStringLiteral("验签"))) {
+                    signatureFailed = true;
+                }
+            }
+            const bool unknownState = taskState == QLatin1String("outcome_unknown")
+                || taskState == QLatin1String("execution_state_unknown")
+                || taskState == QLatin1String("execution_starting")
+                || taskState == QLatin1String("execution_running")
+                || taskState == QLatin1String("verification_running");
+            const bool faultState = unknownState
+                || taskState == QLatin1String("execution_failed")
+                || taskState == QLatin1String("partially_verified")
+                || taskState == QLatin1String("verification_unknown")
+                || taskState == QLatin1String("not_verified")
+                || taskState == QLatin1String("verification_cancelled")
+                || intervention == QLatin1String("required")
+                || failureStage == QLatin1String("execution_state_unknown")
+                || failureStage == QLatin1String("post_update_verification")
+                || failureStage == QLatin1String("execution")
+                || lockConflict || signatureFailed;
+            if (!faultState)
+                continue;
+            RecoveryDiagnosticSubject subject;
+            subject.subjectId = entry.value(QStringLiteral("taskId")).toString();
+            subject.manager = QStringLiteral("pacman");
+            subject.sourceLabel = QStringLiteral("pacman 系统升级事务");
+            subject.title = entry.value(QStringLiteral("displaySummary")).toString();
+            if (subject.title.isEmpty())
+                subject.title = QStringLiteral("pacman 系统升级事务");
+            subject.createdAtUtc = entry.value(QStringLiteral("createdAtUtc")).toString();
+            subject.updatedAtUtc = entry.value(QStringLiteral("updatedAtUtc")).toString();
+            QStringList packageNames;
+            const QVariantList changed = entry.value(QStringLiteral("changedComponents")).toList();
+            const QVariantMap originalPlan = entry.value(QStringLiteral("originalPlan")).toMap();
+            const QVariantList candidates = originalPlan.value(QStringLiteral("candidates")).toList();
+            for (const QVariant &candidateValue : candidates) {
+                const QVariantMap candidate = candidateValue.toMap();
+                const QString packageId = candidate.value(QStringLiteral("packageId")).toString();
+                if (!packageId.isEmpty() && !packageNames.contains(packageId))
+                    packageNames.push_back(packageId);
+                if (subject.installedVersion.isEmpty()) {
+                    subject.installedVersion = candidate
+                        .value(QStringLiteral("installedVersion")).toString();
+                    subject.targetVersion = candidate
+                        .value(QStringLiteral("candidateVersion")).toString();
+                }
+                if (packageNames.size() >= 4)
+                    break;
+            }
+            if (packageNames.isEmpty()) {
+                for (const QVariant &changedValue : changed) {
+                    const QVariantMap component = changedValue.toMap();
+                    const QString packageId = component.value(QStringLiteral("packageId")).toString();
+                    if (!packageId.isEmpty() && !packageNames.contains(packageId))
+                        packageNames.push_back(packageId);
+                    if (subject.installedVersion.isEmpty()) {
+                        subject.installedVersion = component
+                            .value(QStringLiteral("previousVersion")).toString();
+                        subject.targetVersion = component
+                            .value(QStringLiteral("actualVersion")).toString();
+                    }
+                    if (packageNames.size() >= 4)
+                        break;
+                }
+            }
+            subject.target = packageNames.join(QStringLiteral("、"));
+            if (candidates.size() > packageNames.size() && candidates.size() > 4)
+                subject.target += QStringLiteral(" 等 %1 项").arg(candidates.size());
+            const QVariantMap recovery = entry.value(QStringLiteral("recoveryAssessment")).toMap();
+            subject.stateLabel = entry.value(QStringLiteral("displayState")).toString();
+            subject.priority = unknownState ? 1
+                : (intervention == QLatin1String("required") ? 10 : 15);
+            subject.priority += std::min(pacmanOrder++, 5);
+            DiagnosticInput &input = subject.input;
+            input.task_id = subject.subjectId.toStdString();
+            input.manager = "pacman";
+            input.target = subject.target.toStdString();
+            input.title = subject.title.toStdString();
+            input.state = unknownState ? "state_unknown" : taskState.toStdString();
+            if (unknownState)
+                input.failure_stage = "execution_state_unknown";
+            else if (!failureStage.isEmpty())
+                input.failure_stage = failureStage.toStdString();
+            else if (taskState == QLatin1String("execution_failed"))
+                input.failure_stage = "execution";
+            const QString displayDetail = entry.value(QStringLiteral("displayDetail")).toString();
+            const QString stageDetail = entry.value(QStringLiteral("failureStageDetail")).toString();
+            const QString manualDetail = entry
+                .value(QStringLiteral("manualInterventionDetail")).toString();
+            QString errorDetail = displayDetail.isEmpty() ? stageDetail : displayDetail;
+            if (errorDetail.isEmpty())
+                errorDetail = manualDetail;
+            input.error_detail = redactSensitiveUrlsInText(errorDetail).toStdString();
+            input.created_at_utc = subject.createdAtUtc.toStdString();
+            input.updated_at_utc = subject.updatedAtUtc.toStdString();
+            input.installed_version = subject.installedVersion.toStdString();
+            input.target_version = subject.targetVersion.toStdString();
+            input.write_attempted = true;
+            input.lock_conflict = lockConflict;
+            input.lock_holder = redactSensitiveUrlsInText(lockHolder).toStdString();
+            input.signature_or_checksum_failed = signatureFailed;
+            input.requires_reboot = entry.value(QStringLiteral("requiresReboot")).toBool();
+            input.path_mismatch = taskState == QLatin1String("partially_verified")
+                || taskState == QLatin1String("verification_unknown")
+                || taskState == QLatin1String("not_verified")
+                || taskState == QLatin1String("verification_cancelled");
+            input.recovery_level = recovery.value(QStringLiteral("level")).toString().toStdString();
+            input.recovery_detail = redactSensitiveUrlsInText(
+                recovery.value(QStringLiteral("detail")).toString()).toStdString();
+            for (const QVariant &point : recovery.value(QStringLiteral("points")).toList())
+                input.recovery_points.push_back(point.toString().toStdString());
+            input.snapshot_observed = !input.recovery_points.empty()
+                || input.recovery_level == "A" || input.recovery_level == "B"
+                || input.recovery_level == "C" || input.recovery_level == "D";
+            input.recovery_path_verified = preflightEvidence
+                .value(QStringLiteral("recoveryPathVerified")).toBool();
+            const QString componentChanges = entry
+                .value(QStringLiteral("displayComponentChanges")).toString();
+            if (!componentChanges.isEmpty())
+                input.extra_facts.push_back("组件变化：" + componentChanges.toStdString());
+            const QString manualIntervention = entry
+                .value(QStringLiteral("displayManualIntervention")).toString();
+            if (!manualIntervention.isEmpty())
+                input.extra_facts.push_back("人工介入：" + manualIntervention.toStdString());
+            const QString displayDiagnostics = entry
+                .value(QStringLiteral("displayDiagnostics")).toString();
+            if (!displayDiagnostics.isEmpty())
+                input.log_lines = splitLogLines(displayDiagnostics);
+            addSubject(std::move(subject));
+        }
+
+        int flatpakOrder = 0;
+        for (const QVariant &value : m_flatpakUpdateRecords) {
+            const QVariantMap record = value.toMap();
+            const QString state = record.value(QStringLiteral("state")).toString();
+            if (state != QLatin1String("failed") && state != QLatin1String("verification_failed"))
+                continue;
+            RecoveryDiagnosticSubject subject;
+            subject.subjectId = record.value(QStringLiteral("updateId")).toString();
+            subject.manager = QStringLiteral("flatpak");
+            subject.sourceLabel = QStringLiteral("Flatpak 用户范围更新");
+            subject.target = QStringLiteral("%1 %2")
+                .arg(record.value(QStringLiteral("appId")).toString(),
+                     record.value(QStringLiteral("branch")).toString()).trimmed();
+            subject.title = QStringLiteral("Flatpak 更新 %1").arg(subject.target);
+            subject.stateLabel = state == QLatin1String("verification_failed")
+                ? QStringLiteral("回读核验失败") : QStringLiteral("更新失败");
+            subject.createdAtUtc = record.value(QStringLiteral("startedAtUtc")).toString();
+            subject.updatedAtUtc = record.value(QStringLiteral("finishedAtUtc")).toString();
+            subject.installedVersion = record.value(QStringLiteral("fromVersion")).toString();
+            subject.targetVersion = record.value(QStringLiteral("toVersion")).toString();
+            subject.priority = 40 + std::min(flatpakOrder++, 5);
+            DiagnosticInput &input = subject.input;
+            input.task_id = subject.subjectId.toStdString();
+            input.manager = "flatpak";
+            input.target = subject.target.toStdString();
+            input.title = subject.title.toStdString();
+            input.state = state.toStdString();
+            const bool started = record.value(QStringLiteral("updateStarted")).toBool();
+            input.write_attempted = started || state == QLatin1String("failed");
+            input.failure_stage = state == QLatin1String("verification_failed")
+                ? "post_update_verification" : (started ? "execution" : "download");
+            input.error_detail = redactSensitiveUrlsInText(
+                record.value(QStringLiteral("detail")).toString()).toStdString();
+            input.created_at_utc = subject.createdAtUtc.toStdString();
+            input.updated_at_utc = subject.updatedAtUtc.toStdString();
+            input.installed_version = subject.installedVersion.toStdString();
+            input.target_version = subject.targetVersion.toStdString();
+            input.exit_code_zero = record.value(QStringLiteral("updateExitOk")).toBool();
+            input.path_mismatch = state == QLatin1String("verification_failed");
+            input.download_incomplete = !started && state == QLatin1String("failed");
+            input.log_lines = splitLogLines(record.value(QStringLiteral("outputTail")).toString());
+            addSubject(std::move(subject));
+        }
+
+        int agentOrder = 0;
+        for (const AgentCliUpdateRecord &record : m_agentCliUpdateRecords) {
+            if (record.state != QLatin1String("failed")
+                && record.state != QLatin1String("unverified"))
+                continue;
+            RecoveryDiagnosticSubject subject;
+            subject.subjectId = record.updateId;
+            subject.manager = record.manager;
+            subject.sourceLabel = QStringLiteral("AI Agent CLI · %1").arg(record.manager);
+            subject.target = QStringLiteral("%1:%2").arg(record.manager, record.packageId);
+            subject.title = QStringLiteral("%1 %2 → %3")
+                .arg(record.displayName, record.fromVersion, record.toVersion);
+            subject.stateLabel = record.state == QLatin1String("failed")
+                ? QStringLiteral("更新失败") : QStringLiteral("待核验");
+            subject.createdAtUtc = record.startedAtUtc;
+            subject.updatedAtUtc = record.finishedAtUtc;
+            subject.installedVersion = record.fromVersion;
+            subject.targetVersion = record.toVersion;
+            subject.priority = 50 + std::min(agentOrder++, 5);
+            DiagnosticInput &input = subject.input;
+            input.task_id = record.taskId.toStdString();
+            input.manager = record.manager.toStdString();
+            input.target = subject.target.toStdString();
+            input.title = subject.title.toStdString();
+            input.state = record.state.toStdString();
+            input.write_attempted = true;
+            input.failure_stage = record.state == QLatin1String("failed")
+                ? "execution" : "post_update_verification";
+            input.error_detail = redactSensitiveUrlsInText(record.detail).toStdString();
+            input.created_at_utc = subject.createdAtUtc.toStdString();
+            input.updated_at_utc = subject.updatedAtUtc.toStdString();
+            input.installed_version = record.fromVersion.toStdString();
+            input.target_version = record.toVersion.toStdString();
+            input.exit_code_zero = record.state == QLatin1String("unverified");
+            input.path_mismatch = record.state == QLatin1String("unverified");
+            input.log_lines = splitLogLines(record.outputTail);
+            if (!record.command.isEmpty())
+                input.extra_facts.push_back("命令：" + record.command.toStdString());
+            addSubject(std::move(subject));
+        }
+
+        int aurOrder = 0;
+        for (const QVariant &value : m_aurDelegationRecords) {
+            const QVariantMap record = value.toMap();
+            if (record.value(QStringLiteral("state")).toString()
+                != QLatin1String("observed_other_version"))
+                continue;
+            RecoveryDiagnosticSubject subject;
+            subject.subjectId = record.value(QStringLiteral("delegationId")).toString();
+            subject.manager = QStringLiteral("aur");
+            subject.sourceLabel = QStringLiteral("AUR 委托更新 · %1")
+                .arg(record.value(QStringLiteral("helper")).toString());
+            subject.target = record.value(QStringLiteral("packageId")).toString();
+            subject.title = QStringLiteral("AUR %1 %2 → %3")
+                .arg(subject.target,
+                     record.value(QStringLiteral("fromVersion")).toString(),
+                     record.value(QStringLiteral("toVersion")).toString());
+            subject.stateLabel = QStringLiteral("观察到其他版本");
+            subject.createdAtUtc = record.value(QStringLiteral("delegatedAtUtc")).toString();
+            subject.updatedAtUtc = record.value(QStringLiteral("verifiedAtUtc")).toString();
+            subject.installedVersion = record.value(QStringLiteral("fromVersion")).toString();
+            subject.targetVersion = record.value(QStringLiteral("toVersion")).toString();
+            subject.priority = 60 + std::min(aurOrder++, 5);
+            DiagnosticInput &input = subject.input;
+            input.task_id = subject.subjectId.toStdString();
+            input.manager = "aur";
+            input.target = subject.target.toStdString();
+            input.title = subject.title.toStdString();
+            input.state = "observed_other_version";
+            input.failure_stage = "post_update_verification";
+            input.write_attempted = true;
+            input.path_mismatch = true;
+            input.error_detail = QStringLiteral("重新扫描观察到版本 %1（目标 %2）。")
+                .arg(record.value(QStringLiteral("observedVersion")).toString(),
+                     subject.targetVersion).toStdString();
+            input.created_at_utc = subject.createdAtUtc.toStdString();
+            input.updated_at_utc = subject.updatedAtUtc.toStdString();
+            input.installed_version = subject.installedVersion.toStdString();
+            input.target_version = subject.targetVersion.toStdString();
+            input.extra_facts.push_back("委托命令："
+                + record.value(QStringLiteral("command")).toString().toStdString());
+            addSubject(std::move(subject));
+        }
+
+        int desktopOrder = 0;
+        static const QSet<QString> desktopFaultStates{
+            QStringLiteral("error"), QStringLiteral("rate_limited"),
+            QStringLiteral("timeout"), QStringLiteral("not_found"),
+            QStringLiteral("invalid_release"), QStringLiteral("unknown")};
+        for (const QVariant &value : m_desktopUpdateRecords) {
+            const QVariantMap record = value.toMap();
+            const QString state = record.value(QStringLiteral("state")).toString();
+            if (!desktopFaultStates.contains(state))
+                continue;
+            RecoveryDiagnosticSubject subject;
+            subject.subjectId = record.value(QStringLiteral("checkId")).toString();
+            subject.manager = QStringLiteral("desktop");
+            subject.sourceLabel = QStringLiteral("桌面入口只读检查 · %1")
+                .arg(record.value(QStringLiteral("sourceKindLabel")).toString());
+            subject.target = record.value(QStringLiteral("displayName")).toString();
+            if (subject.target.isEmpty())
+                subject.target = record.value(QStringLiteral("instanceId")).toString();
+            subject.title = QStringLiteral("桌面入口更新源检查：%1").arg(subject.target);
+            subject.stateLabel = record.value(QStringLiteral("stateLabel")).toString();
+            subject.createdAtUtc = record.value(QStringLiteral("checkedAtUtc")).toString();
+            subject.updatedAtUtc = subject.createdAtUtc;
+            subject.installedVersion = record.value(QStringLiteral("installedVersion")).toString();
+            subject.targetVersion = record.value(QStringLiteral("latestVersion")).toString();
+            subject.priority = 70 + std::min(desktopOrder++, 5);
+            DiagnosticInput &input = subject.input;
+            input.task_id = subject.subjectId.toStdString();
+            input.manager = "desktop";
+            input.target = subject.target.toStdString();
+            input.title = subject.title.toStdString();
+            input.state = state.toStdString();
+            input.failure_stage = "read_only_check";
+            input.error_detail = redactSensitiveUrlsInText(
+                record.value(QStringLiteral("detail")).toString()).toStdString();
+            input.created_at_utc = subject.createdAtUtc.toStdString();
+            input.updated_at_utc = subject.updatedAtUtc.toStdString();
+            input.installed_version = subject.installedVersion.toStdString();
+            input.target_version = subject.targetVersion.toStdString();
+            input.extra_facts.push_back("来源："
+                + record.value(QStringLiteral("sourceTarget")).toString().toStdString());
+            addSubject(std::move(subject));
+        }
+
+        std::stable_sort(subjects.begin(), subjects.end(),
+            [](const RecoveryDiagnosticSubject &left, const RecoveryDiagnosticSubject &right) {
+                return left.priority < right.priority;
+            });
+        return subjects;
+    }
+
+    static QVariantList recoveryStringList(const std::vector<std::string> &values)
+    {
+        QVariantList list;
+        list.reserve(static_cast<qsizetype>(values.size()));
+        for (const std::string &value : values)
+            list.push_back(QString::fromStdString(value));
+        return list;
+    }
+
+    static QVariantMap recoveryDiagnosticReportMap(
+        const ecosystem::core::recovery::DiagnosticReport &report,
+        const RecoveryDiagnosticSubject &subject, int subjectCount)
+    {
+        using namespace ecosystem::core::recovery;
+        QVariantList actions;
+        for (const DiagnosticAction &action : report.actions) {
+            const QString risk = QString::fromStdString(action.risk_level);
+            actions.push_back(QVariantMap{
+                {QStringLiteral("title"), QString::fromStdString(action.title)},
+                {QStringLiteral("confirmedFact"), QString::fromStdString(action.confirmed_fact)},
+                {QStringLiteral("diagnosticBasis"), QString::fromStdString(action.diagnostic_basis)},
+                {QStringLiteral("impactScope"), QString::fromStdString(action.impact_scope)},
+                {QStringLiteral("riskLevel"), risk},
+                {QStringLiteral("riskLabel"), risk == QLatin1String("low")
+                    ? QStringLiteral("低") : risk == QLatin1String("medium")
+                        ? QStringLiteral("中") : QStringLiteral("高")},
+                {QStringLiteral("changesSystem"), action.changes_system},
+                {QStringLiteral("requiresAdmin"), action.requires_admin},
+                {QStringLiteral("executable"), action.executable},
+                {QStringLiteral("guidance"), QString::fromStdString(action.guidance)}});
+        }
+        return {
+            {QStringLiteral("ok"), true},
+            {QStringLiteral("readOnly"), true},
+            {QStringLiteral("autoRollback"), false},
+            {QStringLiteral("hasExecutableRecovery"), false},
+            {QStringLiteral("kind"), QString::fromLatin1(failure_kind_name(report.kind))},
+            {QStringLiteral("kindLabel"), QString::fromStdString(report.kind_label)},
+            {QStringLiteral("subjectId"), subject.subjectId},
+            {QStringLiteral("subjectCount"), subjectCount},
+            {QStringLiteral("taskId"), QString::fromStdString(report.task_id)},
+            {QStringLiteral("manager"), QString::fromStdString(report.manager)},
+            {QStringLiteral("sourceLabel"), subject.sourceLabel},
+            {QStringLiteral("target"), QString::fromStdString(report.target)},
+            {QStringLiteral("title"), QString::fromStdString(report.title)},
+            {QStringLiteral("stateLabel"), QString::fromStdString(report.state_label)},
+            {QStringLiteral("failureStageLabel"),
+             QString::fromStdString(report.failure_stage_label)},
+            {QStringLiteral("errorDetail"), QString::fromStdString(report.error_detail)},
+            {QStringLiteral("createdAtUtc"), QString::fromStdString(report.created_at_utc)},
+            {QStringLiteral("updatedAtUtc"), QString::fromStdString(report.updated_at_utc)},
+            {QStringLiteral("installedVersion"), QString::fromStdString(report.installed_version)},
+            {QStringLiteral("targetVersion"), QString::fromStdString(report.target_version)},
+            {QStringLiteral("knownFacts"), recoveryStringList(report.known_facts)},
+            {QStringLiteral("uncertainties"), recoveryStringList(report.uncertainties)},
+            {QStringLiteral("potentialImpacts"), recoveryStringList(report.potential_impacts)},
+            {QStringLiteral("actions"), actions},
+            {QStringLiteral("logLines"), recoveryStringList(report.log_lines)},
+            {QStringLiteral("recoveryLevel"), QString::fromStdString(report.recovery_level)},
+            {QStringLiteral("recoveryDetail"), QString::fromStdString(report.recovery_detail)},
+            {QStringLiteral("generatedAtUtc"), QString::fromStdString(report.generated_at_utc)},
+            {QStringLiteral("notice"), QStringLiteral(
+                "只读诊断：不会自动回滚、不会重放写入、不会清除包锁或强杀进程；可执行操作均为人工指导，不提供未经验证的恢复按钮。")}};
+    }
+
+    QVariantMap recoveryDiagnostics() const
+    {
+        using namespace ecosystem::core::recovery;
+        const QString nowUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+        const QList<RecoveryDiagnosticSubject> subjects = buildRecoveryDiagnosticSubjects();
+        if (subjects.isEmpty()) {
+            DiagnosticInput input;
+            input.generated_at_utc = nowUtc.toStdString();
+            const DiagnosticReport report = build_diagnostic_report(input);
+            RecoveryDiagnosticSubject empty;
+            return recoveryDiagnosticReportMap(report, empty, 0);
+        }
+        int selectedIndex = 0;
+        if (!m_selectedRecoverySubjectId.isEmpty()) {
+            for (int index = 0; index < subjects.size(); ++index) {
+                if (subjects.at(index).subjectId == m_selectedRecoverySubjectId) {
+                    selectedIndex = index;
+                    break;
+                }
+            }
+        }
+        const RecoveryDiagnosticSubject &subject = subjects.at(selectedIndex);
+        DiagnosticInput input = subject.input;
+        input.generated_at_utc = nowUtc.toStdString();
+        const DiagnosticReport report = build_diagnostic_report(input);
+        return recoveryDiagnosticReportMap(report, subject, subjects.size());
+    }
+
+    QVariantList recoveryDiagnosticSubjects() const
+    {
+        using namespace ecosystem::core::recovery;
+        QVariantList result;
+        const QList<RecoveryDiagnosticSubject> subjects = buildRecoveryDiagnosticSubjects();
+        for (const RecoveryDiagnosticSubject &subject : subjects) {
+            DiagnosticInput input = subject.input;
+            const DiagnosticReport report = build_diagnostic_report(input);
+            result.push_back(QVariantMap{
+                {QStringLiteral("subjectId"), subject.subjectId},
+                {QStringLiteral("kind"), QString::fromLatin1(failure_kind_name(report.kind))},
+                {QStringLiteral("kindLabel"), QString::fromStdString(report.kind_label)},
+                {QStringLiteral("stateLabel"), subject.stateLabel},
+                {QStringLiteral("title"), subject.title},
+                {QStringLiteral("manager"), subject.manager},
+                {QStringLiteral("sourceLabel"), subject.sourceLabel},
+                {QStringLiteral("target"), subject.target},
+                {QStringLiteral("updatedAtUtc"), subject.updatedAtUtc},
+                {QStringLiteral("selectorLabel"), QStringLiteral("%1 · %2")
+                    .arg(QString::fromStdString(report.kind_label), subject.title)}});
+        }
+        return result;
+    }
+
+    Q_INVOKABLE QVariantMap selectRecoveryDiagnosticSubject(const QString &subjectId)
+    {
+        if (m_visualReference || m_stressTest) {
+            return {{QStringLiteral("ok"), false},
+                    {QStringLiteral("detail"), QStringLiteral("当前是合成视图；未更改只读诊断选择。")}};
+        }
+        if (!subjectId.isEmpty()) {
+            const QList<RecoveryDiagnosticSubject> subjects = buildRecoveryDiagnosticSubjects();
+            const bool found = std::any_of(subjects.cbegin(), subjects.cend(),
+                [&subjectId](const RecoveryDiagnosticSubject &subject) {
+                    return subject.subjectId == subjectId;
+                });
+            if (!found) {
+                return {{QStringLiteral("ok"), false},
+                        {QStringLiteral("detail"),
+                         QStringLiteral("未找到该诊断对象；未更改只读诊断选择。")}};
+            }
+        }
+        m_selectedRecoverySubjectId = subjectId;
+        emit inventoryChanged();
+        return recoveryDiagnostics();
+    }
+
+    bool recoveryDiagnosticsSelfCheck()
+    {
+        using namespace ecosystem::core::recovery;
+        const QVariantMap report = recoveryDiagnostics();
+        bool ok = report.value(QStringLiteral("readOnly")).toBool()
+            && !report.value(QStringLiteral("autoRollback")).toBool()
+            && !report.value(QStringLiteral("hasExecutableRecovery")).toBool()
+            && !report.value(QStringLiteral("kindLabel")).toString().isEmpty()
+            && !report.value(QStringLiteral("knownFacts")).toList().isEmpty()
+            && !report.value(QStringLiteral("uncertainties")).toList().isEmpty()
+            && !report.value(QStringLiteral("potentialImpacts")).toList().isEmpty();
+        const QVariantList actions = report.value(QStringLiteral("actions")).toList();
+        ok = ok && !actions.isEmpty();
+        for (const QVariant &value : actions) {
+            const QVariantMap action = value.toMap();
+            ok = ok && !action.value(QStringLiteral("title")).toString().isEmpty()
+                && !action.value(QStringLiteral("confirmedFact")).toString().isEmpty()
+                && !action.value(QStringLiteral("diagnosticBasis")).toString().isEmpty()
+                && !action.value(QStringLiteral("impactScope")).toString().isEmpty()
+                && !action.value(QStringLiteral("riskLevel")).toString().isEmpty()
+                && !action.value(QStringLiteral("guidance")).toString().isEmpty()
+                && !action.value(QStringLiteral("executable")).toBool();
+        }
+        DiagnosticInput sample;
+        sample.task_id = "self-check";
+        sample.state = "state_unknown";
+        sample.failure_stage = "execution_state_unknown";
+        sample.write_attempted = true;
+        sample.rescan_completed = false;
+        sample.extra_facts.push_back("fixture fact");
+        const DiagnosticReport sampleReport = build_diagnostic_report(sample);
+        std::string error;
+        ok = ok && sampleReport.kind == FailureKind::interrupted_state_unknown
+            && validate_diagnostic_report(sampleReport, &error)
+            && !sampleReport.auto_rollback && sampleReport.read_only;
+        return ok;
     }
 
     QVariantMap pacmanHistoryRetentionSettings() const
@@ -26122,6 +26720,7 @@ private:
     bool m_unifiedTaskQueuePersistenceReady = false;
     QString m_unifiedTaskQueueStatus = QStringLiteral("统一任务队列空闲");
     QString m_unifiedTaskQueuePersistenceStatus = QStringLiteral("统一任务队列状态尚未初始化");
+    QString m_selectedRecoverySubjectId;
     QString m_pendingFlatpakCandidateCheckRunId;
     QString m_pendingFlatpakCandidateCheckInstanceId;
     QString m_pendingFlatpakCandidateCheckBaseRunId;
@@ -28737,6 +29336,7 @@ int main(int argc, char *argv[])
         const bool pacmanConfirmationBridgeOk =
             SoftwareModel::pacmanUpdateConfirmationBridgeSelfCheck();
         const bool unifiedTaskQueueOk = softwareModel.unifiedTaskQueueSelfCheck();
+        const bool recoveryDiagnosticsOk = softwareModel.recoveryDiagnosticsSelfCheck();
         const bool coreBridgeOk = coreSnapshotBridgeSelfCheck();
         const bool npmPipxBridgeOk = npmPipxCandidateBridgeSelfCheck();
         const bool miseBridgeOk = miseCandidateBridgeSelfCheck();
@@ -28769,6 +29369,7 @@ int main(int argc, char *argv[])
                 << (pacmanPreflightOk ? "Pacman read-only preflight projection self-check passed" : "Pacman read-only preflight projection self-check failed")
                 << (pacmanConfirmationBridgeOk ? "Pacman confirmation Core bridge self-check passed" : "Pacman confirmation Core bridge self-check failed")
                 << (unifiedTaskQueueOk ? "Unified task queue self-check passed" : "Unified task queue self-check failed")
+                << (recoveryDiagnosticsOk ? "Recovery diagnostics self-check passed" : "Recovery diagnostics self-check failed")
                 << (coreBridgeOk ? "Core snapshot bridge self-check passed" : "Core snapshot bridge self-check failed")
                 << (npmPipxBridgeOk ? "npm/pipx candidate bridge self-check passed" : "npm/pipx candidate bridge self-check failed")
                 << (miseBridgeOk ? "mise candidate bridge self-check passed" : "mise candidate bridge self-check failed")
@@ -28794,7 +29395,8 @@ int main(int argc, char *argv[])
             | (!pacmanPlanErrorsOk ? 2097152 : 0)
             | (!pacmanPreflightOk ? 4194304 : 0)
             | (!pacmanConfirmationBridgeOk ? 8388608 : 0)
-            | (!unifiedTaskQueueOk ? 16777216 : 0);
+            | (!unifiedTaskQueueOk ? 16777216 : 0)
+            | (!recoveryDiagnosticsOk ? 33554432 : 0);
         // Give the mise regression a portable nonzero process status.
         if (!miseBridgeOk)
             return 1;
