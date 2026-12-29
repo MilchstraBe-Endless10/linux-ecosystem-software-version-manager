@@ -4768,7 +4768,7 @@ static QJsonValue redactSensitiveUrls(const QJsonValue &value)
     if (value.isObject()) {
         QJsonObject sanitized;
         const QJsonObject object = value.toObject();
-        for (auto it = object.cbegin(); it != object.cend(); ++it)
+        for (auto it = object.constBegin(); it != object.constEnd(); ++it)
             sanitized.insert(it.key(), redactSensitiveUrls(it.value()));
         return sanitized;
     }
@@ -4936,7 +4936,7 @@ static QJsonValue sanitizeDiagnosticJson(const QJsonValue &value)
     if (value.isObject()) {
         QJsonObject safe;
         const QJsonObject object = value.toObject();
-        for (auto it = object.cbegin(); it != object.cend(); ++it)
+        for (auto it = object.constBegin(); it != object.constEnd(); ++it)
             safe.insert(it.key(), sanitizeDiagnosticJson(it.value()));
         return safe;
     }

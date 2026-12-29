@@ -457,7 +457,7 @@ QMap<QString, QString> resolvedDirectVersions(const QJsonObject &lock,
 
     if (lockVersion >= 2 && lock.value(QStringLiteral("packages")).isObject()) {
         const QJsonObject packages = lock.value(QStringLiteral("packages")).toObject();
-        for (auto it = packages.cbegin(); it != packages.cend(); ++it) {
+        for (auto it = packages.constBegin(); it != packages.constEnd(); ++it) {
             const QString name = packageNameFromLockPath(it.key());
             if (name.isEmpty() || !it.value().isObject())
                 continue;
@@ -482,7 +482,7 @@ QMap<QString, QString> resolvedDirectVersions(const QJsonObject &lock,
         return versions;
     }
     const QJsonObject dependencies = dependenciesValue.toObject();
-    for (auto it = dependencies.cbegin(); it != dependencies.cend(); ++it) {
+    for (auto it = dependencies.constBegin(); it != dependencies.constEnd(); ++it) {
         if (!it.value().isObject())
             continue;
         const QString version = it.value().toObject()
@@ -579,7 +579,7 @@ ProjectDependencyAuditResult auditNpmProjectReadOnly(
             continue;
         }
         const QJsonObject items = value.toObject();
-        for (auto it = items.cbegin(); it != items.cend(); ++it) {
+        for (auto it = items.constBegin(); it != items.constEnd(); ++it) {
             if (!it.value().isString()) {
                 malformedSection = true;
                 continue;
