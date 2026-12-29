@@ -4402,6 +4402,49 @@ TestCase {
                 "the custom native strip must preserve keyboard activation and model synchronization")
     }
 
+    function test_desktop_update_source_panel_is_read_only_and_requires_plan() {
+        mainWindow.reducedMotion = true
+        compare(softwareModel.installDesktopUpdateSourceRowForTest(), 0)
+        mainWindow.setSelected(0, true, true)
+        mainWindow.detailTabIndex = 3
+        tryVerify(() => mainWindow.selectedDetailInstance().identityManager === "xdg-desktop")
+        tryCompare(named("desktopUpdateSourcePanel"), "visible", true)
+        tryCompare(named("detailPanel"), "opacity", 1)
+        softwareModel.setDesktopUpdatePlanForTest(false)
+        tryCompare(named("desktopUpdatePlanState"), "text", "不可执行只读检查")
+        const checkButton = named("checkDesktopUpdateSourceButton")
+        verify(checkButton !== null)
+        compare(checkButton.enabled, false,
+                "a blocked desktop update source must not start a network check")
+        verify(named("desktopUpdatePlanReason").text.indexOf("网页应用") >= 0,
+               "the blocked reason must stay visible")
+        const detailScroll = named("detailContentScroll")
+        const generateButton = named("generateDesktopUpdatePlanButton")
+        verify(generateButton !== null)
+        detailScroll.contentY = Math.max(0, detailScroll.contentHeight - detailScroll.height)
+        wait(50)
+        mouseClick(generateButton)
+        compare(mainWindow.selectedDetailInstance().identityManager, "xdg-desktop",
+                "the desktop plan button click must stay on the selected desktop entry")
+        compare(softwareModel.desktopUpdateCheckCallCount, 0,
+                "generating a plan must not query GitHub")
+        softwareModel.setDesktopUpdatePlanForTest(true)
+        tryCompare(named("desktopUpdatePlanState"), "text", "可只读检查 GitHub Releases latest")
+        tryCompare(checkButton, "enabled", true)
+        verify(named("desktopUpdatePlanTarget").text
+                   .indexOf("https://api.github.com/repos/fixture/app/releases/latest") >= 0,
+               "the panel must show the exact read-only GitHub Releases API URL")
+        verify(named("desktopUpdateReadOnlyNotice").text.indexOf("不下载") >= 0
+                   && named("desktopUpdateReadOnlyNotice").text.indexOf("不替换") >= 0,
+               "the panel must state the read-only boundary")
+        detailScroll.contentY = Math.max(0, detailScroll.contentHeight - detailScroll.height)
+        wait(50)
+        mouseClick(checkButton)
+        compare(softwareModel.desktopUpdateCheckCallCount, 1)
+        verify(softwareModel.desktopUpdateStatus.indexOf("只读检查") >= 0)
+        tryCompare(named("desktopUpdateStatus"), "text", softwareModel.desktopUpdateStatus)
+    }
+
     function test_aur_delegated_plan_panel_requires_available_plan_and_delegates_to_helper() {
         mainWindow.reducedMotion = true
         compare(softwareModel.installAurDelegatedPlanRowForTest(), 0)

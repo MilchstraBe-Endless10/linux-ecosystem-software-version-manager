@@ -2439,6 +2439,12 @@ ApplicationWindow {
         reason: "当前 SoftwareModel 不提供 AUR 委托计划。",
         executionAvailable: false
     })
+    readonly property var desktopUpdatePlan: softwareModel.desktopUpdatePlan || ({
+        state: "not_available",
+        stateLabel: "当前模型未接入桌面入口更新源计划",
+        reason: "当前 SoftwareModel 不提供桌面入口只读检查计划。",
+        canCheck: false
+    })
     readonly property var pipxPlan: softwareModel.pipxUpdatePlan || ({
         state: "not_available",
         stateLabel: "当前模型未接入 pipx 计划",
@@ -2715,7 +2721,8 @@ ApplicationWindow {
         const plan = manager === "flatpak" ? root.flatpakPlan
             : manager === "pipx" ? root.pipxPlan
             : manager === "npm" ? root.npmGlobalPlan
-            : manager === "pacman" ? root.aurPlan : ({})
+            : manager === "pacman" ? root.aurPlan
+            : manager === "xdg-desktop" ? root.desktopUpdatePlan : ({})
         if (plan && plan.instanceId === instanceId && plan.state
                 && plan.state !== "not_generated" && plan.state !== "no_instance_selected"
                 && plan.state !== "stale")
@@ -2740,6 +2747,11 @@ ApplicationWindow {
                 softwareModel.selectAurPlanInstance(instanceId)
             if (typeof softwareModel.generateAurDelegatedUpdatePlanForSelectedInstance === "function")
                 softwareModel.generateAurDelegatedUpdatePlanForSelectedInstance()
+        } else if (manager === "xdg-desktop") {
+            if (typeof softwareModel.selectDesktopUpdatePlanInstance === "function")
+                softwareModel.selectDesktopUpdatePlanInstance(instanceId)
+            if (typeof softwareModel.generateDesktopUpdatePlanForSelectedInstance === "function")
+                softwareModel.generateDesktopUpdatePlanForSelectedInstance()
         }
     }
 
@@ -3413,6 +3425,10 @@ ApplicationWindow {
                 ? (instance.instanceId || "") : ""
         if (typeof softwareModel.selectAurPlanInstance === "function")
             softwareModel.selectAurPlanInstance(aurInstanceId)
+        var desktopInstanceId = instance && instance.identityManager === "xdg-desktop"
+                ? (instance.instanceId || "") : ""
+        if (typeof softwareModel.selectDesktopUpdatePlanInstance === "function")
+            softwareModel.selectDesktopUpdatePlanInstance(desktopInstanceId)
     }
 
     function selectedInstanceOffset(record, instances) {
@@ -15636,11 +15652,131 @@ ApplicationWindow {
                 }
             }
             Rectangle {
+                objectName: "desktopUpdateSourcePanel"
+                visible: root.detailTabIndex === 3
+                         && root.selectedDetailInstance().identityManager === "xdg-desktop"
+                width: parent.width
+                height: root.height < 800 ? 372 : 410
+                radius: 14
+                color: (root.darkMode ? root.nightSurface : "#f7f9ffff")
+                border.color: (root.darkMode ? root.nightInset : "#d4def4")
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 11
+                    spacing: 4
+                    LiteralText {
+                        text: "桌面入口更新源（只读检查）"
+                        color: root.ink
+                        font.pixelSize: 13
+                        font.bold: true
+                    }
+                    LiteralText {
+                        objectName: "desktopUpdateSourceSummary"
+                        width: parent.width
+                        text: "%1 · 已装 %2"
+                            .arg(root.desktopUpdatePlan.sourceKindLabel || "更新源类型未知")
+                            .arg(root.desktopUpdatePlan.installedVersion || "未登记")
+                        color: root.mutedInk
+                        font.pixelSize: 9
+                        elide: Text.ElideRight
+                    }
+                    LiteralText {
+                        objectName: "desktopUpdatePlanState"
+                        width: parent.width
+                        text: root.desktopUpdatePlan.stateLabel || "尚未生成桌面入口只读检查计划"
+                        color: root.desktopUpdatePlan.canCheck === true ? root.ink : "#a56b12"
+                        font.pixelSize: 11
+                        font.bold: true
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    LiteralText {
+                        objectName: "desktopUpdatePlanTarget"
+                        width: parent.width
+                        text: root.desktopUpdatePlan.apiUrl
+                            ? "只读 API · " + root.desktopUpdatePlan.apiUrl
+                            : (root.desktopUpdatePlan.sourceTarget
+                               || root.desktopUpdatePlan.detail || "未发现受支持的更新源")
+                        color: root.mutedInk
+                        font.pixelSize: 8
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    LiteralText {
+                        objectName: "desktopUpdatePlanReason"
+                        width: parent.width
+                        text: root.desktopUpdatePlan.canCheck === true
+                            ? "资产模式 · " + (root.desktopUpdatePlan.assetPattern
+                                              || "未指定（仅核对最新发布版本）")
+                            : (root.desktopUpdatePlan.checkBlockedReason
+                               || root.desktopUpdatePlan.reason
+                               || "计划只基于当前扫描结果。")
+                        color: root.mutedInk
+                        font.pixelSize: 9
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    RowLayout {
+                        width: parent.width
+                        spacing: 8
+                        MotionButton {
+                            objectName: "generateDesktopUpdatePlanButton"
+                            Layout.fillWidth: true
+                            text: softwareModel.scanRunning ? "扫描刷新中" : "生成只读检查计划"
+                            enabled: !root.visualReferenceMode && !softwareModel.scanRunning
+                                     && typeof softwareModel.generateDesktopUpdatePlanForSelectedInstance === "function"
+                            font.pixelSize: 9
+                            onClicked: softwareModel.generateDesktopUpdatePlanForSelectedInstance()
+                        }
+                        MotionButton {
+                            objectName: "checkDesktopUpdateSourceButton"
+                            Layout.fillWidth: true
+                            text: softwareModel.desktopUpdateCheckBusy
+                                ? "只读查询中…" : "只读检查 GitHub Releases"
+                            enabled: !root.visualReferenceMode && !softwareModel.scanRunning
+                                     && root.desktopUpdatePlan.canCheck === true
+                                     && !softwareModel.desktopUpdateCheckBusy
+                                     && typeof softwareModel.checkDesktopUpdateSourceForSelectedInstance === "function"
+                            font.pixelSize: 9
+                            onClicked: softwareModel.checkDesktopUpdateSourceForSelectedInstance()
+                        }
+                    }
+                    LiteralText {
+                        objectName: "desktopUpdateStatus"
+                        width: parent.width
+                        text: softwareModel.desktopUpdateStatus || "尚未检查桌面入口更新源"
+                        color: text.indexOf("未检查") >= 0 || text.indexOf("失败") >= 0
+                            || text.indexOf("限流") >= 0 || text.indexOf("超时") >= 0
+                            || text.indexOf("无效") >= 0
+                            ? "#a56b12" : root.mutedInk
+                        font.pixelSize: 8
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 3
+                        elide: Text.ElideRight
+                    }
+                    LiteralText {
+                        objectName: "desktopUpdateReadOnlyNotice"
+                        width: parent.width
+                        text: root.desktopUpdatePlan.readOnlyNotice
+                            || "只读检查：仅查询 GitHub Releases latest 元数据；不下载资产、不替换文件、不执行 AppImage 或安装程序。"
+                        color: root.mutedInk
+                        font.pixelSize: 8
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+            Rectangle {
                 visible: root.detailTabIndex === 3
                          && root.selectedDetailInstance().identityManager !== "flatpak"
                          && root.selectedDetailInstance().identityManager !== "pipx"
                          && root.selectedDetailInstance().identityManager !== "npm"
                          && root.selectedDetailInstance().identityManager !== "pacman"
+                         && root.selectedDetailInstance().identityManager !== "xdg-desktop"
                 width: parent.width
                 height: root.height < 800 ? 62 : 82
                 radius: 14

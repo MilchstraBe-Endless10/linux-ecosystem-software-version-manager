@@ -75,6 +75,7 @@
 #include "flatpak_cli_adapter.hpp"
 #include "flatpak_update_execution.hpp"
 #include "aur_helper_update.hpp"
+#include "desktop_update_source.hpp"
 #include "npm_global_adapter.hpp"
 #include "npm_query_authorization_store.hpp"
 #include "pnpm_global_adapter.hpp"
@@ -218,6 +219,11 @@ struct SoftwareRecord {
     QString description;
     QString scope;
     QString detailLine;
+    QString desktopUpdateKind;
+    QString desktopUpdateTarget;
+    QString desktopUpdateAssetPattern;
+    QString desktopUpdateDetail;
+    QString desktopUpdateAppImagePath;
     ecosystem::core::InstanceIdentity identity;
     ecosystem::core::UpdateRisk installedRisk = ecosystem::core::UpdateRisk::unknown;
 };
@@ -4236,6 +4242,11 @@ struct ManualAppEvidence {
     QString updateProvider;
     QString updateTarget;
     QString sourceLabel;
+    QString desktopUpdateKind;
+    QString desktopUpdateTarget;
+    QString desktopUpdateAssetPattern;
+    QString desktopUpdateDetail;
+    QString appImagePath;
     ecosystem::core::UpdateRisk risk = ecosystem::core::UpdateRisk::unknown;
 };
 
@@ -4314,13 +4325,26 @@ static QString readAsarPackageVersion(const QString &asarPath)
     return packageDocument.object().value(QStringLiteral("version")).toString();
 }
 
-static QString readManualAppVersion(const QString &root, const QString &binary)
+static QString manualAppVersionFromFileName(const QString &binary)
 {
-    const QStringList packageFiles{
+    static const QRegularExpression versionPattern(
+        QStringLiteral("(\\d+\\.\\d+(?:\\.\\d+)?)"));
+    const auto match = versionPattern.match(QFileInfo(binary).fileName());
+    return match.hasMatch() ? match.captured(1) : QString{};
+}
+
+static QString readManualAppVersion(const QString &root, const QString &binary,
+                                      const QString &resourcesRoot = QString())
+{
+    QStringList packageFiles{
         root + QStringLiteral("/resources/app/package.json"),
         root + QStringLiteral("/app/package.json"),
         root + QStringLiteral("/package.json"),
         root + QStringLiteral("/resources/app.asar.unpacked/package.json")};
+    if (!resourcesRoot.isEmpty()) {
+        packageFiles << resourcesRoot + QStringLiteral("/app/package.json")
+                     << resourcesRoot + QStringLiteral("/package.json");
+    }
     for (const QString &path : packageFiles) {
         QFile file(path);
         if (!file.exists() || file.size() > 512 * 1024 || !file.open(QIODevice::ReadOnly))
@@ -4330,19 +4354,18 @@ static QString readManualAppVersion(const QString &root, const QString &binary)
         if (!version.isEmpty())
             return version;
     }
-    const QStringList asarFiles{
+    QStringList asarFiles{
         root + QStringLiteral("/resources/app.asar"),
         root + QStringLiteral("/app/resources/app.asar"),
         root + QStringLiteral("/squashfs-root/resources/app.asar")};
+    if (!resourcesRoot.isEmpty())
+        asarFiles << resourcesRoot + QStringLiteral("/app.asar");
     for (const QString &path : asarFiles) {
         const QString version = readAsarPackageVersion(path);
         if (!version.isEmpty())
             return version;
     }
-    static const QRegularExpression versionPattern(
-        QStringLiteral("(\\d+\\.\\d+(?:\\.\\d+)?)"));
-    const auto match = versionPattern.match(QFileInfo(binary).fileName());
-    return match.hasMatch() ? match.captured(1) : QString{};
+    return manualAppVersionFromFileName(binary);
 }
 
 static ManualAppEvidence inspectManualDesktopApp(const DesktopLauncher &launcher)
@@ -4354,11 +4377,16 @@ static ManualAppEvidence inspectManualDesktopApp(const DesktopLauncher &launcher
         || exec.contains(QStringLiteral("--app=http"))) {
         evidence.webApp = true;
         evidence.sourceLabel = QStringLiteral("网页应用 · 无本地版本");
+        evidence.desktopUpdateKind = QStringLiteral("web-app");
+        evidence.desktopUpdateDetail = QStringLiteral("网页应用，无本地更新源");
         return evidence;
     }
     QString binary = desktopExecBinary(exec);
-    if (binary.isEmpty())
+    if (binary.isEmpty()) {
+        evidence.desktopUpdateKind = QStringLiteral("none");
+        evidence.desktopUpdateDetail = QStringLiteral("桌面入口未声明可解析的 Exec 目标");
         return evidence;
+    }
     binary = expandHomePath(binary);
     if (!binary.startsWith(QLatin1Char('/'))) {
         const QString resolved = QStandardPaths::findExecutable(binary);
@@ -4394,6 +4422,18 @@ static ManualAppEvidence inspectManualDesktopApp(const DesktopLauncher &launcher
         const qsizetype slash = relative.indexOf(QLatin1Char('/'));
         evidence.installRoot = optPrefix + (slash > 0 ? relative.left(slash) : relative);
     }
+    ecosystem::inventory::desktop::AppImageInspection appImage;
+    QString appImagePath;
+    if (binaryInfo.exists() && binaryInfo.isFile()) {
+        appImage = ecosystem::inventory::desktop::inspect_appimage(binary);
+        if (appImage.is_appimage) {
+            appImagePath = binary;
+        } else if (target != binary && QFileInfo(target).isFile()) {
+            appImage = ecosystem::inventory::desktop::inspect_appimage(target);
+            if (appImage.is_appimage)
+                appImagePath = target;
+        }
+    }
     if (!evidence.installRoot.isEmpty()) {
         const QDir root(evidence.installRoot);
         QString updateFile;
@@ -4426,15 +4466,74 @@ static ManualAppEvidence inspectManualDesktopApp(const DesktopLauncher &launcher
                 if (provider == QLatin1String("github") && !owner.isEmpty() && !repo.isEmpty()) {
                     evidence.updateProvider = QStringLiteral("github");
                     evidence.updateTarget = owner + QLatin1Char('/') + repo;
+                    evidence.desktopUpdateKind = QStringLiteral("app-update-yml-github");
+                    if (ecosystem::inventory::desktop::is_safe_github_coordinate(
+                            owner.toStdString(), repo.toStdString())) {
+                        evidence.desktopUpdateTarget = evidence.updateTarget;
+                        evidence.desktopUpdateDetail =
+                            QStringLiteral("Electron app-update.yml · GitHub Releases");
+                    } else {
+                        evidence.desktopUpdateDetail =
+                            QStringLiteral("app-update.yml 的 GitHub 坐标无效：%1")
+                                .arg(evidence.updateTarget);
+                    }
                 } else if (!url.isEmpty() && url.startsWith(QStringLiteral("https://"))) {
                     evidence.updateProvider = QStringLiteral("generic");
                     evidence.updateTarget = url;
+                    evidence.desktopUpdateKind = QStringLiteral("app-update-yml-generic");
+                    evidence.desktopUpdateDetail =
+                        QStringLiteral("Electron app-update.yml 使用 generic 更新地址，只读检查暂不支持");
                 }
             }
         }
-        evidence.version = readManualAppVersion(evidence.installRoot, binary);
+        evidence.version = readManualAppVersion(
+            evidence.installRoot, binary,
+            updateFile.isEmpty() ? QString{} : QFileInfo(updateFile).absolutePath());
     }
-    if (evidence.updateProvider == QLatin1String("github")) {
+    if (!appImagePath.isEmpty()) {
+        evidence.appImagePath = appImagePath;
+        if (evidence.version.isEmpty())
+            evidence.version = manualAppVersionFromFileName(appImagePath);
+        if (appImage.has_update_info) {
+            const auto &info = appImage.update_info;
+            if (!appImage.error.empty() || info.kind == "invalid") {
+                evidence.desktopUpdateKind = QStringLiteral("appimage-invalid");
+                evidence.desktopUpdateTarget.clear();
+                evidence.desktopUpdateAssetPattern.clear();
+                evidence.desktopUpdateDetail = appImage.error.empty()
+                    ? QStringLiteral("AppImage .upd_info 更新信息格式无效")
+                    : QString::fromStdString(appImage.error);
+            } else if (info.github_releases_supported) {
+                evidence.desktopUpdateKind = QStringLiteral("appimage-gh-releases-zsync");
+                evidence.desktopUpdateTarget =
+                    QString::fromStdString(info.github_owner + "/" + info.github_repo);
+                evidence.desktopUpdateAssetPattern =
+                    QString::fromStdString(info.github_pattern);
+                evidence.desktopUpdateDetail = QString::fromStdString(info.detail);
+                evidence.updateProvider = QStringLiteral("github");
+                evidence.updateTarget = evidence.desktopUpdateTarget;
+            } else {
+                evidence.desktopUpdateKind =
+                    QStringLiteral("appimage-") + QString::fromStdString(info.kind);
+                evidence.desktopUpdateTarget.clear();
+                evidence.desktopUpdateAssetPattern.clear();
+                evidence.desktopUpdateDetail = QString::fromStdString(info.detail);
+            }
+        } else if (evidence.desktopUpdateKind.isEmpty()) {
+            evidence.desktopUpdateKind = QStringLiteral("appimage");
+            evidence.desktopUpdateDetail = appImage.error.empty()
+                ? QStringLiteral("AppImage 中没有 .upd_info 段")
+                : QString::fromStdString(appImage.error);
+        }
+    }
+    if (!appImagePath.isEmpty() && evidence.desktopUpdateKind.startsWith(QStringLiteral("appimage"))) {
+        if (evidence.desktopUpdateKind == QLatin1String("appimage-gh-releases-zsync")) {
+            evidence.sourceLabel = QStringLiteral("AppImage · GitHub Releases (%1)")
+                .arg(evidence.desktopUpdateTarget);
+        } else {
+            evidence.sourceLabel = QStringLiteral("AppImage · %1").arg(evidence.desktopUpdateDetail);
+        }
+    } else if (evidence.updateProvider == QLatin1String("github")) {
         evidence.sourceLabel = QStringLiteral("手动安装 · GitHub releases (%1)").arg(evidence.updateTarget);
     } else if (evidence.updateProvider == QLatin1String("generic")) {
         evidence.sourceLabel = QStringLiteral("手动安装 · 更新源 %1").arg(evidence.updateTarget);
@@ -4446,8 +4545,154 @@ static ManualAppEvidence inspectManualDesktopApp(const DesktopLauncher &launcher
     } else {
         evidence.sourceLabel = QStringLiteral("桌面入口 · 未发现本地安装根目录");
     }
+    if (evidence.desktopUpdateKind.isEmpty()) {
+        evidence.desktopUpdateKind = QStringLiteral("none");
+        evidence.desktopUpdateDetail = evidence.installRoot.isEmpty()
+            ? QStringLiteral("未发现本地安装根目录或更新源")
+            : QStringLiteral("未发现 app-update.yml 或 AppImage 更新信息");
+    }
     evidence.risk = ecosystem::core::UpdateRisk::medium;
     return evidence;
+}
+
+static QString desktopUpdateKindLabel(const QString &kind)
+{
+    if (kind == QLatin1String("appimage-gh-releases-zsync"))
+        return QStringLiteral("AppImage .upd_info · gh-releases-zsync (latest)");
+    if (kind == QLatin1String("app-update-yml-github"))
+        return QStringLiteral("Electron app-update.yml · GitHub Releases");
+    if (kind == QLatin1String("app-update-yml-generic"))
+        return QStringLiteral("Electron app-update.yml · generic 地址");
+    if (kind == QLatin1String("appimage-zsync"))
+        return QStringLiteral("AppImage .upd_info · zsync 直链");
+    if (kind == QLatin1String("appimage-bintray-zsync"))
+        return QStringLiteral("AppImage .upd_info · bintray-zsync");
+    if (kind == QLatin1String("appimage-pling-v1-zsync"))
+        return QStringLiteral("AppImage .upd_info · pling-v1-zsync");
+    if (kind == QLatin1String("appimage-invalid"))
+        return QStringLiteral("AppImage .upd_info · 格式无效");
+    if (kind == QLatin1String("appimage"))
+        return QStringLiteral("AppImage · 无 .upd_info 更新信息");
+    if (kind == QLatin1String("web-app"))
+        return QStringLiteral("网页应用 · 无本地更新源");
+    if (kind == QLatin1String("none") || kind.isEmpty())
+        return QStringLiteral("未发现受支持的更新源");
+    return QStringLiteral("其他更新源 · %1").arg(kind);
+}
+
+static QString desktopUpdateCheckStateLabel(const QString &state)
+{
+    if (state == QLatin1String("candidate"))
+        return QStringLiteral("发现新版本");
+    if (state == QLatin1String("up_to_date"))
+        return QStringLiteral("已是最新");
+    if (state == QLatin1String("installed_newer"))
+        return QStringLiteral("已装版本更高");
+    if (state == QLatin1String("unknown"))
+        return QStringLiteral("版本无法比较");
+    if (state == QLatin1String("rate_limited"))
+        return QStringLiteral("GitHub API 限流或拒绝");
+    if (state == QLatin1String("timeout"))
+        return QStringLiteral("请求超时");
+    if (state == QLatin1String("not_found"))
+        return QStringLiteral("仓库或发布不存在");
+    if (state == QLatin1String("invalid_release"))
+        return QStringLiteral("发布信息无效");
+    if (state == QLatin1String("error"))
+        return QStringLiteral("网络请求失败");
+    return QStringLiteral("未检查");
+}
+
+static QVariantMap buildDesktopUpdatePlan(const QVector<SoftwareRecord> &records,
+                                          const QString &instanceId, bool scanRunning)
+{
+    const QString notice = QStringLiteral(
+        "只读检查：仅查询 GitHub Releases latest 元数据；不下载资产、不替换文件、不执行 AppImage 或安装程序。");
+    if (instanceId.isEmpty()) {
+        return {{QStringLiteral("state"), QStringLiteral("no_instance_selected")},
+                {QStringLiteral("stateLabel"), QStringLiteral("未选择桌面入口")},
+                {QStringLiteral("reason"), QStringLiteral("请先选择一个具体的桌面入口记录。")},
+                {QStringLiteral("instanceId"), QString{}},
+                {QStringLiteral("canCheck"), false},
+                {QStringLiteral("checkBlockedReason"), QStringLiteral("请先选择一个具体的桌面入口记录。")},
+                {QStringLiteral("readOnlyNotice"), notice}};
+    }
+    const auto matches = [&instanceId](const SoftwareRecord &record) {
+        return record.identity.manager == "xdg-desktop" && record.instanceId == instanceId;
+    };
+    const auto row = std::find_if(records.cbegin(), records.cend(), matches);
+    if (row == records.cend()
+        || std::find_if(row + 1, records.cend(), matches) != records.cend()) {
+        return {{QStringLiteral("state"), QStringLiteral("blocked")},
+                {QStringLiteral("stateLabel"), QStringLiteral("未找到桌面入口记录")},
+                {QStringLiteral("reason"), QStringLiteral("当前快照中没有唯一匹配的桌面入口记录。")},
+                {QStringLiteral("instanceId"), instanceId},
+                {QStringLiteral("canCheck"), false},
+                {QStringLiteral("checkBlockedReason"), QStringLiteral("当前快照中没有唯一匹配的桌面入口记录。")},
+                {QStringLiteral("readOnlyNotice"), notice}};
+    }
+    const SoftwareRecord &record = *row;
+    const QString kind = record.desktopUpdateKind;
+    const QString installed = record.currentVersion == QLatin1String("未登记")
+        ? QString{} : record.currentVersion;
+    QVariantMap plan;
+    plan.insert(QStringLiteral("instanceId"), record.instanceId);
+    plan.insert(QStringLiteral("displayName"), record.displayName);
+    plan.insert(QStringLiteral("installedVersion"), installed);
+    plan.insert(QStringLiteral("sourceKind"), kind);
+    plan.insert(QStringLiteral("sourceKindLabel"), desktopUpdateKindLabel(kind));
+    plan.insert(QStringLiteral("sourceTarget"), record.desktopUpdateTarget);
+    plan.insert(QStringLiteral("assetPattern"), record.desktopUpdateAssetPattern);
+    plan.insert(QStringLiteral("appImagePath"), record.desktopUpdateAppImagePath);
+    plan.insert(QStringLiteral("detail"), record.desktopUpdateDetail);
+    plan.insert(QStringLiteral("readOnlyNotice"), notice);
+    const bool githubKind = kind == QLatin1String("appimage-gh-releases-zsync")
+        || kind == QLatin1String("app-update-yml-github");
+    QString blocked;
+    if (scanRunning) {
+        blocked = QStringLiteral("扫描刷新中；等待扫描完成后再生成只读检查计划。");
+    } else if (!githubKind) {
+        blocked = record.desktopUpdateDetail.isEmpty()
+            ? QStringLiteral("该桌面入口未发现受支持的只读更新源。")
+            : record.desktopUpdateDetail;
+    } else {
+        const QString target = record.desktopUpdateTarget;
+        const qsizetype slash = target.indexOf(QLatin1Char('/'));
+        const std::string owner = slash > 0 ? target.left(slash).toStdString() : std::string{};
+        const std::string repo = slash > 0 ? target.mid(slash + 1).toStdString() : std::string{};
+        if (slash <= 0
+            || !ecosystem::inventory::desktop::is_safe_github_coordinate(owner, repo)) {
+            blocked = QStringLiteral("GitHub 坐标无效：%1")
+                .arg(target.isEmpty() ? QStringLiteral("未登记") : target);
+        } else {
+            const QUrl apiUrl = ecosystem::inventory::desktop::github_release_api_url(owner, repo);
+            if (!apiUrl.isValid() || apiUrl.scheme() != QLatin1String("https")
+                || apiUrl.host() != QLatin1String("api.github.com")) {
+                blocked = QStringLiteral("GitHub Releases API 地址无效。");
+            } else {
+                plan.insert(QStringLiteral("owner"), QString::fromStdString(owner));
+                plan.insert(QStringLiteral("repo"), QString::fromStdString(repo));
+                plan.insert(QStringLiteral("apiUrl"), apiUrl.toString());
+                if (kind == QLatin1String("appimage-gh-releases-zsync")
+                    && record.desktopUpdateAssetPattern.isEmpty()) {
+                    blocked = QStringLiteral("AppImage 资产模式为空。");
+                }
+            }
+        }
+    }
+    plan.insert(QStringLiteral("canCheck"), blocked.isEmpty());
+    plan.insert(QStringLiteral("checkKind"), blocked.isEmpty()
+        ? QStringLiteral("github-releases-latest") : QStringLiteral("none"));
+    if (blocked.isEmpty()) {
+        plan.insert(QStringLiteral("state"), QStringLiteral("ready"));
+        plan.insert(QStringLiteral("stateLabel"), QStringLiteral("可只读检查 GitHub Releases latest"));
+    } else {
+        plan.insert(QStringLiteral("state"), QStringLiteral("blocked"));
+        plan.insert(QStringLiteral("stateLabel"), QStringLiteral("不可执行只读检查"));
+        plan.insert(QStringLiteral("checkBlockedReason"), blocked);
+        plan.insert(QStringLiteral("reason"), blocked);
+    }
+    return plan;
 }
 
 static QString localizedDesktopName(const QHash<QString, QString> &fields)
@@ -7319,6 +7564,11 @@ static InventoryScan scanLocalInventory(bool checkUpdates = false,
             ? QStringLiteral("~") + launcher.path.mid(QDir::homePath().size())
             : launcher.path;
         record.detailLine = QStringLiteral("%1 · %2").arg(launcher.id, displayPath);
+        record.desktopUpdateKind = manualApp.desktopUpdateKind;
+        record.desktopUpdateTarget = manualApp.desktopUpdateTarget;
+        record.desktopUpdateAssetPattern = manualApp.desktopUpdateAssetPattern;
+        record.desktopUpdateDetail = manualApp.desktopUpdateDetail;
+        record.desktopUpdateAppImagePath = manualApp.appImagePath;
         result.records.push_back(std::move(record));
     }
 
@@ -9585,6 +9835,10 @@ class SoftwareModel final : public QAbstractListModel {
     Q_PROPERTY(QVariantMap aurDelegatedUpdatePlan READ aurDelegatedUpdatePlan NOTIFY inventoryChanged)
     Q_PROPERTY(QString aurDelegatedUpdateStatus READ aurDelegatedUpdateStatus NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantList aurDelegationRecords READ aurDelegationRecords NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantMap desktopUpdatePlan READ desktopUpdatePlan NOTIFY inventoryChanged)
+    Q_PROPERTY(QString desktopUpdateStatus READ desktopUpdateStatus NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantList desktopUpdateRecords READ desktopUpdateRecords NOTIFY inventoryChanged)
+    Q_PROPERTY(bool desktopUpdateCheckBusy READ desktopUpdateCheckBusy NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap pipxUpdatePlan READ pipxUpdatePlan NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap npmGlobalUpdatePlan READ npmGlobalUpdatePlan NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap pacmanUpdatePlan READ pacmanUpdatePlan NOTIFY inventoryChanged)
@@ -9704,6 +9958,7 @@ public:
         loadAgentCliUpdateRecords();
         loadFlatpakUpdateRecords();
         loadAurDelegationRecords();
+        loadDesktopUpdateRecords();
     }
 
 #ifdef COSMOS_NATIVE_ACCEPTANCE
@@ -15642,6 +15897,315 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
         }
         if (changed)
             persistAurDelegationRecords();
+    }
+
+    QVariantMap desktopUpdatePlan() const
+    {
+        if (m_selectedDesktopPlanInstanceId.isEmpty()) {
+            return {{QStringLiteral("state"), QStringLiteral("no_instance_selected")},
+                    {QStringLiteral("stateLabel"), QStringLiteral("未选择桌面入口")},
+                    {QStringLiteral("reason"), QStringLiteral("请先选择一个具体的桌面入口记录。")},
+                    {QStringLiteral("instanceId"), QString{}},
+                    {QStringLiteral("canCheck"), false},
+                    {QStringLiteral("checkBlockedReason"), QStringLiteral("请先选择一个具体的桌面入口记录。")},
+                    {QStringLiteral("readOnlyNotice"), QStringLiteral(
+                        "只读检查：仅查询 GitHub Releases latest 元数据；不下载资产、不替换文件、不执行 AppImage 或安装程序。")}};
+        }
+        if (m_desktopUpdatePlan.isEmpty()) {
+            return {{QStringLiteral("state"), QStringLiteral("not_generated")},
+                    {QStringLiteral("stateLabel"), QStringLiteral("尚未生成桌面入口只读检查计划")},
+                    {QStringLiteral("reason"), QStringLiteral(
+                        "计划只根据当前扫描结果生成，不发起网络请求、不下载资产、不替换文件。")},
+                    {QStringLiteral("instanceId"), m_selectedDesktopPlanInstanceId},
+                    {QStringLiteral("canCheck"), false},
+                    {QStringLiteral("checkBlockedReason"), QStringLiteral("尚未生成桌面入口只读检查计划。")}};
+        }
+        QVariantMap current = m_desktopUpdatePlan;
+        const bool snapshotChanged = m_desktopPlanRequestRevision != m_inventoryRequestRevision;
+        if (m_scanRunning || snapshotChanged
+            || current.value(QStringLiteral("instanceId")).toString()
+                != m_selectedDesktopPlanInstanceId) {
+            current.insert(QStringLiteral("state"), QStringLiteral("stale"));
+            current.insert(QStringLiteral("stateLabel"), m_scanRunning
+                ? QStringLiteral("扫描刷新中") : QStringLiteral("旧计划已失效"));
+            current.insert(QStringLiteral("reasonCode"), m_scanRunning
+                ? QStringLiteral("snapshot_refreshing")
+                : QStringLiteral("snapshot_or_selection_changed"));
+            current.insert(QStringLiteral("reason"), m_scanRunning
+                ? QStringLiteral("扫描正在刷新；该计划不代表新快照。")
+                : QStringLiteral("所选实例或扫描快照已变化；请基于当前快照重新生成只读检查计划。"));
+            current.insert(QStringLiteral("canCheck"), false);
+            current.insert(QStringLiteral("checkBlockedReason"), current.value(QStringLiteral("reason")));
+            return current;
+        }
+        return current;
+    }
+
+    QString desktopUpdateStatus() const
+    {
+        return m_desktopUpdateStatus;
+    }
+
+    QVariantList desktopUpdateRecords() const
+    {
+        return m_desktopUpdateRecords;
+    }
+
+    bool desktopUpdateCheckBusy() const
+    {
+        return m_desktopUpdateCheckBusy;
+    }
+
+    QString desktopUpdateRecordsPath() const
+    {
+        const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        if (appData.isEmpty())
+            return {};
+        return QDir(appData).filePath(QStringLiteral("desktop-updates.json"));
+    }
+
+    void loadDesktopUpdateRecords()
+    {
+        const QString path = desktopUpdateRecordsPath();
+        if (path.isEmpty())
+            return;
+        QFile file(path);
+        if (!file.exists() || !file.open(QIODevice::ReadOnly))
+            return;
+        const QJsonDocument document = QJsonDocument::fromJson(file.readAll());
+        file.close();
+        if (!document.isObject())
+            return;
+        m_desktopUpdateRecords.clear();
+        const QJsonArray records = document.object().value(QStringLiteral("records")).toArray();
+        for (const QJsonValue &value : records) {
+            if (!value.isObject())
+                continue;
+            m_desktopUpdateRecords.push_back(value.toObject().toVariantMap());
+            if (m_desktopUpdateRecords.size() >= 50)
+                break;
+        }
+    }
+
+    void persistDesktopUpdateRecords()
+    {
+        const QString path = desktopUpdateRecordsPath();
+        if (path.isEmpty())
+            return;
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            return;
+        const QJsonDocument document(QJsonObject{
+            {QStringLiteral("version"), 1},
+            {QStringLiteral("readOnly"), true},
+            {QStringLiteral("records"), QJsonArray::fromVariantList(m_desktopUpdateRecords)}});
+        file.write(document.toJson(QJsonDocument::Indented));
+        file.close();
+    }
+
+    Q_INVOKABLE void selectDesktopUpdatePlanInstance(const QString &instanceId)
+    {
+        if (instanceId == m_selectedDesktopPlanInstanceId)
+            return;
+        m_selectedDesktopPlanInstanceId = instanceId;
+        m_desktopUpdatePlan.clear();
+        m_desktopPlanRequestRevision = m_inventoryRequestRevision;
+        emit inventoryChanged();
+    }
+
+    Q_INVOKABLE QVariantMap generateDesktopUpdatePlanForSelectedInstance()
+    {
+        m_desktopUpdatePlan = buildDesktopUpdatePlan(
+            m_records, m_selectedDesktopPlanInstanceId, m_scanRunning);
+        m_desktopPlanRequestRevision = m_inventoryRequestRevision;
+        emit inventoryChanged();
+        return desktopUpdatePlan();
+    }
+
+    Q_INVOKABLE QVariantMap checkDesktopUpdateSourceForSelectedInstance()
+    {
+        using namespace ecosystem::inventory::desktop;
+        const auto blocked = [this](const QString &detail) {
+            m_desktopUpdateStatus = QStringLiteral("未检查 · %1").arg(detail);
+            emit inventoryChanged();
+            return QVariantMap{{QStringLiteral("started"), false},
+                               {QStringLiteral("detail"), detail}};
+        };
+        if (m_visualReference || m_stressTest)
+            return blocked(QStringLiteral("当前是合成视图；未发起只读网络检查。"));
+        if (m_scanRunning)
+            return blocked(QStringLiteral("扫描刷新中；等待扫描完成后再检查。"));
+        if (m_selectedDesktopPlanInstanceId.isEmpty())
+            return blocked(QStringLiteral("请先选择一个具体的桌面入口记录。"));
+        if (m_desktopUpdateCheckBusy)
+            return blocked(QStringLiteral("已有一个只读 GitHub Releases 检查进行中。"));
+        const QVariantMap plan = generateDesktopUpdatePlanForSelectedInstance();
+        if (!plan.value(QStringLiteral("canCheck")).toBool()) {
+            const QString reason = plan.value(QStringLiteral("checkBlockedReason")).toString();
+            return blocked(reason.isEmpty()
+                ? plan.value(QStringLiteral("reason")).toString() : reason);
+        }
+        const QString apiUrl = plan.value(QStringLiteral("apiUrl")).toString();
+        const QUrl url(apiUrl);
+        if (!url.isValid() || url.scheme() != QLatin1String("https")
+            || url.host() != QLatin1String("api.github.com"))
+            return blocked(QStringLiteral("GitHub Releases API 地址无效。"));
+        const int port = releaseProxyPort();
+        if (port < 0)
+            return blocked(QStringLiteral("网络代理配置无效；未发起只读检查。"));
+
+        const QString instanceId = plan.value(QStringLiteral("instanceId")).toString();
+        const QString displayName = plan.value(QStringLiteral("displayName")).toString();
+        const QString installedVersion = plan.value(QStringLiteral("installedVersion")).toString();
+        const QString sourceKind = plan.value(QStringLiteral("sourceKind")).toString();
+        const QString sourceKindLabel = plan.value(QStringLiteral("sourceKindLabel")).toString();
+        const QString sourceTarget = plan.value(QStringLiteral("sourceTarget")).toString();
+        const QString assetPattern = plan.value(QStringLiteral("assetPattern")).toString();
+
+        auto *network = new QNetworkAccessManager(this);
+        if (port > 0)
+            network->setProxy(QNetworkProxy(QNetworkProxy::HttpProxy, QStringLiteral("127.0.0.1"),
+                                            static_cast<quint16>(port)));
+        QNetworkRequest request(url);
+        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+        request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+        request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
+        request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
+        request.setAttribute(QNetworkRequest::AuthenticationReuseAttribute, QNetworkRequest::Manual);
+        request.setRawHeader("User-Agent", "Cosmos-Software-Version-Manager");
+        request.setRawHeader("Cache-Control", "no-cache");
+        request.setRawHeader("Accept", "application/vnd.github+json");
+        m_desktopUpdateCheckBusy = true;
+        m_desktopUpdateStatus = QStringLiteral("正在只读查询 GitHub Releases latest：%1").arg(sourceTarget);
+        QNetworkReply *reply = network->get(request);
+        reply->setReadBufferSize(1024 * 1024);
+        QTimer::singleShot(8000, reply, [reply] {
+            if (!reply->isFinished())
+                reply->abort();
+        });
+        emit inventoryChanged();
+        connect(reply, &QNetworkReply::finished, this,
+                [this, reply, network, url, instanceId, displayName, installedVersion,
+                 sourceKind, sourceKindLabel, sourceTarget, assetPattern] {
+            const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const QNetworkReply::NetworkError networkError = reply->error();
+            const bool aborted = networkError == QNetworkReply::OperationCanceledError;
+            const QByteArray body = reply->readAll();
+            QString state;
+            QString relation = QStringLiteral("unknown");
+            QString latestVersion;
+            QString latestTag;
+            QString releaseUrl;
+            QString matchedAssetName;
+            QString matchedAssetDownloadUrl;
+            QString detail;
+            if (aborted) {
+                state = QStringLiteral("timeout");
+                detail = QStringLiteral("请求超时（8 秒）；未获取发布元数据。");
+            } else if (networkError != QNetworkReply::NoError) {
+                if (status == 403 || status == 429) {
+                    state = QStringLiteral("rate_limited");
+                    detail = QStringLiteral(
+                        "GitHub API 限流或拒绝访问（HTTP %1）；未认证请求每小时 60 次上限。").arg(status);
+                } else {
+                    state = QStringLiteral("error");
+                    detail = QStringLiteral("网络请求失败：%1（HTTP %2）")
+                        .arg(reply->errorString()).arg(status);
+                }
+            } else if (status == 404) {
+                state = QStringLiteral("not_found");
+                detail = QStringLiteral("GitHub 仓库或 latest release 不存在（HTTP 404）。");
+            } else if (status != 200) {
+                state = QStringLiteral("error");
+                detail = QStringLiteral("GitHub API 返回 HTTP %1。").arg(status);
+            } else {
+                std::string parseError;
+                const auto release = parse_github_latest_release(
+                    body, assetPattern.toStdString(), parseError);
+                if (!release) {
+                    state = QStringLiteral("invalid_release");
+                    detail = QString::fromStdString(parseError);
+                } else {
+                    latestTag = QString::fromStdString(release->tag_name);
+                    latestVersion = QString::fromStdString(release->version);
+                    releaseUrl = QString::fromStdString(release->html_url);
+                    matchedAssetName = QString::fromStdString(release->matched_asset_name);
+                    matchedAssetDownloadUrl =
+                        QString::fromStdString(release->matched_asset_download_url);
+                    if (latestVersion.isEmpty()) {
+                        state = QStringLiteral("unknown");
+                        relation = QStringLiteral("unknown");
+                        detail = QString::fromStdString(release->detail);
+                        if (detail.isEmpty())
+                            detail = QStringLiteral("发布 tag 不是可比较的版本号：%1").arg(latestTag);
+                    } else {
+                        const DesktopVersionRelation versionRelation = compare_desktop_versions(
+                            installedVersion.toStdString(), release->version);
+                        relation = QString::fromStdString(
+                            desktop_version_relation_name(versionRelation));
+                        if (versionRelation == DesktopVersionRelation::candidate) {
+                            state = QStringLiteral("candidate");
+                            detail = QStringLiteral("发现新版本 %1（已装 %2）。")
+                                .arg(latestVersion, installedVersion);
+                        } else if (versionRelation == DesktopVersionRelation::up_to_date) {
+                            state = QStringLiteral("up_to_date");
+                            detail = QStringLiteral("已是最新版本 %1。").arg(latestVersion);
+                        } else if (versionRelation == DesktopVersionRelation::installed_newer) {
+                            state = QStringLiteral("installed_newer");
+                            detail = QStringLiteral("已装版本 %1 高于最新发布 %2。")
+                                .arg(installedVersion, latestVersion);
+                        } else {
+                            state = QStringLiteral("unknown");
+                            relation = QStringLiteral("unknown");
+                            detail = installedVersion.isEmpty()
+                                ? QStringLiteral("已安装版本未登记，无法比较最新发布 %1。").arg(latestVersion)
+                                : QStringLiteral("无法比较已安装版本 %1 与最新发布 %2。")
+                                      .arg(installedVersion, latestVersion);
+                        }
+                        if (!release->detail.empty()) {
+                            const QString releaseDetail = QString::fromStdString(release->detail);
+                            if (!detail.contains(releaseDetail))
+                                detail += QStringLiteral(" ") + releaseDetail;
+                        }
+                    }
+                }
+            }
+            const QString checkedAtUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+            const QString stateLabel = desktopUpdateCheckStateLabel(state);
+            QVariantMap record{
+                {QStringLiteral("checkId"), QStringLiteral("desktop-check-%1").arg(
+                    QString::fromLatin1(QUuid::createUuid().toRfc4122().toHex()))},
+                {QStringLiteral("instanceId"), instanceId},
+                {QStringLiteral("displayName"), displayName},
+                {QStringLiteral("installedVersion"), installedVersion},
+                {QStringLiteral("sourceKind"), sourceKind},
+                {QStringLiteral("sourceKindLabel"), sourceKindLabel},
+                {QStringLiteral("sourceTarget"), sourceTarget},
+                {QStringLiteral("apiUrl"), url.toString()},
+                {QStringLiteral("assetPattern"), assetPattern},
+                {QStringLiteral("state"), state},
+                {QStringLiteral("stateLabel"), stateLabel},
+                {QStringLiteral("relation"), relation},
+                {QStringLiteral("latestVersion"), latestVersion},
+                {QStringLiteral("latestTag"), latestTag},
+                {QStringLiteral("releaseUrl"), releaseUrl},
+                {QStringLiteral("matchedAssetName"), matchedAssetName},
+                {QStringLiteral("matchedAssetDownloadUrl"), matchedAssetDownloadUrl},
+                {QStringLiteral("detail"), detail},
+                {QStringLiteral("checkedAtUtc"), checkedAtUtc},
+                {QStringLiteral("readOnly"), true}};
+            m_desktopUpdateRecords.prepend(record);
+            while (m_desktopUpdateRecords.size() > 50)
+                m_desktopUpdateRecords.removeLast();
+            persistDesktopUpdateRecords();
+            m_desktopUpdateCheckBusy = false;
+            m_desktopUpdateStatus = QStringLiteral("只读检查 · %1：%2").arg(stateLabel, detail);
+            network->deleteLater();
+            emit inventoryChanged();
+        });
+        return {{QStringLiteral("started"), true},
+                {QStringLiteral("detail"), m_desktopUpdateStatus}};
     }
 
     QVariantMap pipxUpdatePlan() const
@@ -25048,6 +25612,12 @@ private:
     quint64 m_aurPlanRequestRevision = 0;
     QString m_aurDelegatedUpdateStatus = QStringLiteral("尚未委托 AUR helper 更新");
     QVariantList m_aurDelegationRecords;
+    QVariantMap m_desktopUpdatePlan;
+    quint64 m_desktopPlanRequestRevision = 0;
+    QString m_desktopUpdateStatus = QStringLiteral("尚未检查桌面入口更新源");
+    QVariantList m_desktopUpdateRecords;
+    QString m_selectedDesktopPlanInstanceId;
+    bool m_desktopUpdateCheckBusy = false;
     QString m_pendingFlatpakCandidateCheckRunId;
     QString m_pendingFlatpakCandidateCheckInstanceId;
     QString m_pendingFlatpakCandidateCheckBaseRunId;

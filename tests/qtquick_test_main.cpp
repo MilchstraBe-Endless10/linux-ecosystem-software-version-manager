@@ -104,6 +104,10 @@ class FixtureInventoryModel final : public QAbstractListModel
     Q_PROPERTY(QVariantMap aurDelegatedUpdatePlan READ aurDelegatedUpdatePlan NOTIFY inventoryChanged)
     Q_PROPERTY(QString aurDelegatedUpdateStatus READ aurDelegatedUpdateStatus NOTIFY inventoryChanged)
     Q_PROPERTY(int aurDelegatedExecuteCallCount READ aurDelegatedExecuteCallCount NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantMap desktopUpdatePlan READ desktopUpdatePlan NOTIFY inventoryChanged)
+    Q_PROPERTY(QString desktopUpdateStatus READ desktopUpdateStatus NOTIFY inventoryChanged)
+    Q_PROPERTY(bool desktopUpdateCheckBusy READ desktopUpdateCheckBusy NOTIFY inventoryChanged)
+    Q_PROPERTY(int desktopUpdateCheckCallCount READ desktopUpdateCheckCallCount NOTIFY inventoryChanged)
     Q_PROPERTY(bool pacmanAdapterEnabled READ pacmanAdapterEnabled CONSTANT)
     Q_PROPERTY(QVariantMap pacmanPreflight READ pacmanPreflight NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap pacmanUpdateConfirmation READ pacmanUpdateConfirmation NOTIFY inventoryChanged)
@@ -615,6 +619,92 @@ public:
             {QStringLiteral("executionBlockedReason"), available
                 ? QString{} : QStringLiteral("当前快照没有 AUR 候选。")},
             {QStringLiteral("delegatedByOmarchy"), false}};
+        emit inventoryChanged();
+    }
+    QVariantMap desktopUpdatePlan() const { return desktop_update_plan_; }
+    QString desktopUpdateStatus() const { return desktop_update_status_; }
+    bool desktopUpdateCheckBusy() const { return false; }
+    int desktopUpdateCheckCallCount() const { return desktop_update_check_call_count_; }
+    Q_INVOKABLE void selectDesktopUpdatePlanInstance(const QString &instanceId)
+    {
+        if (desktop_selected_instance_id_ == instanceId)
+            return;
+        desktop_selected_instance_id_ = instanceId;
+        desktop_update_plan_.clear();
+        emit inventoryChanged();
+    }
+    Q_INVOKABLE QVariantMap generateDesktopUpdatePlanForSelectedInstance()
+    {
+        if (desktop_update_plan_.isEmpty()) {
+            desktop_update_plan_ = {
+                {QStringLiteral("state"), QStringLiteral("blocked")},
+                {QStringLiteral("stateLabel"), QStringLiteral("尚未生成桌面入口只读检查计划")},
+                {QStringLiteral("reason"), QStringLiteral("计划只基于当前扫描结果。")},
+                {QStringLiteral("canCheck"), false},
+                {QStringLiteral("checkBlockedReason"), QStringLiteral("当前测试夹具未设置可检查的桌面更新源。")},
+                {QStringLiteral("instanceId"), desktop_selected_instance_id_},
+                {QStringLiteral("readOnlyNotice"), QStringLiteral(
+                    "只读检查：仅查询 GitHub Releases latest 元数据；不下载资产、不替换文件、不执行 AppImage 或安装程序。")}};
+        }
+        emit inventoryChanged();
+        return desktop_update_plan_;
+    }
+    Q_INVOKABLE QVariantMap checkDesktopUpdateSourceForSelectedInstance()
+    {
+        if (!desktop_update_plan_.value(QStringLiteral("canCheck")).toBool())
+            return {{QStringLiteral("started"), false}};
+        ++desktop_update_check_call_count_;
+        desktop_update_status_ = QStringLiteral("只读检查 · 发现新版本：发现新版本 2.0.0（已装 1.0.0）。");
+        emit inventoryChanged();
+        return {{QStringLiteral("started"), true}};
+    }
+    Q_INVOKABLE int installDesktopUpdateSourceRowForTest()
+    {
+        beginResetModel();
+        QVariantMap row = record(QStringLiteral("desktop:fixture.desktop"),
+                                 QStringLiteral("desktop:fixture.desktop"),
+                                 QStringLiteral("Fixture AppImage"),
+                                 QStringLiteral("桌面应用入口"), QStringLiteral("1.0.0"),
+                                 QStringLiteral("AppImage · GitHub Releases (fixture/app)"),
+                                 QStringLiteral("用户级入口"));
+        row.insert(QStringLiteral("identityManager"), QStringLiteral("xdg-desktop"));
+        row.insert(QStringLiteral("identityScope"), QStringLiteral("user"));
+        row.insert(QStringLiteral("identityPackageId"), QStringLiteral("fixture.desktop"));
+        rows_ = {row};
+        instances_ = {row};
+        filterMode_ = 0;
+        endResetModel();
+        emit inventoryChanged();
+        return 0;
+    }
+    Q_INVOKABLE void setDesktopUpdatePlanForTest(bool canCheck)
+    {
+        desktop_update_plan_ = {
+            {QStringLiteral("state"), canCheck ? QStringLiteral("ready") : QStringLiteral("blocked")},
+            {QStringLiteral("stateLabel"), canCheck
+                ? QStringLiteral("可只读检查 GitHub Releases latest")
+                : QStringLiteral("不可执行只读检查")},
+            {QStringLiteral("reason"), canCheck
+                ? QString{} : QStringLiteral("网页应用，无本地更新源")},
+            {QStringLiteral("checkBlockedReason"), canCheck
+                ? QString{} : QStringLiteral("网页应用，无本地更新源")},
+            {QStringLiteral("canCheck"), canCheck},
+            {QStringLiteral("instanceId"), desktop_selected_instance_id_},
+            {QStringLiteral("displayName"), QStringLiteral("Fixture AppImage")},
+            {QStringLiteral("installedVersion"), QStringLiteral("1.0.0")},
+            {QStringLiteral("sourceKind"), QStringLiteral("appimage-gh-releases-zsync")},
+            {QStringLiteral("sourceKindLabel"),
+             QStringLiteral("AppImage .upd_info · gh-releases-zsync (latest)")},
+            {QStringLiteral("sourceTarget"), canCheck ? QStringLiteral("fixture/app") : QString{}},
+            {QStringLiteral("assetPattern"), canCheck
+                ? QStringLiteral("Fixture-*-x86_64.AppImage") : QString{}},
+            {QStringLiteral("apiUrl"), canCheck
+                ? QStringLiteral("https://api.github.com/repos/fixture/app/releases/latest") : QString{}},
+            {QStringLiteral("detail"), canCheck
+                ? QStringLiteral("gh-releases-zsync · latest 通道")
+                : QStringLiteral("网页应用，无本地更新源")},
+            {QStringLiteral("readOnlyNotice"), QStringLiteral(
+                "只读检查：仅查询 GitHub Releases latest 元数据；不下载资产、不替换文件、不执行 AppImage 或安装程序。")}};
         emit inventoryChanged();
     }
     QVariantMap pacmanPreflight() const { return pacman_preflight_; }
@@ -2248,6 +2338,10 @@ private:
     QString aur_delegated_update_status_ = QStringLiteral("尚未委托 AUR helper 更新");
     QString aur_selected_instance_id_;
     int aur_delegated_execute_call_count_ = 0;
+    QVariantMap desktop_update_plan_;
+    QString desktop_update_status_ = QStringLiteral("尚未检查桌面入口更新源");
+    QString desktop_selected_instance_id_;
+    int desktop_update_check_call_count_ = 0;
     QVariantMap pacman_preflight_{{QStringLiteral("state"), QStringLiteral("not_run")},
                                   {QStringLiteral("runId"), QString{}},
                                   {QStringLiteral("preflightId"), QString{}},
