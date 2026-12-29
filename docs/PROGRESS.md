@@ -2,7 +2,7 @@
 
 本文件记录每一项已完成的工作、改动内容、验证证据、当前进度与下一步。每次完成任务后更新并推送到 GitHub（分支 `codex/frontend-complete-v3`，PR #23）。时间均为 Asia/Shanghai（UTC+8）。
 
-## 当前进度（2026-12-29 21:20）
+## 当前进度（2026-12-29 21:43）
 
 | 阶段 | 状态 |
 |---|---|
@@ -17,10 +17,41 @@
 | P2-3 页面懒加载 / Main.qml 拆分 / 性能（设置 / 来源 / 洞察与恢复页懒加载；纯逻辑拆入 `logic.js`） | 已完成并本地验证（`ffa3850`；未做全部页面文件级拆分与受控性能基准） |
 | P2-4 无头 CLI 扩展（统一只读 `--cli status / queue / recovery` 与 `cosmos` 启动器） | 已完成并本地验证（`0607c7f`；未重新安装 Arch 包验证 `/usr/bin/cosmos` 落盘） |
 | P2-5 通知摘要 / 日报（默认关闭的可选每日/每周只读摘要） | 已完成并本地验证（`1ff2dd9`；仅应用前台运行时按计划生成，未在真实桌面通知服务上验证投递） |
-| P2 其余：B3 自动更新白名单、AppImage 安全替换 | 待开始 |
+| P2-6 B3 自动更新白名单 | 已完成并本地验证（`1de4aaf`；未在真实 GUI 中驱动真实自动更新全链路，未在真实桌面窗口截图检查） |
+| P2-7 AppImage 安全替换 | 待开始 |
 | 暂不做 / 后续：Snap / Homebrew / Nix、源码构建自动更新、fwupd、AUR 内置构建、通用回滚 | 后续按需 |
 
 ## 完成记录
+
+### 2026-12-29 21:43 · P2-6 B3 自动更新白名单（提交 `1de4aaf`）
+
+- **改动文件**
+  - 新增 `src/core/autoupdate/CMakeLists.txt`、`src/core/autoupdate/auto_update_whitelist.hpp`、`src/core/autoupdate/auto_update_whitelist.cpp`、`src/core/autoupdate/auto_update_whitelist_tests.cpp`
+  - 修改 `src/qtquick/CMakeLists.txt`、`src/qtquick/main.cpp`、`src/qtquick/Main.qml`、`tests/qtquick_test_main.cpp`、`tests/qml/tst_main_window_interactions.qml`
+- **做了什么**
+  - 新增纯逻辑核心模块 `auto_update_whitelist`（Qt6::Core，确定性、fail-closed）：
+    - 白名单默认关闭（`enabled=false`）；每条白名单项精确绑定 `instance_id + manager + scope + package_id + source_identity_id`，`entry_id = manager|scope|instance|package`；`schemaVersion=1` JSON 往返与严格校验（entry_id 一致性、仅允许用户级 CLI 管理器 npm / pnpm / bun / pipx / mise / uv、`scope=user`、来源身份非空、时间 / 结果字段合法），非法 JSON / 字段 / 超大文件一律重置为默认关闭并返回错误。
+    - 资格校验 `can_add_whitelist_entry` 拒绝：系统 / 管理员权限 / 完整系统升级 / Omarchy / AUR 人工审核 / 语言运行时 / 固定版本 / 项目级依赖 / 未知资产 / 锁文件变更 / 来源变化 / 未验证来源 / 预发布 / 跨主版本 / 无更高版本；版本策略仅允许 `patch`（仅补丁）或 `minor`（次版本与补丁，默认）。
+    - 评估顺序 `evaluate_candidate`：总开关关闭 → 未命中白名单 → 白名单项暂停 → 高风险阻止 → 来源变化 / 未验证来源（等待人工授权）→ 来源不可达 → 管理器冲突 → 版本策略（跨主版本 / patch 策略遇到 minor / 预发布阻止）→ `eligible`；`upsert_entry` 显式重新确认可覆盖同项并重置结果；`set_entry_paused`、`set_entry_version_policy`、`remove_entry`（删除规则不卸载软件）、`record_entry_result`（succeeded / failed / verification_mismatch / partial / skipped）。
+  - GUI 模型集成（`src/qtquick/main.cpp`）：
+    - `auto-update-whitelist.json` 持久化于 AppDataLocation；QSaveFile 原子写入并设 0600 权限；非普通文件 / 符号链接 / 超过大小上限 / JSON 或字段非法时 fail-closed 保持关闭且不覆盖原文件。
+    - 新增属性 `autoUpdateWhitelist`（enabled、storageReady、invalid、status、notice、entries、candidates、计数）与 `autoUpdateWhitelistStatus`；新增 `setAutoUpdateWhitelistEnabled`、`addAutoUpdateWhitelistEntry(instanceId, versionPolicy)`、`setAutoUpdateWhitelistEntryPaused`、`setAutoUpdateWhitelistEntryPolicy`、`removeAutoUpdateWhitelistEntry`；`setAgentCliAutoUpdateEnabled` 转发到白名单总开关以保持 API 兼容；旧的宽泛 `agentCliAutoUpdate/enabled` QSettings 不再作为自动更新门控，由新白名单文件取代。
+    - 自动模式更新任务 `agentCliUpdateJobs` 仅保留 `evaluate_candidate == eligible` 的候选并记录 `whitelistEntryId`；`maybeRunAgentCliAutoUpdate` 要求白名单开启且 entries 非空；`startAgentCliAutoUpdatePass` 对自动模式检查开关 / 空名单 / 无符合项并给出状态；命令失败与重新扫描核验结果回写白名单项 `lastResult / lastDetail / lastAttemptAtUtc`。手动 `runAgentCliAutoUpdateNow()` 仍为显式手动操作，不受 B3 自动门控授权范围影响。
+    - 候选安全事实由真实扫描记录构造：来源身份取 `query:` 查询指纹或非 `unknown` 的 URI / 来源依据；未验证来源标记 `source_verified=false` 并进入等待人工授权（不加入白名单）；来源身份变化标记 `source_changed`；与统一任务队列活跃任务（同 target / resource）或 Agent CLI 更新队列同实例标记 `manager_conflict`；系统包 / 管理员权限 / 完整升级 / AUR / 语言运行时 / 固定版本按规则阻止。
+    - `--self-test` 新增 `autoUpdateWhitelistSelfCheck`（默认关闭、白名单命中、来源变化等待人工授权、系统包不可加入、固定版本不可加入、JSON 往返），输出 `Auto-update whitelist self-check passed`（失败位 134217728）。
+  - `Main.qml` 设置页将原「AI Agent CLI 自动更新」卡片替换为「B3 高级自动更新（白名单）」卡片（位于更新摘要 / 日报卡片之前）：默认关闭开关（`agentCliAutoUpdateSwitch`，storageReady / invalid 控制可用）、手动按钮（`agentCliAutoUpdateRunNowButton`，文案「手动立即更新全部候选」）、白名单状态与 C2 / 系统边界声明（`autoUpdateWhitelistStatus` / `autoUpdateWhitelistNotice`）、计数摘要（`autoUpdateWhitelistSummary`）、白名单项列表（策略切换、暂停 / 恢复、移除、最近结果）、待更新候选列表（候选版本 / 管理器 / scope / 评估结果、加入策略选择、加入白名单按钮、不可加入原因）；列表使用 `Column` 容器承载 Repeater 行，避免行重叠；明确开启 B3 不改变后台检查 C2、不预存 root 权限、删除白名单不卸载软件。
+  - `tests/qtquick_test_main.cpp` 新增 B3 stub：2 个候选（`npm:fixture-cli` 用户级已验证可加入；`npm:fixture-system` 系统级被阻止不可加入）、白名单增删改暂停策略状态重算与变更计数；`tests/qml/tst_main_window_interactions.qml` 新增 `test_auto_update_whitelist_default_off_and_management`。
+- **验证**
+  - 核心模块：独立构建 `/var/tmp/cosmos-autoupdate-test` 并运行 `auto_update_whitelist_tests` 全部通过（`auto_update_whitelist_tests: all checks passed`）；主构建 `ctest -R '^auto_update_whitelist_tests$'` 1/1 通过。
+  - 主应用构建 `/var/tmp/cosmos-build` 目标 `cosmos_software_version_manager` EXIT=0，无编译警告。
+  - QML：新增 `MainWindowInteractions::test_auto_update_whitelist_default_off_and_management` 通过（默认关闭与 C2 / 系统包说明；候选 0 可加入、候选 1 系统级不可加入；点击加入 → 白名单项出现；开启 → eligible；暂停 / 恢复；策略切换为 patch；移除 → 不卸载且回到规则不匹配；关闭开关；manualCheck / 确认 / 执行 / 假执行计数均未变化）。
+  - 相关既有 QML 回归批量通过（9 passed，0 failed）：`test_auto_update_whitelist_default_off_and_management`、`test_agent_cli_details_are_lazy_and_keep_selection_between_pages`、`test_workbench_notification_entry_opens_existing_history_without_checking`、`test_settings_only_policy_projection_is_deferred_on_homepage`、`test_lazy_pages_load_on_first_visit_and_stay_alive`、`test_recovery_diagnostics_four_blocks_are_read_only`、`test_notification_digest_card_default_off_and_manual_actions`。
+  - `--self-test`：`Auto-update whitelist self-check passed`、`Notification digest self-check passed`；既有 6 项环境相关失败项（Coverage report、Pacman read-only preflight、Pacman confirmation Core bridge、Async cancellation timing、Completed-run snapshot persistence、Flatpak Core adapter）保持不变。
+  - 隔离 XDG 离屏真实应用冒烟 15s：加载 `Main.qml`，只读扫描 1313 pacman 包 / 4 npm 全局包 / 76 桌面入口 / 0 errors，无 QML 报错；默认关闭启动未创建 `auto-update-whitelist.json`。
+  - 损坏白名单 fail-closed：写入非法 `auto-update-whitelist.json` 后离屏启动 8s，文件 SHA-256 前后一致（未覆盖），无 QML 报错。
+  - 已开启但无匹配项集成：写入 `enabled=true` + 非匹配条目的合法 `auto-update-whitelist.json`，离屏启动 22s，文件 SHA-256 前后一致，未生成 `agent-cli` 更新记录，只读扫描 1313 pacman 包 / 4 npm 全局包 / 76 桌面入口 / 0 errors，无 QML 报错（启动不自动执行任何更新）。
+  - 未验证边界：未在真实 GUI 中驱动一次真实 Agent CLI 自动更新全链路（真实 npm 记录的来源身份 / scope 若为未验证或非用户级，会按 fail-closed 显示等待人工授权 / 不可加入，不放宽核验）；`AgentCliUpdateRecord` 持久化尚未保存 / 恢复 `whitelistEntryId`，重启后历史记录不关联白名单项（同会话内已回写）；旧 `agentCliAutoUpdate/enabled` 设置文件仍留在本机但被忽略，未做迁移提示；Flatpak / AppImage 自动更新资格按 PRD §12.7 待产品确认，当前 fail-closed 阻止；未在真实桌面窗口截图检查卡片视觉；CI 仍只覆盖 flatpak 核心，不编译 autoupdate / GUI。
+- **当时进度**：P2 第 6 项完成；P2 剩余 AppImage 安全替换。
 
 ### 2026-12-29 21:20 · P2-5 通知摘要 / 日报（提交 `1ff2dd9`）
 
