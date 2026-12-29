@@ -64,6 +64,7 @@ add_subdirectory(../core/apt dpkg-core)
 add_subdirectory(../core/desktop desktop-core)
 add_subdirectory(../core/task_queue task-queue-core)
 add_subdirectory(../core/recovery recovery-core)
+add_subdirectory(../core/notify notify-core)
 
 qt_add_executable(cosmos_software_version_manager main.cpp)
 target_compile_features(cosmos_software_version_manager PRIVATE cxx_std_17)
@@ -99,6 +100,7 @@ target_link_libraries(cosmos_software_version_manager PRIVATE
     desktop_update_source
     task_queue
     recovery_diagnostics
+    notification_digest
 )
 add_dependencies(cosmos_software_version_manager pacman_update_worker)
 
@@ -134,6 +136,7 @@ target_link_libraries(cosmos_native_wayland_acceptance PRIVATE
     desktop_update_source
     task_queue
     recovery_diagnostics
+    notification_digest
 )
 add_dependencies(cosmos_native_wayland_acceptance pacman_update_worker)
 
@@ -158,7 +161,7 @@ target_link_libraries(software_model_broker_e2e PRIVATE
     qt_software_list_model
     flatpak_cli_adapter npm_global_adapter pnpm_global_adapter bun_global_adapter
     pipx_adapter pacman_inventory_adapter pacman_update_worker_session_test_support
-    mise_adapter uv_adapter rpm_inventory_adapter dpkg_inventory_adapter desktop_update_source task_queue recovery_diagnostics)
+    mise_adapter uv_adapter rpm_inventory_adapter dpkg_inventory_adapter desktop_update_source task_queue recovery_diagnostics notification_digest)
 add_dependencies(software_model_broker_e2e pacman_update_worker_session_test_fixture
     pacman_update_broker_fixture pacman_process_fixture)
 add_test(NAME software_model_broker_e2e

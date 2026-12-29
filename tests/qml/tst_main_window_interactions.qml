@@ -5558,6 +5558,76 @@ TestCase {
         softwareModel.setRecoveryDiagnosticsForTest(false)
     }
 
+    function test_notification_digest_card_default_off_and_manual_actions() {
+        mainWindow.reducedMotion = true
+        resizeMainWindowToActual(1672, 941)
+        const queries = softwareModel.manualCheckRequestCount
+        const confirmations = softwareModel.pacmanConfirmationCallCount
+        const executions = softwareModel.updateExecutionCallCount
+        const fakeExecutions = softwareModel.fakeExecutionCallCount
+        mouseClick(named("navItem_settings"))
+        tryCompare(mainWindow, "currentPageId", "settings")
+        verify(waitForPolish(mainWindow))
+        const card = named("notificationDigestSettingsCard")
+        tryVerify(() => card.visible && card.width > 0 && card.height > 0, 3000)
+        const toggle = named("notificationDigestEnabledSwitch")
+        revealInFlickable(toggle)
+        tryVerify(() => toggle.visible && toggle.enabled && toggle.width > 0)
+        compare(toggle.checked, false, "digest schedule must default to disabled")
+        verify(named("notificationDigestNotice").text.indexOf("默认关闭") >= 0)
+        verify(named("notificationDigestNotice").text.indexOf("C2") >= 0)
+        compare(named("notificationDigestPendingCount").text, "待处理更新实例：2 个")
+        compare(named("notificationDigestTransactionCount").text, "完整系统升级事务：1 个")
+        compare(named("notificationDigestFailureCount").text, "操作失败：1 项")
+        compare(named("notificationDigestSourceIssueCount").text, "来源异常：1 项")
+        verify(named("notificationDigestPreviewBody").text.indexOf("统计口径：") >= 0)
+        verify(named("notificationDigestPreviewBody").text.indexOf("只读汇总：") >= 0)
+        verify(named("notificationDigestPreviewBody").text.indexOf("不执行更新") >= 0)
+        verify(pointerInputDriver.clickItemCenter(toggle).eventSent)
+        tryVerify(() => softwareModel.notificationDigestSaveCallCountForTest() === 1)
+        tryVerify(() => softwareModel.notificationDigestSettings.enabled === true)
+        verify(named("notificationDigestStatus").text.indexOf("C2") >= 0)
+
+        const periodCombo = named("notificationDigestPeriodCombo")
+        const weekdayCombo = named("notificationDigestWeekdayCombo")
+        const hourCombo = named("notificationDigestHourCombo")
+        const minuteCombo = named("notificationDigestMinuteCombo")
+        periodCombo.currentIndex = 1
+        weekdayCombo.currentIndex = 2
+        hourCombo.currentIndex = 10
+        minuteCombo.currentIndex = 30
+        revealAndClick(named("notificationDigestSaveScheduleButton"))
+        tryVerify(() => softwareModel.notificationDigestSaveCallCountForTest() === 2)
+        compare(softwareModel.notificationDigestSettings.period, "weekly")
+        compare(softwareModel.notificationDigestSettings.weekdayIndex, 2)
+        compare(softwareModel.notificationDigestSettings.minuteOfDay, 630)
+        compare(softwareModel.notificationDigestSettings.scheduleLabel, "每周三 10:30")
+        tryCompare(named("notificationDigestScheduleSummary"), "text",
+                   "计划：每周三 10:30 · 上次生成：尚未生成 · 本地时区：UTC")
+
+        revealAndClick(named("notificationDigestGenerateNowButton"))
+        tryVerify(() => softwareModel.notificationDigestGenerateCallCountForTest() === 1)
+        verify(named("notificationDigestStatus").text.indexOf("已手动生成每周摘要") >= 0)
+        verify(named("notificationDigestDeliveryState").text.indexOf("suppressed_dnd") >= 0)
+        verify(named("notificationDigestScheduleSummary").text.indexOf("上次生成：2026-12-29 09:00") >= 0)
+
+        revealAndClick(named("notificationDigestCopyButton"))
+        tryVerify(() => softwareModel.notificationDigestCopyCallCountForTest() === 1)
+        tryVerify(() => named("notificationDigestCopyStatus").visible)
+        verify(named("notificationDigestCopyStatus").text.indexOf("已复制") >= 0)
+
+        revealInFlickable(toggle)
+        tryVerify(() => toggle.visible && toggle.enabled)
+        verify(pointerInputDriver.clickItemCenter(toggle).eventSent)
+        tryVerify(() => softwareModel.notificationDigestSaveCallCountForTest() === 3)
+        tryVerify(() => softwareModel.notificationDigestSettings.enabled === false)
+        verify(named("notificationDigestStatus").text.indexOf("已关闭") >= 0)
+        compare(softwareModel.manualCheckRequestCount, queries)
+        compare(softwareModel.pacmanConfirmationCallCount, confirmations)
+        compare(softwareModel.updateExecutionCallCount, executions)
+        compare(softwareModel.fakeExecutionCallCount, fakeExecutions)
+    }
+
     function test_batch_target_never_borrows_an_unbound_version() {
         compare(mainWindow.batchTargetLabel({ checkState: "identity_mismatch", candidateVersion: "9" }),
                 "候选身份不符")

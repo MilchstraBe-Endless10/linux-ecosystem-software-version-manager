@@ -145,6 +145,14 @@ class FixtureInventoryModel final : public QAbstractListModel
     Q_PROPERTY(QString notificationHistoryStatus READ notificationHistoryStatus CONSTANT)
     Q_PROPERTY(QVariantMap notificationHistoryFilters READ notificationHistoryFilters CONSTANT)
     Q_PROPERTY(int notificationHistoryRetentionDays READ notificationHistoryRetentionDays CONSTANT)
+    Q_PROPERTY(bool desktopNotificationsEnabled READ desktopNotificationsEnabled NOTIFY inventoryChanged)
+    Q_PROPERTY(bool doNotDisturbEnabled READ doNotDisturbEnabled NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantList desktopNotificationRules READ desktopNotificationRules NOTIFY inventoryChanged)
+    Q_PROPERTY(QString desktopNotificationStatus READ desktopNotificationStatus NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantMap notificationDigestSettings READ notificationDigestSettings NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantMap notificationDigestPreview READ notificationDigestPreview NOTIFY inventoryChanged)
+    Q_PROPERTY(QString notificationDigestStatus READ notificationDigestStatus NOTIFY inventoryChanged)
+    Q_PROPERTY(QString notificationDigestDeliveryState READ notificationDigestDeliveryState NOTIFY inventoryChanged)
     Q_PROPERTY(int pacmanPreflightCallCount READ pacmanPreflightCallCount CONSTANT)
     Q_PROPERTY(int pacmanConfirmationCallCount READ pacmanConfirmationCallCount CONSTANT)
     Q_PROPERTY(int updateExecutionCallCount READ updateExecutionCallCount CONSTANT)
@@ -1084,6 +1092,154 @@ public:
     Q_INVOKABLE bool clearNotificationHistoryFilters() { return true; }
     Q_INVOKABLE bool markNotificationRead(const QString &, bool = true) { return true; }
     Q_INVOKABLE bool setNotificationHistoryRetentionDays(int) { return true; }
+    bool desktopNotificationsEnabled() const { return false; }
+    bool doNotDisturbEnabled() const { return true; }
+    QVariantList desktopNotificationRules() const { return {}; }
+    QString desktopNotificationStatus() const
+    {
+        return QStringLiteral("QML 交互夹具不提供桌面通知设置。");
+    }
+    Q_INVOKABLE bool setDesktopNotificationsEnabled(bool) { return true; }
+    Q_INVOKABLE bool setDoNotDisturbEnabled(bool) { return true; }
+    Q_INVOKABLE bool setDesktopNotificationRule(const QString &, const QString &,
+                                                const QString &, const QString &,
+                                                const QString &) { return true; }
+    Q_INVOKABLE bool removeDesktopNotificationRule(const QString &, const QString &,
+                                                   const QString &, const QString &)
+    {
+        return true;
+    }
+    QVariantMap notificationDigestSettings() const { return notification_digest_settings_; }
+    QVariantMap notificationDigestPreview() const { return notification_digest_preview_; }
+    QString notificationDigestStatus() const { return notification_digest_status_; }
+    QString notificationDigestDeliveryState() const
+    {
+        return notification_digest_delivery_state_;
+    }
+    Q_INVOKABLE int notificationDigestSaveCallCountForTest() const
+    {
+        return notification_digest_save_calls_;
+    }
+    Q_INVOKABLE int notificationDigestGenerateCallCountForTest() const
+    {
+        return notification_digest_generate_calls_;
+    }
+    Q_INVOKABLE int notificationDigestCopyCallCountForTest() const
+    {
+        return notification_digest_copy_calls_;
+    }
+    Q_INVOKABLE bool setNotificationDigestEnabled(bool enabled)
+    {
+        if (!notification_digest_settings_.value(QStringLiteral("storageReady")).toBool()
+            || notification_digest_settings_.value(QStringLiteral("invalid")).toBool()) {
+            notification_digest_status_ = QStringLiteral(
+                "摘要设置存储不可用或已损坏；摘要开关未更改。");
+            emit inventoryChanged();
+            return false;
+        }
+        notification_digest_settings_.insert(QStringLiteral("enabled"), enabled);
+        ++notification_digest_save_calls_;
+        notification_digest_status_ = enabled
+            ? QStringLiteral("更新摘要已开启（%1）；仅在应用运行时检查到期并生成只读摘要；不改变后台检查 C2、自动更新或系统配置。")
+                .arg(notification_digest_settings_.value(
+                    QStringLiteral("scheduleLabel")).toString())
+            : QStringLiteral("更新摘要已关闭；不会生成新的定时摘要。");
+        emit inventoryChanged();
+        return true;
+    }
+    Q_INVOKABLE bool saveNotificationDigestSchedule(const QString &period,
+                                                    int minuteOfDay,
+                                                    int weekdayMask)
+    {
+        if (period != QStringLiteral("daily") && period != QStringLiteral("weekly")) {
+            notification_digest_status_ = QStringLiteral(
+                "摘要周期无效；只支持每日或每周，现有设置未更改。");
+            emit inventoryChanged();
+            return false;
+        }
+        if (minuteOfDay < 0 || minuteOfDay >= 24 * 60
+            || weekdayMask < 1 || weekdayMask > 127) {
+            notification_digest_status_ = QStringLiteral(
+                "摘要计划无效；设置未更改。");
+            emit inventoryChanged();
+            return false;
+        }
+        static const char *const weekdayLabels[] = {
+            "周一", "周二", "周三", "周四", "周五", "周六", "周日"};
+        QStringList labels;
+        int singleWeekday = -1;
+        for (int bit = 0; bit < 7; ++bit) {
+            if ((weekdayMask & (1 << bit)) == 0)
+                continue;
+            labels.append(QString::fromUtf8(weekdayLabels[bit]));
+            if (weekdayMask == (1 << bit))
+                singleWeekday = bit;
+        }
+        const QString periodLabel = period == QStringLiteral("weekly")
+            ? QStringLiteral("每周") : QStringLiteral("每日");
+        const QString timeText = QStringLiteral("%1:%2")
+            .arg(minuteOfDay / 60, 2, 10, QLatin1Char('0'))
+            .arg(minuteOfDay % 60, 2, 10, QLatin1Char('0'));
+        const QString scheduleLabel = period == QStringLiteral("weekly")
+            ? QStringLiteral("每%1 %2").arg(labels.join(QStringLiteral("、")), timeText)
+            : QStringLiteral("每日 %1").arg(timeText);
+        notification_digest_settings_.insert(QStringLiteral("period"), period);
+        notification_digest_settings_.insert(QStringLiteral("periodLabel"), periodLabel);
+        notification_digest_settings_.insert(QStringLiteral("minuteOfDay"), minuteOfDay);
+        notification_digest_settings_.insert(QStringLiteral("hour"), minuteOfDay / 60);
+        notification_digest_settings_.insert(QStringLiteral("minute"), minuteOfDay % 60);
+        notification_digest_settings_.insert(QStringLiteral("timeText"), timeText);
+        notification_digest_settings_.insert(QStringLiteral("weekdayMask"), weekdayMask);
+        notification_digest_settings_.insert(QStringLiteral("weekdayIndex"), singleWeekday);
+        notification_digest_settings_.insert(QStringLiteral("weekdayLabel"),
+                                             labels.join(QStringLiteral("、")));
+        notification_digest_settings_.insert(QStringLiteral("scheduleLabel"), scheduleLabel);
+        notification_digest_preview_.insert(QStringLiteral("period"), period);
+        notification_digest_preview_.insert(QStringLiteral("periodLabel"), periodLabel);
+        ++notification_digest_save_calls_;
+        notification_digest_status_ = notification_digest_settings_
+            .value(QStringLiteral("enabled")).toBool()
+            ? QStringLiteral("摘要计划已保存：%1（已开启；仅在应用运行时检查到期；不改变后台检查 C2）。")
+                .arg(scheduleLabel)
+            : QStringLiteral("摘要计划已保存：%1（当前仍关闭；开启后才会按计划生成）。")
+                .arg(scheduleLabel);
+        emit inventoryChanged();
+        return true;
+    }
+    Q_INVOKABLE bool generateNotificationDigestNow()
+    {
+        ++notification_digest_generate_calls_;
+        if (!notification_digest_settings_.value(QStringLiteral("storageReady")).toBool()
+            || notification_digest_settings_.value(QStringLiteral("invalid")).toBool()) {
+            notification_digest_status_ = QStringLiteral(
+                "摘要设置存储不可用或已损坏；未生成摘要。");
+            emit inventoryChanged();
+            return false;
+        }
+        notification_digest_settings_.insert(QStringLiteral("lastGeneratedAtUtc"),
+                                             QStringLiteral("2026-12-29T09:00:00.000Z"));
+        notification_digest_settings_.insert(QStringLiteral("lastGeneratedLabel"),
+                                             QStringLiteral("2026-12-29 09:00"));
+        notification_digest_settings_.insert(QStringLiteral("lastDigestTitle"),
+            notification_digest_preview_.value(QStringLiteral("title")).toString());
+        notification_digest_settings_.insert(QStringLiteral("lastDigestBody"),
+            notification_digest_preview_.value(QStringLiteral("body")).toString());
+        notification_digest_settings_.insert(QStringLiteral("lastDigestHadContent"),
+            notification_digest_preview_.value(QStringLiteral("hasContent")).toBool());
+        notification_digest_delivery_state_ = QStringLiteral("suppressed_dnd");
+        notification_digest_status_ = QStringLiteral(
+            "已手动生成%1摘要：待处理更新实例 2 个、完整系统升级事务 1 个、操作失败 1 项、来源异常 1 项。免打扰已开启；摘要仅保存在应用内。")
+            .arg(notification_digest_settings_.value(
+                QStringLiteral("periodLabel")).toString());
+        emit inventoryChanged();
+        return true;
+    }
+    Q_INVOKABLE QVariantMap copyNotificationDigestPreview()
+    {
+        ++notification_digest_copy_calls_;
+        return {{QStringLiteral("success"), true},
+                {QStringLiteral("message"), QStringLiteral("已复制只读摘要文本。")}};
+    }
     Q_INVOKABLE bool setUpdateCheckPolicyRule(const QString &level, const QString &key,
                                                bool enabled, const QVariant &intervalHours)
     {
@@ -2623,6 +2779,70 @@ private:
     QVariantMap recovery_second_diagnostics_;
     QVariantList recovery_subjects_;
     int recovery_select_calls_ = 0;
+    QVariantMap notification_digest_settings_{
+        {QStringLiteral("enabled"), false},
+        {QStringLiteral("period"), QStringLiteral("daily")},
+        {QStringLiteral("periodLabel"), QStringLiteral("每日")},
+        {QStringLiteral("minuteOfDay"), 540},
+        {QStringLiteral("hour"), 9},
+        {QStringLiteral("minute"), 0},
+        {QStringLiteral("timeText"), QStringLiteral("09:00")},
+        {QStringLiteral("weekdayMask"), 1},
+        {QStringLiteral("weekdayIndex"), 0},
+        {QStringLiteral("weekdayLabel"), QStringLiteral("周一")},
+        {QStringLiteral("scheduleLabel"), QStringLiteral("每日 09:00")},
+        {QStringLiteral("timeZoneId"), QString{}},
+        {QStringLiteral("localTimeZoneId"), QStringLiteral("UTC")},
+        {QStringLiteral("lastGeneratedAtUtc"), QString{}},
+        {QStringLiteral("lastGeneratedLabel"), QStringLiteral("尚未生成")},
+        {QStringLiteral("lastDigestTitle"), QString{}},
+        {QStringLiteral("lastDigestBody"), QString{}},
+        {QStringLiteral("lastDigestHadContent"), false},
+        {QStringLiteral("storageReady"), true},
+        {QStringLiteral("invalid"), false},
+        {QStringLiteral("deliveryState"), QStringLiteral("not_attempted")},
+        {QStringLiteral("status"), QStringLiteral(
+            "更新摘要默认关闭；可选择每日或每周，在应用运行时生成只读摘要。")},
+        {QStringLiteral("notice"), QStringLiteral(
+            "可选日报/周报，默认关闭；仅在应用运行时按计划生成只读摘要，不执行更新、不触发后台检查 C2、不改变自动更新或系统配置。")}};
+    QVariantMap notification_digest_preview_{
+        {QStringLiteral("hasContent"), true},
+        {QStringLiteral("due"), false},
+        {QStringLiteral("period"), QStringLiteral("daily")},
+        {QStringLiteral("periodLabel"), QStringLiteral("每日")},
+        {QStringLiteral("title"), QStringLiteral("每日更新摘要 · 2026-12-29")},
+        {QStringLiteral("body"), QStringLiteral(
+            "待处理更新实例：2 个\n完整系统升级事务：1 个\n操作失败：1 项\n来源异常：1 项\n未读通知：2 条\n统计窗口（最近 24 小时）：事件 4 条，已解决 1 条\n统计口径：待处理更新实例按实例去重；完整系统升级事务按事务去重（不按软件包计数）；操作失败与来源异常分开统计。\n只读汇总：不执行更新、不触发后台检查、不改变自动检查或自动更新设置。")},
+        {QStringLiteral("lines"), QVariantList{
+            QStringLiteral("待处理更新实例：2 个"),
+            QStringLiteral("完整系统升级事务：1 个"),
+            QStringLiteral("操作失败：1 项"),
+            QStringLiteral("来源异常：1 项")}},
+        {QStringLiteral("windowStartUtc"), QStringLiteral("2026-12-28T09:00:00.000Z")},
+        {QStringLiteral("generatedAtUtc"), QStringLiteral("2026-12-29T09:00:00.000Z")},
+        {QStringLiteral("timeZoneId"), QStringLiteral("UTC")},
+        {QStringLiteral("detail"), QStringLiteral("今日摘要已生成。")},
+        {QStringLiteral("pendingUpdateInstances"), 2},
+        {QStringLiteral("systemUpdateTransactions"), 1},
+        {QStringLiteral("operationFailures"), 1},
+        {QStringLiteral("sourceIssues"), 1},
+        {QStringLiteral("unreadEvents"), 2},
+        {QStringLiteral("resolvedInWindow"), 1},
+        {QStringLiteral("eventsInWindow"), 4},
+        {QStringLiteral("counts"), QVariantMap{
+            {QStringLiteral("pendingUpdateInstances"), 2},
+            {QStringLiteral("systemUpdateTransactions"), 1},
+            {QStringLiteral("operationFailures"), 1},
+            {QStringLiteral("sourceIssues"), 1},
+            {QStringLiteral("unreadEvents"), 2},
+            {QStringLiteral("resolvedInWindow"), 1},
+            {QStringLiteral("eventsInWindow"), 4}}}};
+    QString notification_digest_status_ = QStringLiteral(
+        "更新摘要默认关闭；可选择每日或每周，在应用运行时生成只读摘要。");
+    QString notification_digest_delivery_state_ = QStringLiteral("not_attempted");
+    int notification_digest_save_calls_ = 0;
+    int notification_digest_generate_calls_ = 0;
+    int notification_digest_copy_calls_ = 0;
     QVariantMap pacman_preflight_{{QStringLiteral("state"), QStringLiteral("not_run")},
                                   {QStringLiteral("runId"), QString{}},
                                   {QStringLiteral("preflightId"), QString{}},

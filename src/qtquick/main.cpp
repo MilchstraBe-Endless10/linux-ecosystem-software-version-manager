@@ -102,6 +102,7 @@
 #include "update_check_policy.hpp"
 #include "cli_path.hpp"
 #include "notification_history_store.hpp"
+#include "notification_digest.hpp"
 #include "qt_software_list_model.hpp"
 #include "system_theme_icon_provider.hpp"
 #include "publisher_release.hpp"
@@ -9902,6 +9903,10 @@ class SoftwareModel final : public QAbstractListModel {
     Q_PROPERTY(bool doNotDisturbEnabled READ doNotDisturbEnabled NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantList desktopNotificationRules READ desktopNotificationRules NOTIFY inventoryChanged)
     Q_PROPERTY(QString desktopNotificationStatus READ desktopNotificationStatus NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantMap notificationDigestSettings READ notificationDigestSettings NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantMap notificationDigestPreview READ notificationDigestPreview NOTIFY inventoryChanged)
+    Q_PROPERTY(QString notificationDigestStatus READ notificationDigestStatus NOTIFY inventoryChanged)
+    Q_PROPERTY(QString notificationDigestDeliveryState READ notificationDigestDeliveryState NOTIFY inventoryChanged)
     Q_PROPERTY(bool stressTest READ stressTest CONSTANT)
     Q_PROPERTY(int filterMode READ filterMode NOTIFY inventoryChanged)
     Q_PROPERTY(int updateCandidateFilterCount READ updateCandidateFilterCount NOTIFY inventoryChanged)
@@ -9955,10 +9960,14 @@ public:
         m_foregroundCheckTimer.setSingleShot(true);
         connect(&m_foregroundCheckTimer, &QTimer::timeout,
                 this, [this] { runScheduledUpdateCheckCycle(); });
+        m_notificationDigestTimer.setSingleShot(true);
+        connect(&m_notificationDigestTimer, &QTimer::timeout,
+                this, [this] { runScheduledNotificationDigestCheck(); });
 #ifdef COSMOS_SOFTWAREMODEL_BROKER_E2E
         m_pacmanHistoryPersistenceStatus = QStringLiteral("隔离 E2E 尚未设置任务留痕目录。");
         m_notificationHistoryStatus = QStringLiteral("隔离 E2E 尚未设置通知历史目录。");
         m_updateCheckPolicyStatus = QStringLiteral("隔离 E2E 未配置检查策略目录。");
+        m_notificationDigestStatus = QStringLiteral("隔离 E2E 未配置摘要设置目录；更新摘要保持关闭。");
 #else
         const QString configLocation = QStandardPaths::writableLocation(
             QStandardPaths::AppConfigLocation);
@@ -9969,12 +9978,16 @@ public:
         if (appData.isEmpty()) {
             m_pacmanHistoryPersistenceStatus = QStringLiteral("本机任务留痕位置不可用；确认后不会启动事务。");
             m_notificationHistoryStatus = QStringLiteral("通知记录不可用；软件检查和更新不受影响。");
+            m_notificationDigestStatus = QStringLiteral("摘要设置存储不可用；更新摘要保持关闭。");
+            refreshNotificationDigestPreview();
             return;
         }
         initializePacmanHistoryStore(
             QDir(appData).filePath(QStringLiteral("update-history")));
         initializeNotificationHistoryStore(
             QDir(appData).filePath(QStringLiteral("notification-history")));
+        initializeNotificationDigestStore(
+            QDir(appData).filePath(QStringLiteral("notification-digest.json")));
         initializeUnifiedTaskQueue(QDir(appData).filePath(QStringLiteral("task-queue.json")));
 #endif
         loadAgentCliAutoUpdateSettings();
@@ -21322,6 +21335,99 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
             ? m_notificationHistoryStore->retentionDays()
             : ecosystem::core::NotificationHistoryStore::defaultRetentionDays();
     }
+    QVariantMap notificationDigestSettings() const
+    {
+        return buildNotificationDigestSettingsMap();
+    }
+    QVariantMap notificationDigestPreview() const { return m_notificationDigestPreview; }
+    QString notificationDigestStatus() const { return m_notificationDigestStatus; }
+    QString notificationDigestDeliveryState() const { return m_notificationDigestDeliveryState; }
+
+    Q_INVOKABLE bool setNotificationDigestEnabled(bool enabled)
+    {
+        using namespace ecosystem::core::notify;
+        if (!m_notificationDigestStorageReady || m_notificationDigestSettingsInvalid) {
+            m_notificationDigestStatus = QStringLiteral(
+                "摘要设置存储不可用或已损坏；摘要开关未更改。");
+            emit inventoryChanged();
+            return false;
+        }
+        DigestSettings candidate = m_notificationDigestSettings;
+        candidate.enabled = enabled;
+        const QString scheduleLabel = QString::fromStdString(
+            format_digest_schedule_label(candidate));
+        const QString status = enabled
+            ? QStringLiteral("更新摘要已开启（%1）；仅在应用运行时检查到期并生成只读摘要；不改变后台检查 C2、自动更新或系统配置。")
+                .arg(scheduleLabel)
+            : QStringLiteral("更新摘要已关闭；不会生成新的定时摘要。");
+        return persistNotificationDigestSettings(candidate, status);
+    }
+
+    Q_INVOKABLE bool saveNotificationDigestSchedule(const QString &period,
+                                                    int minuteOfDay,
+                                                    int weekdayMask)
+    {
+        using namespace ecosystem::core::notify;
+        if (!m_notificationDigestStorageReady || m_notificationDigestSettingsInvalid) {
+            m_notificationDigestStatus = QStringLiteral(
+                "摘要设置存储不可用或已损坏；摘要计划未更改。");
+            emit inventoryChanged();
+            return false;
+        }
+        DigestPeriod parsedPeriod = DigestPeriod::daily;
+        if (!parse_digest_period(period.toStdString(), &parsedPeriod)) {
+            m_notificationDigestStatus = QStringLiteral(
+                "摘要周期无效；只支持每日或每周，现有设置未更改。");
+            emit inventoryChanged();
+            return false;
+        }
+        DigestSettings candidate = m_notificationDigestSettings;
+        candidate.period = parsedPeriod;
+        candidate.minute_of_day = minuteOfDay;
+        candidate.weekday_mask = weekdayMask;
+        std::string error;
+        if (!validate_digest_settings(candidate, &error)) {
+            m_notificationDigestStatus = QStringLiteral(
+                "摘要计划无效：%1 设置未更改。").arg(QString::fromStdString(error));
+            emit inventoryChanged();
+            return false;
+        }
+        const QString scheduleLabel = QString::fromStdString(
+            format_digest_schedule_label(candidate));
+        const QString status = candidate.enabled
+            ? QStringLiteral("摘要计划已保存：%1（已开启；仅在应用运行时检查到期；不改变后台检查 C2）。")
+                .arg(scheduleLabel)
+            : QStringLiteral("摘要计划已保存：%1（当前仍关闭；开启后才会按计划生成）。")
+                .arg(scheduleLabel);
+        return persistNotificationDigestSettings(candidate, status);
+    }
+
+    Q_INVOKABLE bool generateNotificationDigestNow()
+    {
+        return generateNotificationDigestInternal(true);
+    }
+
+    Q_INVOKABLE QVariantMap copyNotificationDigestPreview()
+    {
+        const QString title = m_notificationDigestPreview
+            .value(QStringLiteral("title")).toString();
+        const QString body = m_notificationDigestPreview
+            .value(QStringLiteral("body")).toString();
+        if (body.isEmpty())
+            return {{QStringLiteral("success"), false},
+                    {QStringLiteral("message"), QStringLiteral("摘要文本为空；未复制。")}};
+        const QString text = title.isEmpty() ? body : title + QLatin1Char('\n') + body;
+        QClipboard *clipboard = QGuiApplication::clipboard();
+        if (!clipboard)
+            return {{QStringLiteral("success"), false},
+                    {QStringLiteral("message"), QStringLiteral("系统剪贴板不可用；未复制摘要。")}};
+        clipboard->setText(text, QClipboard::Clipboard);
+        if (clipboard->text(QClipboard::Clipboard) != text)
+            return {{QStringLiteral("success"), false},
+                    {QStringLiteral("message"), QStringLiteral("剪贴板未能确认摘要内容；复制状态未知。")}};
+        return {{QStringLiteral("success"), true},
+                {QStringLiteral("message"), QStringLiteral("已复制只读摘要文本。")}};
+    }
 
     Q_INVOKABLE bool setDesktopNotificationsEnabled(bool enabled)
     {
@@ -25367,6 +25473,603 @@ private:
         return true;
     }
 
+    QTimeZone notificationDigestTimeZone() const
+    {
+        if (!m_notificationDigestSettings.time_zone_id.empty()) {
+            const QTimeZone configured(QByteArray::fromStdString(
+                m_notificationDigestSettings.time_zone_id));
+            if (configured.isValid())
+                return configured;
+        }
+        return QTimeZone::systemTimeZone();
+    }
+
+    QString notificationDigestTimestampLabel(const std::string &utc) const
+    {
+        if (utc.empty())
+            return QStringLiteral("尚未生成");
+        QDateTime parsed = QDateTime::fromString(QString::fromStdString(utc),
+                                                 Qt::ISODateWithMs);
+        if (!parsed.isValid())
+            parsed = QDateTime::fromString(QString::fromStdString(utc), Qt::ISODate);
+        if (!parsed.isValid())
+            return QStringLiteral("时间无效");
+        const QTimeZone zone = notificationDigestTimeZone();
+        if (!zone.isValid())
+            return QStringLiteral("时区无效");
+        return parsed.toTimeZone(zone).toString(QStringLiteral("yyyy-MM-dd HH:mm"));
+    }
+
+    QVariantMap buildNotificationDigestSettingsMap() const
+    {
+        using namespace ecosystem::core::notify;
+        const DigestSettings &settings = m_notificationDigestSettings;
+        static const char *const weekdayLabels[] = {
+            "周一", "周二", "周三", "周四", "周五", "周六", "周日"};
+        QStringList selectedWeekdays;
+        int singleWeekday = -1;
+        for (int bit = 0; bit < 7; ++bit) {
+            if ((settings.weekday_mask & (1 << bit)) == 0)
+                continue;
+            selectedWeekdays.append(QString::fromUtf8(weekdayLabels[bit]));
+            if (settings.weekday_mask == (1 << bit))
+                singleWeekday = bit;
+        }
+        const QString timeText = QStringLiteral("%1:%2")
+            .arg(settings.minute_of_day / 60, 2, 10, QLatin1Char('0'))
+            .arg(settings.minute_of_day % 60, 2, 10, QLatin1Char('0'));
+        const QString periodName = QString::fromLatin1(
+            digest_period_name(settings.period));
+        const QString periodLabel = QString::fromUtf8(
+            digest_period_label(settings.period));
+        const QString scheduleLabel = QString::fromStdString(
+            format_digest_schedule_label(settings));
+        return {
+            {QStringLiteral("enabled"), settings.enabled},
+            {QStringLiteral("period"), periodName},
+            {QStringLiteral("periodLabel"), periodLabel},
+            {QStringLiteral("minuteOfDay"), settings.minute_of_day},
+            {QStringLiteral("hour"), settings.minute_of_day / 60},
+            {QStringLiteral("minute"), settings.minute_of_day % 60},
+            {QStringLiteral("timeText"), timeText},
+            {QStringLiteral("weekdayMask"), settings.weekday_mask},
+            {QStringLiteral("weekdayIndex"), singleWeekday},
+            {QStringLiteral("weekdayLabel"), selectedWeekdays.join(QStringLiteral("、"))},
+            {QStringLiteral("scheduleLabel"), scheduleLabel},
+            {QStringLiteral("timeZoneId"), QString::fromStdString(settings.time_zone_id)},
+            {QStringLiteral("localTimeZoneId"), QString::fromUtf8(
+                QTimeZone::systemTimeZone().id())},
+            {QStringLiteral("lastGeneratedAtUtc"),
+             QString::fromStdString(settings.last_generated_at_utc)},
+            {QStringLiteral("lastGeneratedLabel"),
+             notificationDigestTimestampLabel(settings.last_generated_at_utc)},
+            {QStringLiteral("lastDigestTitle"),
+             QString::fromStdString(settings.last_digest_title)},
+            {QStringLiteral("lastDigestBody"),
+             QString::fromStdString(settings.last_digest_body)},
+            {QStringLiteral("lastDigestHadContent"), settings.last_digest_had_content},
+            {QStringLiteral("storageReady"), m_notificationDigestStorageReady},
+            {QStringLiteral("invalid"), m_notificationDigestSettingsInvalid},
+            {QStringLiteral("deliveryState"), m_notificationDigestDeliveryState},
+            {QStringLiteral("status"), m_notificationDigestStatus},
+            {QStringLiteral("notice"), QStringLiteral(
+                "可选日报/周报，默认关闭；仅在应用运行时按计划生成只读摘要，不执行更新、不触发后台检查 C2、不改变自动更新或系统配置。")}};
+    }
+
+    std::vector<ecosystem::core::notify::DigestEvent>
+    currentNotificationDigestEvents() const
+    {
+        using namespace ecosystem::core::notify;
+        std::vector<DigestEvent> events;
+        events.reserve(static_cast<std::size_t>(m_notificationHistoryAllRecords.size()));
+        for (const QVariant &value : m_notificationHistoryAllRecords) {
+            const QVariantMap record = value.toMap();
+            DigestEvent event;
+            event.event_id = record.value(QStringLiteral("eventId"))
+                .toString().toStdString();
+            event.event_type = record.value(QStringLiteral("eventType"))
+                .toString().toStdString();
+            event.source_category = record.value(QStringLiteral("sourceCategory"))
+                .toString().toStdString();
+            event.instance_id = record.value(QStringLiteral("instanceId"))
+                .toString().toStdString();
+            event.software_id = record.value(QStringLiteral("softwareId"))
+                .toString().toStdString();
+            event.software_name = record.value(QStringLiteral("softwareName"))
+                .toString().toStdString();
+            event.source_name = record.value(QStringLiteral("sourceName"))
+                .toString().toStdString();
+            event.related_run_id = record.value(QStringLiteral("relatedRunId"))
+                .toString().toStdString();
+            event.occurred_at_utc = record.value(QStringLiteral("occurredAtUtc"))
+                .toString().toStdString();
+            event.resolved_at_utc = record.value(QStringLiteral("resolvedAtUtc"))
+                .toString().toStdString();
+            event.outcome = record.value(QStringLiteral("outcome"))
+                .toString().toStdString();
+            event.read = record.value(QStringLiteral("read")).toBool();
+            event.pending = record.value(QStringLiteral("pending")).toBool();
+            event.resolved = record.value(QStringLiteral("resolved")).toBool();
+            events.push_back(std::move(event));
+        }
+        return events;
+    }
+
+    QVariantMap digestResultToMap(const ecosystem::core::notify::DigestResult &result) const
+    {
+        using namespace ecosystem::core::notify;
+        QVariantList lines;
+        for (const std::string &line : result.lines)
+            lines.push_back(QString::fromStdString(line));
+        const QVariantMap counts{
+            {QStringLiteral("pendingUpdateInstances"),
+             result.counts.pending_update_instances},
+            {QStringLiteral("systemUpdateTransactions"),
+             result.counts.system_update_transactions},
+            {QStringLiteral("operationFailures"),
+             result.counts.operation_failures},
+            {QStringLiteral("sourceIssues"),
+             result.counts.source_issues},
+            {QStringLiteral("unreadEvents"),
+             result.counts.unread_events},
+            {QStringLiteral("resolvedInWindow"),
+             result.counts.resolved_in_window},
+            {QStringLiteral("eventsInWindow"),
+             result.counts.events_in_window}};
+        QVariantMap map{
+            {QStringLiteral("hasContent"), result.has_content},
+            {QStringLiteral("due"), result.due},
+            {QStringLiteral("period"), QString::fromLatin1(digest_period_name(result.period))},
+            {QStringLiteral("periodLabel"), QString::fromUtf8(
+                digest_period_label(result.period))},
+            {QStringLiteral("title"), QString::fromStdString(result.title)},
+            {QStringLiteral("body"), QString::fromStdString(result.body)},
+            {QStringLiteral("lines"), lines},
+            {QStringLiteral("windowStartUtc"), QString::fromStdString(result.window_start_utc)},
+            {QStringLiteral("generatedAtUtc"), QString::fromStdString(result.generated_at_utc)},
+            {QStringLiteral("timeZoneId"), QString::fromStdString(result.time_zone_id)},
+            {QStringLiteral("detail"), QString::fromStdString(result.detail)},
+            {QStringLiteral("counts"), counts}};
+        map.insert(counts);
+        return map;
+    }
+
+    void refreshNotificationDigestPreview()
+    {
+        using namespace ecosystem::core::notify;
+        const std::string nowUtc = QDateTime::currentDateTimeUtc()
+            .toString(Qt::ISODateWithMs).toStdString();
+        const DigestResult result = build_digest(
+            m_notificationDigestSettings, currentNotificationDigestEvents(), nowUtc);
+        m_notificationDigestPreview = digestResultToMap(result);
+    }
+
+    void initializeNotificationDigestStore(const QString &path)
+    {
+        using namespace ecosystem::core::notify;
+        m_notificationDigestPath = path;
+        m_notificationDigestSettings = DigestSettings{};
+        m_notificationDigestStorageReady = false;
+        m_notificationDigestSettingsInvalid = false;
+        m_notificationDigestDeliveryState = QStringLiteral("not_attempted");
+        m_notificationDigestTimer.stop();
+        if (path.isEmpty()) {
+            m_notificationDigestStatus = QStringLiteral(
+                "摘要设置存储不可用；更新摘要保持关闭。");
+            refreshNotificationDigestPreview();
+            return;
+        }
+        const QFileInfo info(path);
+        if (info.exists()) {
+            if (!info.isFile() || info.isSymLink() || info.size() > 64 * 1024) {
+                m_notificationDigestSettingsInvalid = true;
+                m_notificationDigestStatus = QStringLiteral(
+                    "摘要设置不是有效的私有文件或超过大小上限；摘要保持关闭且未覆盖原文件。");
+                refreshNotificationDigestPreview();
+                return;
+            }
+            QFile file(path);
+            if (!file.open(QIODevice::ReadOnly)) {
+                m_notificationDigestSettingsInvalid = true;
+                m_notificationDigestStatus = QStringLiteral(
+                    "摘要设置不可读；摘要保持关闭且未覆盖原文件。");
+                refreshNotificationDigestPreview();
+                return;
+            }
+            const QByteArray bytes = file.read(64 * 1024 + 1);
+            file.close();
+            DigestSettings loaded;
+            std::string error;
+            if (bytes.size() > 64 * 1024
+                || !digest_settings_from_json(bytes.toStdString(), &loaded, &error)) {
+                m_notificationDigestSettingsInvalid = true;
+                m_notificationDigestStatus = QStringLiteral(
+                    "摘要设置损坏或不可读；摘要保持默认关闭且未覆盖原文件。%1")
+                    .arg(QString::fromStdString(error));
+                refreshNotificationDigestPreview();
+                return;
+            }
+            m_notificationDigestSettings = loaded;
+        }
+        m_notificationDigestStorageReady = true;
+        if (m_notificationDigestSettings.enabled) {
+            const QString scheduleLabel = QString::fromStdString(
+                format_digest_schedule_label(m_notificationDigestSettings));
+            m_notificationDigestStatus = QStringLiteral(
+                "更新摘要已开启（%1）；仅在应用运行时检查到期并生成只读摘要；不改变后台检查 C2。")
+                .arg(scheduleLabel);
+        } else {
+            m_notificationDigestStatus = QStringLiteral(
+                "更新摘要默认关闭；可选择每日或每周，在应用运行时生成只读摘要。");
+        }
+        refreshNotificationDigestPreview();
+        scheduleNextNotificationDigest(true);
+    }
+
+    bool persistNotificationDigestSettings(
+        const ecosystem::core::notify::DigestSettings &candidate,
+        const QString &statusOnSuccess)
+    {
+        using namespace ecosystem::core::notify;
+        if (!m_notificationDigestStorageReady || m_notificationDigestSettingsInvalid
+            || m_notificationDigestPath.isEmpty()) {
+            m_notificationDigestStatus = QStringLiteral(
+                "摘要设置存储不可用或已损坏；当前操作未更改设置。");
+            emit inventoryChanged();
+            return false;
+        }
+        std::string error;
+        if (!validate_digest_settings(candidate, &error)) {
+            m_notificationDigestStatus = QStringLiteral(
+                "摘要设置无效：%1 设置未更改。").arg(QString::fromStdString(error));
+            emit inventoryChanged();
+            return false;
+        }
+        const QByteArray bytes = QByteArray::fromStdString(
+            digest_settings_to_json(candidate));
+        QSaveFile file(m_notificationDigestPath);
+        if (!file.open(QIODevice::WriteOnly)) {
+            m_notificationDigestStatus = QStringLiteral(
+                "摘要设置保存失败；现有文件未覆盖。");
+            emit inventoryChanged();
+            return false;
+        }
+        if (file.write(bytes) != bytes.size()) {
+            file.cancelWriting();
+            m_notificationDigestStatus = QStringLiteral(
+                "摘要设置写入失败；现有文件未覆盖。");
+            emit inventoryChanged();
+            return false;
+        }
+        if (!file.commit()) {
+            m_notificationDigestStatus = QStringLiteral(
+                "摘要设置保存失败；现有文件未覆盖。");
+            emit inventoryChanged();
+            return false;
+        }
+        QFile::setPermissions(m_notificationDigestPath,
+                              QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        m_notificationDigestSettings = candidate;
+        m_notificationDigestSettingsInvalid = false;
+        m_notificationDigestStatus = statusOnSuccess;
+        refreshNotificationDigestPreview();
+        scheduleNextNotificationDigest(true);
+        emit inventoryChanged();
+        return true;
+    }
+
+    void scheduleNextNotificationDigest(bool allowImmediate)
+    {
+        using namespace ecosystem::core::notify;
+        m_notificationDigestTimer.stop();
+        if (!m_notificationDigestStorageReady || m_notificationDigestSettingsInvalid
+            || !m_notificationDigestSettings.enabled)
+            return;
+        const QDateTime nowUtc = QDateTime::currentDateTimeUtc();
+        const std::string nowText = nowUtc.toString(Qt::ISODateWithMs).toStdString();
+        std::string dueDetail;
+        if (allowImmediate
+            && digest_due(m_notificationDigestSettings, nowText, &dueDetail)) {
+            m_notificationDigestTimer.start(0);
+            return;
+        }
+        const QTimeZone zone = notificationDigestTimeZone();
+        if (!zone.isValid())
+            return;
+        const QDateTime localNow = nowUtc.toTimeZone(zone);
+        QDateTime lastGenerated;
+        if (!m_notificationDigestSettings.last_generated_at_utc.empty()) {
+            lastGenerated = QDateTime::fromString(
+                QString::fromStdString(m_notificationDigestSettings.last_generated_at_utc),
+                Qt::ISODateWithMs);
+            if (!lastGenerated.isValid())
+                lastGenerated = QDateTime::fromString(
+                    QString::fromStdString(m_notificationDigestSettings.last_generated_at_utc),
+                    Qt::ISODate);
+            if (lastGenerated.isValid())
+                lastGenerated = lastGenerated.toTimeZone(zone);
+        }
+        const int hour = m_notificationDigestSettings.minute_of_day / 60;
+        const int minute = m_notificationDigestSettings.minute_of_day % 60;
+        for (int offset = 0; offset <= 14; ++offset) {
+            const QDate date = localNow.date().addDays(offset);
+            if (m_notificationDigestSettings.period == DigestPeriod::weekly) {
+                const int bit = date.dayOfWeek() - 1;
+                if ((m_notificationDigestSettings.weekday_mask & (1 << bit)) == 0)
+                    continue;
+            }
+            const QDateTime candidate(date, QTime(hour, minute), zone);
+            if (!candidate.isValid())
+                continue;
+            const QDateTime candidateUtc = candidate.toUTC();
+            if (candidateUtc <= nowUtc)
+                continue;
+            if (lastGenerated.isValid()) {
+                if (m_notificationDigestSettings.period == DigestPeriod::daily) {
+                    if (lastGenerated.date() == candidate.date())
+                        continue;
+                } else {
+                    const QDate candidateMonday = candidate.date().addDays(
+                        1 - candidate.date().dayOfWeek());
+                    const QDate lastMonday = lastGenerated.date().addDays(
+                        1 - lastGenerated.date().dayOfWeek());
+                    if (candidateMonday == lastMonday)
+                        continue;
+                }
+            }
+            const qint64 delayMs = std::max<qint64>(0, nowUtc.msecsTo(candidateUtc));
+            m_notificationDigestTimer.start(static_cast<int>(
+                std::min<qint64>(delayMs, std::numeric_limits<int>::max())));
+            return;
+        }
+    }
+
+    void deliverNotificationDigestDesktop(const QString &title, const QString &body,
+                                          QString *state, QString *detail)
+    {
+        auto setResult = [&](const QString &value, const QString &message) {
+            if (state)
+                *state = value;
+            if (detail)
+                *detail = message;
+        };
+        QDBusConnection connection = QDBusConnection::sessionBus();
+        QDBusConnectionInterface *busInterface = connection.isConnected()
+            ? connection.interface() : nullptr;
+        const QString serviceName = QStringLiteral("org.freedesktop.Notifications");
+        const bool servicePresent = [&] {
+            const QDBusReply<bool> serviceRegistered = busInterface
+                ? busInterface->isServiceRegistered(serviceName)
+                : QDBusReply<bool>{};
+            return serviceRegistered.isValid() && serviceRegistered.value();
+        }();
+        if (!servicePresent) {
+            setResult(QStringLiteral("service_unavailable"),
+                      QStringLiteral("当前会话没有可用的 freedesktop 通知服务；摘要仅保存在应用内。"));
+            return;
+        }
+        const QStringList capabilities = [&] {
+            const QDBusMessage request = QDBusMessage::createMethodCall(
+                serviceName, QStringLiteral("/org/freedesktop/Notifications"),
+                QStringLiteral("org.freedesktop.Notifications"),
+                QStringLiteral("GetCapabilities"));
+            const QDBusMessage response = connection.call(
+                request, QDBus::Block, 1500);
+            if (response.type() != QDBusMessage::ReplyMessage
+                || response.arguments().size() != 1
+                || !response.arguments().front().canConvert<QStringList>())
+                return QStringList{};
+            return response.arguments().front().toStringList();
+        }();
+        if (capabilities.isEmpty()) {
+            setResult(QStringLiteral("service_unavailable"),
+                      QStringLiteral("通知服务未能确认 freedesktop 能力；摘要仅保存在应用内。"));
+            return;
+        }
+        QString desktopBody = body;
+        if (desktopBody.size() > 1200)
+            desktopBody = desktopBody.left(1197) + QStringLiteral("...");
+        const QDBusMessage request = QDBusMessage::createMethodCall(
+            serviceName, QStringLiteral("/org/freedesktop/Notifications"),
+            QStringLiteral("org.freedesktop.Notifications"), QStringLiteral("Notify"));
+        const QVariantMap hints{
+            {QStringLiteral("urgency"), QVariant::fromValue(static_cast<uchar>(1))}};
+        QDBusMessage message = request;
+        message.setArguments(QVariantList{
+            QGuiApplication::applicationDisplayName(), QVariant::fromValue(uint(0)),
+            QStringLiteral("x-office-calendar"), title,
+            capabilities.contains(QStringLiteral("body")) ? desktopBody : QString{},
+            QStringList{}, hints, -1});
+        const QDBusMessage response = connection.call(message, QDBus::Block, 1500);
+        if (response.type() == QDBusMessage::ReplyMessage
+            && response.arguments().size() == 1
+            && response.arguments().front().canConvert<uint>()) {
+            setResult(QStringLiteral("accepted"),
+                      QStringLiteral("桌面通知服务接受了摘要请求；不代表用户已看到通知。"));
+        } else if (response.type() == QDBusMessage::ErrorMessage
+                   && response.errorName()
+                       == QStringLiteral("org.freedesktop.DBus.Error.NoReply")) {
+            setResult(QStringLiteral("outcome_unknown"),
+                      QStringLiteral("摘要通知请求结果无法确认；为避免重复不会自动重发。"));
+        } else if (response.type() == QDBusMessage::ErrorMessage
+                   && response.errorName()
+                       == QStringLiteral("org.freedesktop.DBus.Error.ServiceUnknown")) {
+            setResult(QStringLiteral("service_unavailable"),
+                      QStringLiteral("通知服务在请求期间退出；摘要仅保存在应用内。"));
+        } else {
+            setResult(QStringLiteral("request_failed"),
+                      QStringLiteral("通知服务未接受摘要请求；摘要仅保存在应用内。"));
+        }
+    }
+
+    bool generateNotificationDigestInternal(bool manual)
+    {
+        using namespace ecosystem::core::notify;
+        if (!m_notificationDigestStorageReady || m_notificationDigestSettingsInvalid) {
+            m_notificationDigestStatus = QStringLiteral(
+                "摘要设置存储不可用或已损坏；未生成摘要。");
+            emit inventoryChanged();
+            return false;
+        }
+        const QDateTime nowUtc = QDateTime::currentDateTimeUtc();
+        const std::string nowText = nowUtc.toString(Qt::ISODateWithMs).toStdString();
+        const DigestResult result = build_digest(
+            m_notificationDigestSettings, currentNotificationDigestEvents(), nowText);
+        if (result.title.empty() || result.generated_at_utc.empty()) {
+            m_notificationDigestStatus = QStringLiteral("摘要生成失败：%1")
+                .arg(QString::fromStdString(result.detail));
+            emit inventoryChanged();
+            return false;
+        }
+        DigestSettings candidate = m_notificationDigestSettings;
+        if (!mark_digest_generated(&candidate, result, nowText)) {
+            m_notificationDigestStatus = QStringLiteral(
+                "摘要生成失败：无法记录本次摘要时间；设置未更改。");
+            emit inventoryChanged();
+            return false;
+        }
+        QString deliveryState = QStringLiteral("no_content");
+        QString deliveryDetail = QStringLiteral(
+            "本周期没有新的通知变化；未发送桌面提醒。");
+        if (result.has_content) {
+            if (!m_desktopNotificationsEnabled) {
+                deliveryState = QStringLiteral("suppressed_disabled");
+                deliveryDetail = QStringLiteral(
+                    "桌面通知总开关关闭；摘要仅保存在应用内。");
+            } else if (m_doNotDisturbEnabled) {
+                deliveryState = QStringLiteral("suppressed_dnd");
+                deliveryDetail = QStringLiteral(
+                    "免打扰已开启；摘要仅保存在应用内。");
+            } else {
+                deliverNotificationDigestDesktop(
+                    QString::fromStdString(result.title),
+                    QString::fromStdString(result.body),
+                    &deliveryState, &deliveryDetail);
+            }
+        }
+        m_notificationDigestDeliveryState = deliveryState;
+        const QString periodLabel = QString::fromUtf8(
+            digest_period_label(result.period));
+        const QString prefix = manual
+            ? QStringLiteral("已手动生成%1摘要").arg(periodLabel)
+            : QStringLiteral("已按计划生成%1摘要").arg(periodLabel);
+        QString status;
+        if (result.has_content) {
+            status = QStringLiteral(
+                "%1：待处理更新实例 %2 个、完整系统升级事务 %3 个、操作失败 %4 项、来源异常 %5 项。%6")
+                .arg(prefix)
+                .arg(result.counts.pending_update_instances)
+                .arg(result.counts.system_update_transactions)
+                .arg(result.counts.operation_failures)
+                .arg(result.counts.source_issues)
+                .arg(deliveryDetail);
+        } else {
+            status = QStringLiteral("%1：本周期没有新的通知变化，未发送桌面提醒。")
+                .arg(prefix);
+        }
+        const bool persisted = persistNotificationDigestSettings(candidate, status);
+        if (!persisted) {
+            m_notificationDigestStatus = QStringLiteral(
+                "摘要生成后保存失败；本次摘要未报告为已保存。");
+            scheduleNextNotificationDigest(false);
+            emit inventoryChanged();
+            return false;
+        }
+        return true;
+    }
+
+    bool runScheduledNotificationDigestCheck()
+    {
+        using namespace ecosystem::core::notify;
+        if (!m_notificationDigestStorageReady || m_notificationDigestSettingsInvalid
+            || !m_notificationDigestSettings.enabled) {
+            m_notificationDigestTimer.stop();
+            return false;
+        }
+        const std::string nowText = QDateTime::currentDateTimeUtc()
+            .toString(Qt::ISODateWithMs).toStdString();
+        std::string dueDetail;
+        if (!digest_due(m_notificationDigestSettings, nowText, &dueDetail)) {
+            scheduleNextNotificationDigest(false);
+            return false;
+        }
+        const bool generated = generateNotificationDigestInternal(false);
+        if (!generated)
+            scheduleNextNotificationDigest(false);
+        return generated;
+    }
+
+public:
+    bool notificationDigestSelfCheck()
+    {
+        using namespace ecosystem::core::notify;
+        DigestSettings defaults;
+        std::string error;
+        bool ok = !defaults.enabled && validate_digest_settings(defaults, &error);
+        DigestSettings sample = defaults;
+        sample.enabled = true;
+        sample.period = DigestPeriod::daily;
+        sample.minute_of_day = 9 * 60;
+        sample.time_zone_id = "UTC";
+        std::string dueDetail;
+        ok = ok && digest_due(sample, "2026-12-29T09:00:00Z", &dueDetail)
+            && !digest_due(sample, "2026-12-29T08:59:00Z", &dueDetail);
+        const std::string json = digest_settings_to_json(sample);
+        DigestSettings parsed;
+        ok = ok && digest_settings_from_json(json, &parsed, &error)
+            && parsed.enabled && parsed.period == DigestPeriod::daily;
+        DigestSettings bad;
+        ok = ok && !digest_settings_from_json(
+            R"({"schemaVersion":1,"enabled":true,"period":"daily","minuteOfDay":1440})",
+            &bad, &error) && !bad.enabled;
+        DigestEvent update;
+        update.event_id = "self-update";
+        update.event_type = "update_available";
+        update.instance_id = "inst-self";
+        update.software_name = "fixture";
+        update.occurred_at_utc = "2026-12-29T08:30:00Z";
+        update.outcome = "pending";
+        DigestEvent failure;
+        failure.event_id = "self-failure";
+        failure.event_type = "system_update_failed";
+        failure.related_run_id = "run-self";
+        failure.software_name = "完整系统升级事务";
+        failure.occurred_at_utc = "2026-12-29T08:40:00Z";
+        failure.outcome = "failed";
+        DigestEvent source;
+        source.event_id = "self-source";
+        source.event_type = "source_unavailable";
+        source.source_name = "pacman";
+        source.occurred_at_utc = "2026-12-29T08:45:00Z";
+        source.outcome = "failed";
+        const DigestResult result = build_digest(
+            sample, {update, failure, source}, "2026-12-29T09:00:00Z");
+        ok = ok && result.has_content
+            && result.counts.pending_update_instances == 1
+            && result.counts.system_update_transactions == 1
+            && result.counts.operation_failures == 1
+            && result.counts.source_issues == 1
+            && result.body.find("待处理更新实例：1 个") != std::string::npos
+            && result.body.find("完整系统升级事务：1 个") != std::string::npos
+            && result.body.find("操作失败：1 项") != std::string::npos
+            && result.body.find("来源异常：1 项") != std::string::npos
+            && result.body.find("统计口径：") != std::string::npos
+            && result.body.find("只读汇总：") != std::string::npos;
+        const QVariantMap settingsMap = notificationDigestSettings();
+        ok = ok && settingsMap.contains(QStringLiteral("enabled"))
+            && settingsMap.contains(QStringLiteral("notice"))
+            && settingsMap.contains(QStringLiteral("scheduleLabel"))
+            && settingsMap.contains(QStringLiteral("lastGeneratedLabel"));
+        const QVariantMap preview = notificationDigestPreview();
+        ok = ok && preview.contains(QStringLiteral("pendingUpdateInstances"))
+            && preview.contains(QStringLiteral("systemUpdateTransactions"))
+            && preview.contains(QStringLiteral("operationFailures"))
+            && preview.contains(QStringLiteral("sourceIssues"))
+            && preview.contains(QStringLiteral("body"));
+        return ok;
+    }
+
+private:
     NotificationBatch notificationBatch() const
     {
         return {m_notificationHistoryStore ? std::make_optional(*m_notificationHistoryStore)
@@ -25651,6 +26354,7 @@ private:
                 ? QStringLiteral("不自动删除")
                 : QStringLiteral("%1 天").arg(m_notificationHistoryStore->retentionDays()));
         applyNotificationHistoryFilters();
+        refreshNotificationDigestPreview();
         if (notify) emit inventoryChanged();
     }
 
@@ -26760,6 +27464,14 @@ private:
     std::unique_ptr<ecosystem::inventory::pacman::PacmanUpdateHistoryStore>
         m_pacmanHistoryStore;
     std::unique_ptr<ecosystem::core::NotificationHistoryStore> m_notificationHistoryStore;
+    ecosystem::core::notify::DigestSettings m_notificationDigestSettings;
+    QString m_notificationDigestPath;
+    bool m_notificationDigestStorageReady = false;
+    bool m_notificationDigestSettingsInvalid = false;
+    QString m_notificationDigestStatus = QStringLiteral("更新摘要尚未初始化。");
+    QString m_notificationDigestDeliveryState = QStringLiteral("not_attempted");
+    QVariantMap m_notificationDigestPreview;
+    QTimer m_notificationDigestTimer;
     QJsonObject m_pacmanHistoryRecord;
     QString m_pacmanHistoryTaskId;
     QVariantList m_pacmanHistoryAllRecords;
@@ -29656,6 +30368,7 @@ int main(int argc, char *argv[])
             SoftwareModel::pacmanUpdateConfirmationBridgeSelfCheck();
         const bool unifiedTaskQueueOk = softwareModel.unifiedTaskQueueSelfCheck();
         const bool recoveryDiagnosticsOk = softwareModel.recoveryDiagnosticsSelfCheck();
+        const bool notificationDigestOk = softwareModel.notificationDigestSelfCheck();
         const bool coreBridgeOk = coreSnapshotBridgeSelfCheck();
         const bool npmPipxBridgeOk = npmPipxCandidateBridgeSelfCheck();
         const bool miseBridgeOk = miseCandidateBridgeSelfCheck();
@@ -29689,6 +30402,7 @@ int main(int argc, char *argv[])
                 << (pacmanConfirmationBridgeOk ? "Pacman confirmation Core bridge self-check passed" : "Pacman confirmation Core bridge self-check failed")
                 << (unifiedTaskQueueOk ? "Unified task queue self-check passed" : "Unified task queue self-check failed")
                 << (recoveryDiagnosticsOk ? "Recovery diagnostics self-check passed" : "Recovery diagnostics self-check failed")
+                << (notificationDigestOk ? "Notification digest self-check passed" : "Notification digest self-check failed")
                 << (coreBridgeOk ? "Core snapshot bridge self-check passed" : "Core snapshot bridge self-check failed")
                 << (npmPipxBridgeOk ? "npm/pipx candidate bridge self-check passed" : "npm/pipx candidate bridge self-check failed")
                 << (miseBridgeOk ? "mise candidate bridge self-check passed" : "mise candidate bridge self-check failed")
@@ -29715,7 +30429,8 @@ int main(int argc, char *argv[])
             | (!pacmanPreflightOk ? 4194304 : 0)
             | (!pacmanConfirmationBridgeOk ? 8388608 : 0)
             | (!unifiedTaskQueueOk ? 16777216 : 0)
-            | (!recoveryDiagnosticsOk ? 33554432 : 0);
+            | (!recoveryDiagnosticsOk ? 33554432 : 0)
+            | (!notificationDigestOk ? 67108864 : 0);
         // Give the mise regression a portable nonzero process status.
         if (!miseBridgeOk)
             return 1;

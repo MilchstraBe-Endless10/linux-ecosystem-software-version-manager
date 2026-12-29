@@ -2169,6 +2169,21 @@ ApplicationWindow {
         { label: "不自动删除", value: 0 },
         { label: "自定义天数", value: -1 }
     ]
+    readonly property var notificationDigestHourOptions: {
+        var values = []
+        for (var hourIndex = 0; hourIndex < 24; ++hourIndex)
+            values.push(hourIndex < 10 ? "0" + hourIndex : String(hourIndex))
+        return values
+    }
+    readonly property var notificationDigestMinuteOptions: {
+        var values = []
+        for (var minuteIndex = 0; minuteIndex < 60; ++minuteIndex)
+            values.push(minuteIndex < 10 ? "0" + minuteIndex : String(minuteIndex))
+        return values
+    }
+    readonly property var notificationDigestWeekdayOptions: [
+        "周一", "周二", "周三", "周四", "周五", "周六", "周日"
+    ]
     property var savedOrbitPositions: ({})
     property var orbitEditSnapshot: ({})
     property var orbitEditSavedPositions: ({})
@@ -7638,24 +7653,42 @@ ApplicationWindow {
                 }
             }
 
+            Item {
+                id: sourceAdapterCenterPageHost
+                objectName: "sourceAdapterCenterPageHost"
+                readonly property bool pageVisible: root.currentPageId === "sources"
+                visible: true
+                function applyImmediateSize() {
+                    width = Math.max(0, routedPage.width - routedPage.gutter * 2)
+                    height = Math.max(390, root.height - 190)
+                }
+                Layout.fillWidth: true
+                Layout.fillHeight: sourceAdapterCenterPageHost.pageVisible
+                Layout.preferredHeight: sourceAdapterCenterPageHost.pageVisible ? Math.max(390, root.height - 190) : 0
+                Layout.minimumHeight: sourceAdapterCenterPageHost.pageVisible ? 390 : 0
+                Layout.maximumHeight: sourceAdapterCenterPageHost.pageVisible ? 1000000 : 0
+                Layout.alignment: Qt.AlignTop
+
             Loader {
                 id: sourceAdapterCenterPageLoader
                 objectName: "sourceAdapterCenterPageLoader"
-                readonly property bool pageVisible: root.currentPageId === "sources"
+                anchors.fill: parent
+                readonly property bool pageVisible: sourceAdapterCenterPageHost.pageVisible
                 active: false
                 visible: pageVisible
-                Component.onCompleted: if (pageVisible) active = true
+                Component.onCompleted: if (pageVisible) {
+                    sourceAdapterCenterPageHost.applyImmediateSize()
+                    active = true
+                }
                 Connections {
                     target: root
                     function onCurrentPageIdChanged() {
-                        if (root.currentPageId === "sources") sourceAdapterCenterPageLoader.active = true
+                        if (root.currentPageId === "sources") {
+                            sourceAdapterCenterPageHost.applyImmediateSize()
+                            sourceAdapterCenterPageLoader.active = true
+                        }
                     }
                 }
-                Layout.fillWidth: true
-                Layout.maximumHeight: visible ? 1000000 : 0
-                Layout.fillHeight: visible
-                Layout.preferredHeight: visible ? -1 : 0
-                Layout.minimumHeight: visible ? -1 : 0
                 sourceComponent: Component {
                     ColumnLayout {
                         id: sourceAdapterCenterPage
@@ -8319,6 +8352,7 @@ ApplicationWindow {
                 }
             }
                 }
+            }
             }
 
             ColumnLayout {
@@ -9606,28 +9640,42 @@ ApplicationWindow {
                 }
             }
 
+            Item {
+                id: updateCheckPolicyPageHost
+                objectName: "updateCheckPolicyPageHost"
+                readonly property bool pageVisible: root.currentPageId === "settings"
+                visible: true
+                function applyImmediateSize() {
+                    width = Math.max(0, routedPage.width - routedPage.gutter * 2)
+                    height = Math.max(390, root.height - 190)
+                }
+                Layout.fillWidth: true
+                Layout.fillHeight: updateCheckPolicyPageHost.pageVisible
+                Layout.preferredHeight: updateCheckPolicyPageHost.pageVisible ? Math.max(390, root.height - 190) : 0
+                Layout.minimumHeight: updateCheckPolicyPageHost.pageVisible ? 390 : 0
+                Layout.maximumHeight: updateCheckPolicyPageHost.pageVisible ? 1000000 : 0
+                Layout.alignment: Qt.AlignTop
+
             Loader {
                 id: updateCheckPolicyPageLoader
                 objectName: "updateCheckPolicyPageLoader"
-                readonly property bool pageVisible: root.currentPageId === "settings"
+                anchors.fill: parent
+                readonly property bool pageVisible: updateCheckPolicyPageHost.pageVisible
                 active: false
                 visible: pageVisible
-                Component.onCompleted: if (pageVisible) active = true
+                Component.onCompleted: if (pageVisible) {
+                    updateCheckPolicyPageHost.applyImmediateSize()
+                    active = true
+                }
                 Connections {
                     target: root
                     function onCurrentPageIdChanged() {
-                        if (root.currentPageId === "settings") updateCheckPolicyPageLoader.active = true
+                        if (root.currentPageId === "settings") {
+                            updateCheckPolicyPageHost.applyImmediateSize()
+                            updateCheckPolicyPageLoader.active = true
+                        }
                     }
                 }
-                Layout.fillWidth: true
-                Layout.fillHeight: visible
-                Layout.preferredWidth: parent.width
-                Layout.preferredHeight: visible ? Math.max(0, parent.height
-                    - routedPageHeader.implicitHeight - parent.spacing) : 0
-                Layout.minimumWidth: visible ? parent.width : 0
-                Layout.minimumHeight: visible ? Math.max(0, parent.height
-                    - routedPageHeader.implicitHeight - parent.spacing) : 0
-                Layout.maximumHeight: visible ? 1000000 : 0
                 sourceComponent: Component {
                     ScrollView {
                         id: updateCheckPolicyPage
@@ -10861,6 +10909,305 @@ ApplicationWindow {
                             }
                         }
                     }
+                    MotionSurface {
+                        id: notificationDigestSettingsCard
+                        objectName: "notificationDigestSettingsCard"
+                        Layout.fillWidth: true
+                        implicitHeight: notificationDigestSettingsContent.implicitHeight + 28
+                        radius: 18
+                        surfaceColor: (root.darkMode ? root.nightSurface : "#ffffff")
+                        property string copyMessage: ""
+
+                        function commitSchedule() {
+                            var settings = softwareModel.notificationDigestSettings || {}
+                            if (settings.storageReady !== true || settings.invalid === true)
+                                return
+                            var period = periodCombo.currentIndex === 1 ? "weekly" : "daily"
+                            var hour = hourCombo.currentIndex >= 0
+                                ? hourCombo.currentIndex : Number(settings.hour || 0)
+                            var minute = minuteCombo.currentIndex >= 0
+                                ? minuteCombo.currentIndex : Number(settings.minute || 0)
+                            var weekday = weekdayCombo.currentIndex >= 0
+                                ? weekdayCombo.currentIndex
+                                : Number(settings.weekdayIndex >= 0 ? settings.weekdayIndex : 0)
+                            softwareModel.saveNotificationDigestSchedule(
+                                period, hour * 60 + minute, 1 << weekday)
+                        }
+
+                        ColumnLayout {
+                            id: notificationDigestSettingsContent
+                            anchors.fill: parent
+                            anchors.margins: 16
+                            spacing: 8
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+                                LiteralText {
+                                    text: "更新摘要 / 日报"
+                                    color: root.ink
+                                    font.pixelSize: 17
+                                    font.bold: true
+                                }
+                                Item { Layout.fillWidth: true }
+                                MotionSwitch {
+                                    objectName: "notificationDigestEnabledSwitch"
+                                    text: "启用定时摘要"
+                                    checked: softwareModel.notificationDigestSettings.enabled === true
+                                    enabled: softwareModel.notificationDigestSettings.storageReady === true
+                                        && softwareModel.notificationDigestSettings.invalid !== true
+                                    onToggled: softwareModel.setNotificationDigestEnabled(checked)
+                                }
+                                LiteralText {
+                                    text: "启用定时摘要"
+                                    color: root.ink
+                                    font.pixelSize: 12
+                                    Layout.alignment: Qt.AlignVCenter
+                                }
+                            }
+                            LiteralText {
+                                objectName: "notificationDigestNotice"
+                                Layout.fillWidth: true
+                                text: softwareModel.notificationDigestSettings.notice
+                                    || "可选日报/周报，默认关闭；不改变后台检查 C2、自动更新或系统配置。"
+                                color: root.mutedInk
+                                font.pixelSize: 11
+                                wrapMode: Text.WordWrap
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+                                LiteralText {
+                                    text: "周期"
+                                    color: root.ink
+                                    font.pixelSize: 12
+                                }
+                                ComboBox {
+                                    id: periodCombo
+                                    objectName: "notificationDigestPeriodCombo"
+                                    Accessible.name: "摘要周期"
+                                    Layout.preferredWidth: 110
+                                    model: ["每日", "每周"]
+                                    currentIndex: softwareModel.notificationDigestSettings.period === "weekly" ? 1 : 0
+                                    enabled: softwareModel.notificationDigestSettings.storageReady === true
+                                        && softwareModel.notificationDigestSettings.invalid !== true
+                                    onActivated: function(index) {
+                                        currentIndex = index
+                                        notificationDigestSettingsCard.commitSchedule()
+                                    }
+                                }
+                                RowLayout {
+                                    visible: softwareModel.notificationDigestSettings.period === "weekly"
+                                    spacing: 6
+                                    LiteralText {
+                                        text: "星期"
+                                        color: root.ink
+                                        font.pixelSize: 12
+                                    }
+                                    ComboBox {
+                                        id: weekdayCombo
+                                        objectName: "notificationDigestWeekdayCombo"
+                                        Accessible.name: "每周摘要星期"
+                                        Layout.preferredWidth: 96
+                                        model: root.notificationDigestWeekdayOptions
+                                        currentIndex: {
+                                            var index = Number(softwareModel.notificationDigestSettings.weekdayIndex)
+                                            return index >= 0 && index < 7 ? index : 0
+                                        }
+                                        enabled: softwareModel.notificationDigestSettings.storageReady === true
+                                            && softwareModel.notificationDigestSettings.invalid !== true
+                                        onActivated: function(index) {
+                                            currentIndex = index
+                                            notificationDigestSettingsCard.commitSchedule()
+                                        }
+                                    }
+                                }
+                                LiteralText {
+                                    text: "时间"
+                                    color: root.ink
+                                    font.pixelSize: 12
+                                }
+                                ComboBox {
+                                    id: hourCombo
+                                    objectName: "notificationDigestHourCombo"
+                                    Accessible.name: "摘要小时"
+                                    Layout.preferredWidth: 74
+                                    model: root.notificationDigestHourOptions
+                                    currentIndex: Math.max(0, Math.min(23,
+                                        Number(softwareModel.notificationDigestSettings.hour || 0)))
+                                    enabled: softwareModel.notificationDigestSettings.storageReady === true
+                                        && softwareModel.notificationDigestSettings.invalid !== true
+                                    onActivated: function(index) {
+                                        currentIndex = index
+                                        notificationDigestSettingsCard.commitSchedule()
+                                    }
+                                }
+                                LiteralText {
+                                    text: ":"
+                                    color: root.ink
+                                    font.pixelSize: 12
+                                }
+                                ComboBox {
+                                    id: minuteCombo
+                                    objectName: "notificationDigestMinuteCombo"
+                                    Accessible.name: "摘要分钟"
+                                    Layout.preferredWidth: 74
+                                    model: root.notificationDigestMinuteOptions
+                                    currentIndex: Math.max(0, Math.min(59,
+                                        Number(softwareModel.notificationDigestSettings.minute || 0)))
+                                    enabled: softwareModel.notificationDigestSettings.storageReady === true
+                                        && softwareModel.notificationDigestSettings.invalid !== true
+                                    onActivated: function(index) {
+                                        currentIndex = index
+                                        notificationDigestSettingsCard.commitSchedule()
+                                    }
+                                }
+                                Item { Layout.fillWidth: true }
+                                MotionButton {
+                                    objectName: "notificationDigestSaveScheduleButton"
+                                    text: "保存摘要计划"
+                                    enabled: softwareModel.notificationDigestSettings.storageReady === true
+                                        && softwareModel.notificationDigestSettings.invalid !== true
+                                    onClicked: notificationDigestSettingsCard.commitSchedule()
+                                }
+                            }
+                            LiteralText {
+                                objectName: "notificationDigestScheduleSummary"
+                                Layout.fillWidth: true
+                                text: "计划：" + (softwareModel.notificationDigestSettings.scheduleLabel || "—")
+                                    + " · 上次生成：" + (softwareModel.notificationDigestSettings.lastGeneratedLabel || "尚未生成")
+                                    + " · 本地时区：" + (softwareModel.notificationDigestSettings.localTimeZoneId || "系统时区")
+                                color: root.ink
+                                font.pixelSize: 12
+                                wrapMode: Text.WordWrap
+                            }
+                            LiteralText {
+                                objectName: "notificationDigestStatus"
+                                Layout.fillWidth: true
+                                text: softwareModel.notificationDigestStatus || "更新摘要状态未知"
+                                color: text.indexOf("失败") >= 0 || text.indexOf("不可用") >= 0
+                                    || text.indexOf("损坏") >= 0 ? "#9a6315" : root.mutedInk
+                                wrapMode: Text.WordWrap
+                            }
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: notificationDigestPreviewColumn.implicitHeight + 20
+                                radius: 10
+                                color: (root.darkMode ? root.nightSurface : "#f1f4fb")
+                                border.color: root.line
+
+                                ColumnLayout {
+                                    id: notificationDigestPreviewColumn
+                                    anchors.fill: parent
+                                    anchors.margins: 10
+                                    spacing: 6
+                                    LiteralText {
+                                        text: "只读摘要预览"
+                                        color: root.ink
+                                        font.pixelSize: 14
+                                        font.bold: true
+                                    }
+                                    GridLayout {
+                                        objectName: "notificationDigestPreviewGrid"
+                                        Layout.fillWidth: true
+                                        columns: 3
+                                        columnSpacing: 14
+                                        rowSpacing: 4
+                                        LiteralText {
+                                            objectName: "notificationDigestPendingCount"
+                                            text: "待处理更新实例：" + Number(softwareModel.notificationDigestPreview.pendingUpdateInstances || 0) + " 个"
+                                            color: root.ink
+                                            font.pixelSize: 11
+                                        }
+                                        LiteralText {
+                                            objectName: "notificationDigestTransactionCount"
+                                            text: "完整系统升级事务：" + Number(softwareModel.notificationDigestPreview.systemUpdateTransactions || 0) + " 个"
+                                            color: root.ink
+                                            font.pixelSize: 11
+                                        }
+                                        LiteralText {
+                                            objectName: "notificationDigestFailureCount"
+                                            text: "操作失败：" + Number(softwareModel.notificationDigestPreview.operationFailures || 0) + " 项"
+                                            color: root.ink
+                                            font.pixelSize: 11
+                                        }
+                                        LiteralText {
+                                            objectName: "notificationDigestSourceIssueCount"
+                                            text: "来源异常：" + Number(softwareModel.notificationDigestPreview.sourceIssues || 0) + " 项"
+                                            color: root.ink
+                                            font.pixelSize: 11
+                                        }
+                                        LiteralText {
+                                            objectName: "notificationDigestUnreadCount"
+                                            text: "未读通知：" + Number(softwareModel.notificationDigestPreview.unreadEvents || 0) + " 条"
+                                            color: root.ink
+                                            font.pixelSize: 11
+                                        }
+                                        LiteralText {
+                                            objectName: "notificationDigestWindowEventCount"
+                                            text: "窗口内事件：" + Number(softwareModel.notificationDigestPreview.eventsInWindow || 0) + " 条"
+                                            color: root.ink
+                                            font.pixelSize: 11
+                                        }
+                                    }
+                                    LiteralText {
+                                        objectName: "notificationDigestPreviewTitle"
+                                        Layout.fillWidth: true
+                                        text: softwareModel.notificationDigestPreview.title || "暂无摘要"
+                                        color: root.ink
+                                        font.pixelSize: 12
+                                        font.bold: true
+                                        wrapMode: Text.WordWrap
+                                    }
+                                    LiteralText {
+                                        objectName: "notificationDigestPreviewBody"
+                                        Layout.fillWidth: true
+                                        text: softwareModel.notificationDigestPreview.body || ""
+                                        color: root.mutedInk
+                                        font.pixelSize: 11
+                                        wrapMode: Text.WordWrap
+                                    }
+                                }
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+                                MotionButton {
+                                    objectName: "notificationDigestGenerateNowButton"
+                                    text: "立即生成并记录摘要"
+                                    enabled: softwareModel.notificationDigestSettings.storageReady === true
+                                        && softwareModel.notificationDigestSettings.invalid !== true
+                                    onClicked: softwareModel.generateNotificationDigestNow()
+                                }
+                                MotionButton {
+                                    objectName: "notificationDigestCopyButton"
+                                    text: "复制摘要文本"
+                                    onClicked: {
+                                        var result = softwareModel.copyNotificationDigestPreview()
+                                        notificationDigestSettingsCard.copyMessage =
+                                            result && result.message ? result.message : ""
+                                    }
+                                }
+                                Item { Layout.fillWidth: true }
+                                LiteralText {
+                                    objectName: "notificationDigestDeliveryState"
+                                    text: "最近投递：" + (softwareModel.notificationDigestDeliveryState || "not_attempted")
+                                    color: root.mutedInk
+                                    font.pixelSize: 11
+                                }
+                            }
+                            LiteralText {
+                                objectName: "notificationDigestCopyStatus"
+                                Layout.fillWidth: true
+                                visible: notificationDigestSettingsCard.copyMessage.length > 0
+                                text: notificationDigestSettingsCard.copyMessage
+                                color: root.mutedInk
+                                font.pixelSize: 11
+                                wrapMode: Text.WordWrap
+                            }
+                        }
+                    }
+
                     }
                     MotionSurface {
                         visible: updateCheckPolicyPage.availableWidth >= 1100
@@ -10919,27 +11266,45 @@ ApplicationWindow {
             }
                 }
             }
+            }
+
+            Item {
+                id: evidencePageHost
+                objectName: "evidencePageHost"
+                readonly property bool pageVisible: root.currentPageId === "insights"
+                    || root.currentPageId === "recovery"
+                visible: true
+                function applyImmediateSize() {
+                    width = Math.max(0, routedPage.width - routedPage.gutter * 2)
+                    height = Math.max(390, root.height - 190)
+                }
+                Layout.fillWidth: true
+                Layout.fillHeight: evidencePageHost.pageVisible
+                Layout.preferredHeight: evidencePageHost.pageVisible ? Math.max(390, root.height - 190) : 0
+                Layout.minimumHeight: evidencePageHost.pageVisible ? 390 : 0
+                Layout.maximumHeight: evidencePageHost.pageVisible ? 1000000 : 0
+                Layout.alignment: Qt.AlignTop
 
             Loader {
                 id: evidencePageLoader
                 objectName: "evidencePageLoader"
-                readonly property bool pageVisible: root.currentPageId === "insights"
-                    || root.currentPageId === "recovery"
+                anchors.fill: parent
+                readonly property bool pageVisible: evidencePageHost.pageVisible
                 active: false
                 visible: pageVisible
-                Component.onCompleted: if (pageVisible) active = true
+                Component.onCompleted: if (pageVisible) {
+                    evidencePageHost.applyImmediateSize()
+                    active = true
+                }
                 Connections {
                     target: root
                     function onCurrentPageIdChanged() {
-                        if (root.currentPageId === "insights" || root.currentPageId === "recovery") evidencePageLoader.active = true
+                        if (root.currentPageId === "insights" || root.currentPageId === "recovery") {
+                            evidencePageHost.applyImmediateSize()
+                            evidencePageLoader.active = true
+                        }
                     }
                 }
-                Layout.fillWidth: true
-                Layout.fillHeight: visible
-                Layout.preferredHeight: visible ? Math.max(390, root.height - 190) : 0
-                Layout.minimumHeight: visible ? 390 : 0
-                Layout.maximumHeight: visible ? 1000000 : 0
-                Layout.alignment: Qt.AlignTop
                 sourceComponent: Component {
                     Rectangle {
                         id: evidencePage
@@ -11555,6 +11920,7 @@ ApplicationWindow {
                 }
             }
                 }
+            }
             }
 
         }
