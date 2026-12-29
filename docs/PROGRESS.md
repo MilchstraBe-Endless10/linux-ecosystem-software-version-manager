@@ -2,7 +2,7 @@
 
 本文件记录每一项已完成的工作、改动内容、验证证据、当前进度与下一步。每次完成任务后更新并推送到 GitHub（分支 `codex/frontend-complete-v3`，PR #23）。时间均为 Asia/Shanghai（UTC+8）。
 
-## 当前进度（2026-12-29 20:22）
+## 当前进度（2026-12-29 20:38）
 
 | 阶段 | 状态 |
 |---|---|
@@ -13,10 +13,38 @@
 | P1-3 桌面入口更新源只读检查（GitHub Releases / AppImage updinfo） | 已完成并本地验证（`0b65114`；未在真实 GUI 中点击检查，真实 GitHub API 解析用本地只读请求验证） |
 | P1-4 真实事务 GUI 输入框链路复测 | 待下次真实系统更新时执行 |
 | P2-1 统一任务队列（排队 / 暂停 / 取消 / R2-N1 重试预算） | 已完成并本地验证（`9ce03c0`；未在真实 GUI 中驱动真实 Agent CLI 更新） |
-| P2 其余：故障恢复诊断增强、页面懒加载 / Main.qml 拆分、性能、无头 CLI 扩展、通知摘要 / 日报、B3 自动更新白名单、AppImage 安全替换 | 待开始 |
+| P2-2 故障恢复只读诊断增强（FR-17 四块信息：已知事实 / 尚不确定 / 可执行操作 / 潜在影响） | 已完成并本地验证（`0f99cad`；只读诊断，不做自动回滚，未提供可执行恢复按钮） |
+| P2 其余：页面懒加载 / Main.qml 拆分 / 性能、无头 CLI 扩展、通知摘要 / 日报、B3 自动更新白名单、AppImage 安全替换 | 待开始 |
 | 暂不做 / 后续：Snap / Homebrew / Nix、源码构建自动更新、fwupd、AUR 内置构建、通用回滚 | 后续按需 |
 
 ## 完成记录
+
+### 2026-12-29 20:38 · P2-2 故障恢复只读诊断增强（FR-17）（提交 `0f99cad`）
+
+- **改动文件**
+  - 新增 `src/core/recovery/CMakeLists.txt`、`src/core/recovery/recovery_diagnostics.hpp`、`src/core/recovery/recovery_diagnostics.cpp`、`src/core/recovery/recovery_diagnostics_tests.cpp`
+  - 修改 `src/qtquick/CMakeLists.txt`、`src/qtquick/main.cpp`、`src/qtquick/Main.qml`、`tests/qtquick_test_main.cpp`、`tests/qml/tst_main_window_interactions.qml`
+- **做了什么**
+  - 新增纯逻辑核心模块 `recovery_diagnostics`（Qt6::Core，确定性、只读）：
+    - 故障分型 `classify_failure`：签名 / 校验和失败、包数据库锁冲突、状态待核实（安装中断 / 异常退出）、更新后运行异常、验证不一致（版本 / PATH）、需要重启、下载失败（未写入）、写入失败、只读检查失败、未知；按 PRD FR-17 优先级判定。
+    - `build_diagnostic_report` 生成 PRD 要求的四块信息：**已知事实**（任务 ID、来源 / 管理器、目标 / 安装包、状态、故障阶段、错误细节、版本、时间、写入尝试、退出码 0 不等于成功、锁占用信息、恢复能力 / 恢复点、额外事实）、**尚不确定**、**可执行操作**、**潜在影响**，并附最近 20 行脱敏日志。
+    - 每个可执行操作（均为人工指导）强制带齐 PRD §12.21.3 字段：`title`、`confirmed_fact`、`diagnostic_basis`、`impact_scope`、`risk_level`（low / medium / high）、`changes_system`、`requires_admin`、`executable=false`、`guidance`；`read_only=true`、`auto_rollback=false`、`has_executable_recovery=false`，不提供未经验证的恢复按钮。
+    - 脱敏：`redact_sensitive_text` 去除 URL 查询串与 userinfo，遮蔽 `Authorization` / `Proxy-Authorization` / `Cookie` / `Set-Cookie` 行；`sanitize_diagnostic_line` 去除控制字符并截断；`validate_diagnostic_report` 校验四块非空、操作字段完整、风险等级合法、只读与无自动回滚。
+  - GUI 模型集成（`main.cpp`）：
+    - 新增 `recoveryDiagnostics` / `recoveryDiagnosticSubjects` 属性与 `selectRecoveryDiagnosticSubject(subjectId)`（只切换只读诊断对象，不触发任何查询 / 确认 / 执行）；`recoveryDiagnosticsSelfCheck()`。
+    - 汇总真实故障来源为诊断对象（按严重度排序）：统一任务队列 `state_unknown` / `failed` / `waiting_retry` 任务；未解决的 pacman 历史事务（含状态待核实、执行失败、部分核验、人工介入、锁 / 验签阻断）；Flatpak 更新失败 / 回读核验失败记录；Agent CLI 更新失败 / 待核验记录；AUR 观察到其他版本记录；桌面入口只读检查失败记录。
+    - 无故障时返回「当前无待处理故障」只读报告（四块齐全）。
+    - `--self-test` 新增 `recoveryDiagnosticsSelfCheck` 并输出 `Recovery diagnostics self-check passed`。
+  - `Main.qml` 故障恢复页：
+    - 右侧「故障与恢复证据」改为四块只读诊断：诊断摘要（故障类型、任务 ID、来源、目标、时间、只读声明）、**已知事实**、**尚不确定**、**可执行操作**（每项显示仅人工指导 / 不可自动执行 + 已确认事实 / 诊断依据 / 影响范围 / 风险等级 / 是否改变系统 / 是否需要管理员权限 / 人工指导）、**潜在影响**、最近脱敏诊断输出。
+    - 多诊断对象时显示只读对象选择按钮（`recoverySubjectButton_<i>`），点击只调用只读选择；保留 `evidenceAction`「查看任务历史和脱敏诊断」只打开只读历史对话框；不新增任何提权 / 重装 / 降级 / 快照恢复按钮。
+- **验证**
+  - 新增 `recovery_diagnostics_tests` 全部通过（分型优先级、10 类故障报告、四块非空、操作字段完整、无自动回滚 / 无可执行按钮、脱敏与截断、日志上限、校验拒绝不完整报告）；独立构建通过，主构建 `ctest -R '^recovery_diagnostics_tests$'` 通过。
+  - 新增 QML 交互测试 `MainWindowInteractions::test_recovery_diagnostics_four_blocks_are_read_only` 通过（真实点击导航、四块可见、操作六字段可见、点击诊断对象按钮只切换只读报告且计数为 1、打开历史对话框后查询 / 确认 / 执行计数均未变化）。
+  - 相关既有 QML 测试（`test_recovery_compact_history_is_read_only`、`test_frontend_real_controls_and_stable_wide_detail`、`test_all_pages_share_navigation_and_fit_the_content_area`、统一任务队列、pacman 候选预览、AUR 委托面板、桌面更新源面板、五个详情 tab）全部通过。
+  - 真实应用构建成功且无编译警告；`--self-test` 输出 `Recovery diagnostics self-check passed`（其余 6 项既有环境相关失败项与本项无关）；隔离 XDG 离屏真实应用启动加载 `Main.qml` 并完成只读扫描（1313 pacman 包、76 个桌面入口、0 errors、无 QML 报错）。
+  - 未验证边界：未在真实桌面窗口中人工点击查看故障恢复页的视觉排版（已由离屏 QML 夹具测试覆盖交互与可见性）；诊断对象来自本地持久记录，未覆盖「真实断电 / 崩溃后」的现场记录（崩溃恢复路径由统一任务队列单测的 `state_unknown` 覆盖）；当前没有已验证的恢复操作，因此所有操作均为人工指导、不可自动执行；CI 仍只覆盖 flatpak 核心，不编译 recovery / task_queue / desktop / GUI。
+- **当时进度**：P2 第 2 项完成；P2 剩余页面懒加载 / Main.qml 拆分 / 性能、无头 CLI 扩展、通知摘要 / 日报、B3 自动更新白名单、AppImage 安全替换。
 
 ### 2026-12-29 20:22 · P2-1 统一任务队列（排队 / 暂停 / 取消 / R2-N1 重试预算）（提交 `9ce03c0`）
 
