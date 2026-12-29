@@ -15,7 +15,20 @@ COSMOS_BIN="$(command -v cosmos_software_version_manager || true)"
 if [ -z "$COSMOS_BIN" ]; then echo "cosmos_software_version_manager 未安装（Arch 包：cosmos-software-version-manager）" >&2; exit 2; fi
 ```
 
-## 命令
+## 统一只读命令（`cosmos` 启动器）
+
+安装后提供 `cosmos` 命令（未安装时可设 `COSMOS_BIN=/path/to/cosmos_software_version_manager`）：
+
+| 目的 | 命令 | 说明 |
+|---|---|---|
+| 只读状态（离线） | `cosmos status` | 本机清单计数与来源诊断；不联网、不修改系统 |
+| 只读任务队列 | `cosmos queue` | 只读 `task-queue.json` 快照（暂停意图、预算、任务、审计），不派发/不取消/不写文件 |
+| 只读故障诊断 | `cosmos recovery` | 从持久化任务队列生成 FR-17 四块只读诊断（已知事实 / 尚不确定 / 可执行操作 / 潜在影响），不自动回滚 |
+| Agent CLI 接口 | `cosmos agent-cli status\|check\|update-all\|update` | 等价于 `cosmos_software_version_manager --agent-cli ...` |
+
+统一只读命令输出 `schema: "cosmos.cli.v1"`；可用 `--cli-output <path>` 另存 JSON。只读命令不提供 pacman / flatpak 等系统级执行入口，系统级更新只能走 GUI 受控流程。
+
+## 命令（直接调用可执行文件）
 
 | 目的 | 命令 | 说明 |
 |---|---|---|

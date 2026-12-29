@@ -365,6 +365,7 @@ set_tests_properties(workbench_layout_persistence_roundtrip PROPERTIES TIMEOUT 3
 
 install(TARGETS cosmos_software_version_manager pacman_update_worker
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(PROGRAMS ../../packaging/cosmos DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES
     ../../packaging/cosmos-software-version-manager.desktop
     DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")

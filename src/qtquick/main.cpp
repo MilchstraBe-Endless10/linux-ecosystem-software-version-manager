@@ -28913,6 +28913,315 @@ static int runAgentCliHeadless(const QString &action, const QString &instanceId,
     return emitJson(result, anyFailed ? 1 : 0);
 }
 
+static QString unifiedTaskQueueCliPath()
+{
+    const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (appData.isEmpty())
+        return {};
+    return QDir(appData).filePath(QStringLiteral("task-queue.json"));
+}
+
+static QJsonObject unifiedCliRetryBudgetJson(
+    const ecosystem::core::task_queue::RetryBudget &budget)
+{
+    return {{QStringLiteral("readOnlyExtra"), budget.read_only_extra},
+            {QStringLiteral("downloadExtra"), budget.download_extra},
+            {QStringLiteral("installExtra"), 0},
+            {QStringLiteral("readOnlyMaxAttempts"), 1 + budget.read_only_extra},
+            {QStringLiteral("downloadMaxAttempts"), 1 + budget.download_extra},
+            {QStringLiteral("installMaxAttempts"), 1}};
+}
+
+static QJsonObject unifiedCliTaskQueueCountsJson(
+    const ecosystem::core::task_queue::TaskQueue &queue)
+{
+    using namespace ecosystem::core::task_queue;
+    return {{QStringLiteral("queued"), queue.count(TaskState::queued)},
+            {QStringLiteral("running"), queue.count(TaskState::running)},
+            {QStringLiteral("verifying"), queue.count(TaskState::verifying)},
+            {QStringLiteral("waitingRetry"), queue.count(TaskState::waiting_retry)},
+            {QStringLiteral("succeeded"), queue.count(TaskState::succeeded)},
+            {QStringLiteral("failed"), queue.count(TaskState::failed)},
+            {QStringLiteral("cancelled"), queue.count(TaskState::cancelled)},
+            {QStringLiteral("blocked"), queue.count(TaskState::blocked)},
+            {QStringLiteral("stateUnknown"), queue.count(TaskState::state_unknown)}};
+}
+
+static QJsonObject unifiedCliTaskJson(const ecosystem::core::task_queue::Task &task)
+{
+    using namespace ecosystem::core::task_queue;
+    return {{QStringLiteral("taskId"), QString::fromStdString(task.task_id)},
+            {QStringLiteral("kind"), QString::fromLatin1(task_kind_name(task.kind))},
+            {QStringLiteral("state"), QString::fromLatin1(task_state_name(task.state))},
+            {QStringLiteral("title"), redactSensitiveUrlsInText(QString::fromStdString(task.title))},
+            {QStringLiteral("target"), redactSensitiveUrlsInText(QString::fromStdString(task.target))},
+            {QStringLiteral("write"), task.write},
+            {QStringLiteral("automatic"), task.automatic},
+            {QStringLiteral("attempts"), task.attempts},
+            {QStringLiteral("maxAttempts"), task.max_attempts},
+            {QStringLiteral("requiresRevalidation"), task.requires_revalidation},
+            {QStringLiteral("lastError"), redactSensitiveUrlsInText(QString::fromStdString(task.last_error))},
+            {QStringLiteral("detail"), redactSensitiveUrlsInText(QString::fromStdString(task.detail))},
+            {QStringLiteral("createdAtUtc"), QString::fromStdString(task.created_at_utc)},
+            {QStringLiteral("updatedAtUtc"), QString::fromStdString(task.updated_at_utc)}};
+}
+
+static bool loadUnifiedCliTaskQueue(ecosystem::core::task_queue::TaskQueue *queue,
+                                    QString *state, QString *detail)
+{
+    using namespace ecosystem::core::task_queue;
+    const QString path = unifiedTaskQueueCliPath();
+    if (path.isEmpty()) {
+        *state = QStringLiteral("missing");
+        *detail = QStringLiteral("无法确定应用数据目录；未读取任务队列。");
+        return false;
+    }
+    QFile file(path);
+    if (!file.exists()) {
+        *state = QStringLiteral("missing");
+        *detail = QStringLiteral("尚无持久化任务队列（task-queue.json）。");
+        return false;
+    }
+    if (!file.open(QIODevice::ReadOnly)) {
+        *state = QStringLiteral("unreadable");
+        *detail = QStringLiteral("无法读取 task-queue.json。");
+        return false;
+    }
+    const QByteArray bytes = file.read(4 * 1024 * 1024 + 1);
+    file.close();
+    if (bytes.size() > 4 * 1024 * 1024) {
+        *state = QStringLiteral("unreadable");
+        *detail = QStringLiteral("task-queue.json 超过 4 MiB 上限，拒绝解析。");
+        return false;
+    }
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(bytes, &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+        *state = QStringLiteral("unreadable");
+        *detail = QStringLiteral("task-queue.json 不是有效 JSON 对象，未恢复任何任务。");
+        return false;
+    }
+    std::string error;
+    if (!TaskQueue::from_json(document.object(), queue, &error)) {
+        *state = QStringLiteral("unreadable");
+        *detail = QStringLiteral("task-queue.json 校验失败（fail-closed）：%1")
+            .arg(QString::fromStdString(error));
+        return false;
+    }
+    *state = QStringLiteral("ok");
+    *detail = QStringLiteral("已只读加载 task-queue.json；未修改文件、未派发任务。");
+    return true;
+}
+
+static int runUnifiedCliHeadless(const QString &action, const QString &outputPath)
+{
+    using namespace ecosystem::core;
+    using namespace ecosystem::core::task_queue;
+    using namespace ecosystem::core::recovery;
+    const QString schema = QStringLiteral("cosmos.cli.v1");
+    const auto emitJson = [&](const QJsonObject &payload, int code) {
+        const QByteArray data = QJsonDocument(payload).toJson(QJsonDocument::Indented);
+        fwrite(data.constData(), 1, static_cast<size_t>(data.size()), stdout);
+        fflush(stdout);
+        if (!outputPath.isEmpty()) {
+            QSaveFile file(outputPath);
+            if (file.open(QIODevice::WriteOnly) && file.write(data) == data.size())
+                file.commit();
+        }
+        return code;
+    };
+    const auto fail = [&](const QString &message) {
+        return emitJson(QJsonObject{
+            {QStringLiteral("schema"), schema},
+            {QStringLiteral("command"), action},
+            {QStringLiteral("ok"), false},
+            {QStringLiteral("readOnly"), true},
+            {QStringLiteral("generatedAtUtc"),
+             QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)},
+            {QStringLiteral("error"), message}}, 2);
+    };
+    if (action != QLatin1String("status") && action != QLatin1String("queue")
+        && action != QLatin1String("recovery"))
+        return fail(QStringLiteral("未知动作：%1（支持 status / queue / recovery）").arg(action));
+
+    QJsonObject result{
+        {QStringLiteral("schema"), schema},
+        {QStringLiteral("command"), action},
+        {QStringLiteral("ok"), true},
+        {QStringLiteral("readOnly"), true},
+        {QStringLiteral("writesSystem"), false},
+        {QStringLiteral("generatedAtUtc"),
+         QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)},
+        {QStringLiteral("appVersion"), QStringLiteral(COSMOS_APP_VERSION)}};
+
+    TaskQueue queue;
+    QString queueState;
+    QString queueDetail;
+    const bool queueLoaded = loadUnifiedCliTaskQueue(&queue, &queueState, &queueDetail);
+
+    if (action == QLatin1String("status")) {
+        InventoryScan scan = scanLocalInventory(false, {}, {}, true);
+        CoreSnapshot snapshot = makeCoreSnapshotForInventoryScan(scan);
+        redactSensitiveUrls(snapshot);
+        QHash<QString, int> counts;
+        for (const CoreRecord &record : snapshot.records)
+            ++counts[QString::fromStdString(record.installed.identity.manager)];
+        QList<QPair<QString, int>> sorted;
+        for (auto it = counts.cbegin(); it != counts.cend(); ++it)
+            sorted.push_back({it.key(), it.value()});
+        std::sort(sorted.begin(), sorted.end(), [](const auto &left, const auto &right) {
+            return left.second != right.second ? left.second > right.second
+                                               : left.first < right.first;
+        });
+        QJsonArray managers;
+        for (const auto &entry : sorted)
+            managers.append(QJsonObject{{QStringLiteral("manager"), entry.first},
+                                        {QStringLiteral("count"), entry.second}});
+        result.insert(QStringLiteral("scanStatus"), scan.status);
+        result.insert(QStringLiteral("scanDurationMs"), scan.durationMs);
+        result.insert(QStringLiteral("sourceErrorCount"), scan.sourceErrorCount);
+        result.insert(QStringLiteral("sourceUnavailableCount"), scan.sourceUnavailableCount);
+        result.insert(QStringLiteral("sourceNotInstalledCount"), scan.sourceNotInstalledCount);
+        result.insert(QStringLiteral("instanceCount"), static_cast<int>(snapshot.records.size()));
+        result.insert(QStringLiteral("managers"), managers);
+        result.insert(QStringLiteral("networkUsed"), false);
+        result.insert(QStringLiteral("taskQueue"), QJsonObject{
+            {QStringLiteral("available"), queueLoaded},
+            {QStringLiteral("state"), queueState},
+            {QStringLiteral("detail"), queueDetail},
+            {QStringLiteral("paused"), queueLoaded ? queue.paused() : false},
+            {QStringLiteral("counts"),
+             queueLoaded ? unifiedCliTaskQueueCountsJson(queue) : QJsonObject{}}});
+        result.insert(QStringLiteral("notice"), QStringLiteral(
+            "只读状态：不联网查询候选、不修改系统；AI Agent CLI 更新请使用 cosmos agent-cli 或 --agent-cli，系统级更新仅通过 GUI 受控流程。"));
+        return emitJson(result, 0);
+    }
+
+    if (action == QLatin1String("queue")) {
+        result.insert(QStringLiteral("available"), queueLoaded);
+        result.insert(QStringLiteral("state"), queueState);
+        result.insert(QStringLiteral("detail"), queueDetail);
+        result.insert(QStringLiteral("paused"), queue.paused());
+        result.insert(QStringLiteral("maxConcurrentReadOnly"), queue.max_concurrent_read_only());
+        result.insert(QStringLiteral("retryBudget"), unifiedCliRetryBudgetJson(queue.retry_budget()));
+        result.insert(QStringLiteral("counts"), unifiedCliTaskQueueCountsJson(queue));
+        QJsonArray tasks;
+        for (const Task &task : queue.tasks())
+            tasks.append(unifiedCliTaskJson(task));
+        result.insert(QStringLiteral("tasks"), tasks);
+        QJsonArray audit;
+        const auto &entries = queue.audit();
+        const int start = std::max(0, static_cast<int>(entries.size()) - 20);
+        for (int index = start; index < static_cast<int>(entries.size()); ++index) {
+            const AuditEntry &entry = entries[static_cast<std::size_t>(index)];
+            audit.append(QJsonObject{
+                {QStringLiteral("atUtc"), QString::fromStdString(entry.at_utc)},
+                {QStringLiteral("action"), QString::fromStdString(entry.action)},
+                {QStringLiteral("taskId"), QString::fromStdString(entry.task_id)},
+                {QStringLiteral("detail"),
+                 redactSensitiveUrlsInText(QString::fromStdString(entry.detail))}});
+        }
+        result.insert(QStringLiteral("audit"), audit);
+        result.insert(QStringLiteral("notice"), QStringLiteral(
+            "只读任务队列快照：不派发、不暂停、不取消、不修改 task-queue.json。"));
+        if (queueState == QLatin1String("unreadable")) {
+            result.insert(QStringLiteral("ok"), false);
+            result.insert(QStringLiteral("error"), queueDetail);
+            return emitJson(result, 1);
+        }
+        return emitJson(result, 0);
+    }
+
+    if (queueState == QLatin1String("unreadable")) {
+        result.insert(QStringLiteral("ok"), false);
+        result.insert(QStringLiteral("queueAvailable"), false);
+        result.insert(QStringLiteral("queueState"), queueState);
+        result.insert(QStringLiteral("error"), queueDetail);
+        return emitJson(result, 1);
+    }
+
+    const QString nowUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+    const auto stringArray = [](const std::vector<std::string> &values) {
+        QJsonArray array;
+        for (const std::string &value : values)
+            array.append(QString::fromStdString(value));
+        return array;
+    };
+    QJsonArray subjects;
+    for (const Task &task : queue.tasks()) {
+        if (task.state != TaskState::state_unknown && task.state != TaskState::failed
+            && task.state != TaskState::waiting_retry)
+            continue;
+        DiagnosticInput input;
+        input.task_id = task.task_id;
+        input.manager = "task_queue";
+        input.target = task.target;
+        input.title = task.title;
+        input.state = task_state_name(task.state);
+        input.write_attempted = task.write;
+        if (task.state == TaskState::state_unknown)
+            input.failure_stage = "execution_state_unknown";
+        else if (task.write)
+            input.failure_stage = "execution";
+        else
+            input.failure_stage = "read_only_check";
+        input.error_detail = task.last_error.empty() ? task.detail : task.last_error;
+        if (!task.detail.empty() && task.detail != input.error_detail)
+            input.extra_facts.push_back("任务详情：" + task.detail);
+        input.created_at_utc = task.created_at_utc;
+        input.updated_at_utc = task.updated_at_utc;
+        const QStringList lines = redactSensitiveUrlsInText(
+            QString::fromStdString(task.detail)).split(QLatin1Char('\n'));
+        for (const QString &line : lines) {
+            const QString trimmed = line.trimmed();
+            if (!trimmed.isEmpty())
+                input.log_lines.push_back(trimmed.toStdString());
+        }
+        input.generated_at_utc = nowUtc.toStdString();
+        const DiagnosticReport report = build_diagnostic_report(input);
+        QJsonArray actions;
+        for (const DiagnosticAction &entry : report.actions) {
+            actions.append(QJsonObject{
+                {QStringLiteral("title"), QString::fromStdString(entry.title)},
+                {QStringLiteral("confirmedFact"), QString::fromStdString(entry.confirmed_fact)},
+                {QStringLiteral("diagnosticBasis"), QString::fromStdString(entry.diagnostic_basis)},
+                {QStringLiteral("impactScope"), QString::fromStdString(entry.impact_scope)},
+                {QStringLiteral("riskLevel"), QString::fromStdString(entry.risk_level)},
+                {QStringLiteral("changesSystem"), entry.changes_system},
+                {QStringLiteral("requiresAdmin"), entry.requires_admin},
+                {QStringLiteral("executable"), entry.executable},
+                {QStringLiteral("guidance"), QString::fromStdString(entry.guidance)}});
+        }
+        subjects.append(QJsonObject{
+            {QStringLiteral("taskId"), QString::fromStdString(report.task_id)},
+            {QStringLiteral("kind"), QString::fromLatin1(failure_kind_name(report.kind))},
+            {QStringLiteral("kindLabel"), QString::fromStdString(report.kind_label)},
+            {QStringLiteral("title"), QString::fromStdString(report.title)},
+            {QStringLiteral("target"), QString::fromStdString(report.target)},
+            {QStringLiteral("stateLabel"), QString::fromStdString(report.state_label)},
+            {QStringLiteral("failureStageLabel"), QString::fromStdString(report.failure_stage_label)},
+            {QStringLiteral("errorDetail"), QString::fromStdString(report.error_detail)},
+            {QStringLiteral("readOnly"), report.read_only},
+            {QStringLiteral("autoRollback"), report.auto_rollback},
+            {QStringLiteral("hasExecutableRecovery"), report.has_executable_recovery},
+            {QStringLiteral("knownFacts"), stringArray(report.known_facts)},
+            {QStringLiteral("uncertainties"), stringArray(report.uncertainties)},
+            {QStringLiteral("potentialImpacts"), stringArray(report.potential_impacts)},
+            {QStringLiteral("actions"), actions},
+            {QStringLiteral("logLines"), stringArray(report.log_lines)}});
+    }
+    result.insert(QStringLiteral("queueAvailable"), queueLoaded);
+    result.insert(QStringLiteral("queueState"), queueState);
+    result.insert(QStringLiteral("queueDetail"), queueDetail);
+    result.insert(QStringLiteral("subjectCount"), subjects.size());
+    result.insert(QStringLiteral("subjects"), subjects);
+    result.insert(QStringLiteral("autoRollback"), false);
+    result.insert(QStringLiteral("hasExecutableRecovery"), false);
+    result.insert(QStringLiteral("notice"), QStringLiteral(
+        "只读故障诊断：不会自动回滚、不会重放写入、不会清除包锁或强杀进程；可执行操作均为人工指导，不提供未经验证的恢复按钮。"));
+    return emitJson(result, 0);
+}
+
 int main(int argc, char *argv[])
 {
 #if defined(Q_OS_LINUX)
@@ -28924,7 +29233,8 @@ int main(int argc, char *argv[])
             std::printf("cosmos_software_version_manager %s\n", COSMOS_APP_VERSION);
             return 0;
         }
-        if (qstrcmp(argv[argumentIndex], "--agent-cli") == 0) {
+        if (qstrcmp(argv[argumentIndex], "--agent-cli") == 0
+            || qstrcmp(argv[argumentIndex], "--cli") == 0) {
             if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
                 qputenv("QT_QPA_PLATFORM", "offscreen");
             break;
@@ -29063,19 +29373,28 @@ int main(int argc, char *argv[])
         QStringLiteral("Instance ID for --agent-cli update."), QStringLiteral("instanceId"));
     const QCommandLineOption agentCliOutputOption(QStringLiteral("agent-cli-output"),
         QStringLiteral("Also write the JSON result to this path."), QStringLiteral("path"));
+    const QCommandLineOption cliOption(QStringLiteral("cli"),
+        QStringLiteral("Unified read-only headless interface: status | queue | recovery."),
+        QStringLiteral("action"));
+    const QCommandLineOption cliOutputOption(QStringLiteral("cli-output"),
+        QStringLiteral("Also write the --cli JSON result to this path."), QStringLiteral("path"));
     parser.addOptions({sizeOption, fixedSizeHintsOption, captureOption, captureDelayOption, metricsOption, durationOption, stressTestOption, recordsOption,
                        stressOption, reducedMotionOption, noBackdropBlurOption, exitOption, activateTestWindowOption,
                        selfTestOption, compareModeOption, gridViewOption,
                        visualReferenceOption, coverageReportOption, updateReportOption,
                        updateManagersOption, miseToolsOption, uvToolsOption,
                        npmAuthorizationsOption, agentCliOption, agentCliInstanceOption,
-                       agentCliOutputOption});
+                       agentCliOutputOption, cliOption, cliOutputOption});
     parser.process(app);
 
     if (parser.isSet(agentCliOption)) {
         return runAgentCliHeadless(parser.value(agentCliOption).trimmed(),
                                    parser.value(agentCliInstanceOption).trimmed(),
                                    parser.value(agentCliOutputOption).trimmed());
+    }
+    if (parser.isSet(cliOption)) {
+        return runUnifiedCliHeadless(parser.value(cliOption).trimmed(),
+                                     parser.value(cliOutputOption).trimmed());
     }
 
     if (parser.isSet(observeActionsOption) && parser.value(metricsOption).isEmpty()) {

@@ -47,6 +47,8 @@ expect_stat "$DESKTOP" 644 root:root
 expect_stat "$ICON" 644 root:root
 expect_stat "$QML_DIR" 755 root:root
 expect_stat "$QML_DIR/Main.qml" 644 root:root
+expect_stat "$QML_DIR/logic.js" 644 root:root
+expect_stat "/usr/bin/cosmos" 755 root:root
 
 for path in "$GUI" "$WORKER" "$BROKER" "$SERVICE" "$BUS_POLICY" "$POLKIT_ACTION" "$DESKTOP" "$ICON" "$QML_DIR/Main.qml"; do
     if pacman -Qo "$path" >/dev/null 2>&1; then pass "owned by package: $path"; else fail "not owned by any package: $path"; fi
@@ -60,7 +62,7 @@ if pacman -Qlq "$PKG" >/dev/null 2>&1; then
             /usr/share/icons/|/usr/share/icons/hicolor/|/usr/share/icons/hicolor/48x48/|/usr/share/icons/hicolor/48x48/apps/) ;;
             /usr/share/dbus-1/|/usr/share/dbus-1/system-services/|/usr/share/dbus-1/system.d/) ;;
             /usr/share/polkit-1/|/usr/share/polkit-1/actions/) ;;
-            /usr/bin/cosmos_software_version_manager|/usr/bin/pacman_update_worker) ;;
+            /usr/bin/cosmos|/usr/bin/cosmos_software_version_manager|/usr/bin/pacman_update_worker) ;;
             /usr/libexec/cosmos-software-version-manager/|/usr/libexec/cosmos-software-version-manager/*) ;;
             /usr/share/cosmos-software-version-manager/|/usr/share/cosmos-software-version-manager/*) ;;
             /usr/share/applications/cosmos-software-version-manager.desktop) ;;
