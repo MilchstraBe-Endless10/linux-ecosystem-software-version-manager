@@ -2,7 +2,7 @@
 
 本文件记录每一项已完成的工作、改动内容、验证证据、当前进度与下一步。每次完成任务后更新并推送到 GitHub（分支 `codex/frontend-complete-v3`，PR #23）。时间均为 Asia/Shanghai（UTC+8）。
 
-## 当前进度（2026-12-29 20:54）
+## 当前进度（2026-12-29 21:20）
 
 | 阶段 | 状态 |
 |---|---|
@@ -16,10 +16,40 @@
 | P2-2 故障恢复只读诊断增强（FR-17 四块信息：已知事实 / 尚不确定 / 可执行操作 / 潜在影响） | 已完成并本地验证（`0f99cad`；只读诊断，不做自动回滚，未提供可执行恢复按钮） |
 | P2-3 页面懒加载 / Main.qml 拆分 / 性能（设置 / 来源 / 洞察与恢复页懒加载；纯逻辑拆入 `logic.js`） | 已完成并本地验证（`ffa3850`；未做全部页面文件级拆分与受控性能基准） |
 | P2-4 无头 CLI 扩展（统一只读 `--cli status / queue / recovery` 与 `cosmos` 启动器） | 已完成并本地验证（`0607c7f`；未重新安装 Arch 包验证 `/usr/bin/cosmos` 落盘） |
-| P2 其余：通知摘要 / 日报、B3 自动更新白名单、AppImage 安全替换 | 待开始 |
+| P2-5 通知摘要 / 日报（默认关闭的可选每日/每周只读摘要） | 已完成并本地验证（`1ff2dd9`；仅应用前台运行时按计划生成，未在真实桌面通知服务上验证投递） |
+| P2 其余：B3 自动更新白名单、AppImage 安全替换 | 待开始 |
 | 暂不做 / 后续：Snap / Homebrew / Nix、源码构建自动更新、fwupd、AUR 内置构建、通用回滚 | 后续按需 |
 
 ## 完成记录
+
+### 2026-12-29 21:20 · P2-5 通知摘要 / 日报（提交 `1ff2dd9`）
+
+- **改动文件**
+  - 新增 `src/core/notify/CMakeLists.txt`、`src/core/notify/notification_digest.hpp`、`src/core/notify/notification_digest.cpp`、`src/core/notify/notification_digest_tests.cpp`
+  - 修改 `src/qtquick/CMakeLists.txt`、`src/qtquick/main.cpp`、`src/qtquick/Main.qml`、`tests/qtquick_test_main.cpp`、`tests/qml/tst_main_window_interactions.qml`
+- **做了什么**
+  - 新增纯逻辑核心模块 `notification_digest`（Qt6::Core，确定性、只读）：
+    - `DigestSettings` 默认 `enabled=false`（可选每日/每周日报）；字段包含周期（daily/weekly）、本地时刻 `minute_of_day`（0–1439）、每周掩码 `weekday_mask`（1–127）、可选时区（空为系统本地时区）、上次生成时间 / 标题 / 正文 / 是否有内容。
+    - `validate_digest_settings` 与 schemaVersion=1 的 JSON 往返；非法字段、错误类型、不支持的 schema、超大内容、非法时区或时间一律 fail-closed 重置为默认关闭并返回错误。
+    - `digest_due`：按本地时区计算到期；每日同日不重复、每周同 ISO 周不重复、未到计划时刻或非选定星期不触发；非法时区 / 时间返回未到期。
+    - `build_digest`：只读汇总通知历史，按 PRD §12.11.12 第 6 点分离计数——`pending_update_instances`（未解决 `update_available` 按实例 ID 去重，跨统计窗口保留待办）、`system_update_transactions`（窗口内 `system_update_*` 按 `related_run_id` 去重，不按软件包计数）、`operation_failures`（未解决失败事件，排除来源类）、`source_issues`（未解决来源不可用 / 来源检查失败）、`unread_events`、`resolved_in_window`、`events_in_window`；无变化 `has_content=false`；标题与正文明确「统计口径」与「只读汇总：不执行更新、不触发后台检查、不改变自动检查或自动更新设置」；`mark_digest_generated` 记录本次生成；`format_digest_schedule_label` 生成计划标签。
+  - 模型集成（`src/qtquick/main.cpp`）：
+    - `notification-digest.json` 持久化于 AppDataLocation；QSaveFile 原子写入并设 0600 权限；文件非普通文件 / 符号链接 / 超过 64 KiB / JSON 或字段非法时 fail-closed 保持默认关闭且不覆盖原文件。
+    - 新增属性 `notificationDigestSettings`、`notificationDigestPreview`、`notificationDigestStatus`、`notificationDigestDeliveryState`；新增 `setNotificationDigestEnabled`、`saveNotificationDigestSchedule`（校验失败不修改设置）、`generateNotificationDigestNow`（手动生成并记录）、`copyNotificationDigestPreview`（复制只读摘要文本）。
+    - 独立前台单次定时器仅在摘要启用时调度；应用启动 / 设置变更 / 保存计划后检查到期，到期生成摘要并保存 `lastGeneratedAtUtc` 与上次摘要标题 / 正文；不开启、不修改后台检查 C2、自动更新或系统配置；应用关闭期间不运行后台定时任务。
+    - 投递如实记录：无变化不发送桌面提醒；有内容且桌面通知总开关开启、未免打扰时复用现有 freedesktop `org.freedesktop.Notifications`（GetCapabilities + Notify，1500ms Block），区分 `accepted` / `service_unavailable` / `outcome_unknown` / `request_failed`；桌面通知关闭或免打扰时标记 `suppressed_disabled` / `suppressed_dnd` 并仅保留应用内记录，不伪造成功。
+    - `--self-test` 新增 `notificationDigestSelfCheck`（默认关闭、到期判断、JSON 往返与 fail-closed、四类计数分离、统计口径与只读声明、设置 / 预览映射），输出 `Notification digest self-check passed`（失败位 67108864）。
+  - `Main.qml` 设置页新增「更新摘要 / 日报」卡片（位于设置左列底部）：默认关闭开关（`notificationDigestEnabledSwitch`）、周期 / 星期 / 小时 / 分钟选择、保存摘要计划、计划摘要与上次生成 / 本地时区、状态文本、只读摘要预览（待处理更新实例 / 完整系统升级事务 / 操作失败 / 来源异常 / 未读通知 / 窗口内事件 + 标题 + 正文）、立即生成并记录、复制摘要文本、最近投递状态；卡片明确默认关闭、不改变后台检查 C2、不执行更新。
+  - 顺带修复 P2-3 懒加载页布局时机：为三个懒加载页增加始终可见的 host Item（`sourceAdapterCenterPageHost` / `updateCheckPolicyPageHost` / `evidencePageHost`）承载 Layout 尺寸，进入页面时立即同步 host 尺寸，Loader 填充 host；避免懒加载页首次进入同一 tick 内尺寸为 0；懒加载语义不变（启动仍延迟实例化，离开保留实例）。
+- **验证**
+  - 核心模块：独立构建 `/var/tmp/cosmos-notify-test` 并运行 `notification_digest_tests` 全部通过；主构建 `ctest -R '^notification_digest_tests$'` 1/1 通过（默认关闭、校验、JSON fail-closed、每日 / 每周 / 时区本地时刻到期、同日 / 同周重复抑制、实例与事务去重、四类计数分离、空摘要、手动记录转换）。
+  - 真实应用集成（隔离 XDG + fixture 通知历史 3 条事件：`update_available` / `system_update_failed` / `source_unavailable`；`notification-digest.json` 启用 daily 00:00 UTC）：离屏运行 15s 后自动生成并写回文件——`lastGeneratedAtUtc=2026-12-29T13:19:18.501Z`、`lastDigestTitle=每日更新摘要 · 2026-12-29`、`lastDigestHadContent=true`，正文为 `待处理更新实例：1 个`、`完整系统升级事务：1 个`、`操作失败：1 项`、`来源异常：1 项`、`未读通知：3 条`、`统计窗口（最近 24 小时）：事件 3 条，已解决 0 条`，并含统计口径与只读汇总说明；通知历史 `events.json` 保持 3 条原始未读未解决记录（只读读取，未写入）。
+  - 损坏设置 fail-closed：`minuteOfDay=1440` 的 `notification-digest.json` 启动 9s 后文件 SHA-256 前后一致（未覆盖）、无 QML 报错。
+  - QML：新增 `MainWindowInteractions::test_notification_digest_card_default_off_and_manual_actions` 通过（默认关闭与 C2 说明、预览四项计数与统计口径、开启 → 保存每周三 10:30 → 立即生成记录 → 复制文本 → 关闭；期间 manualCheck / 确认 / 执行 / 假执行计数均未变化）。
+  - 相关既有 QML 测试批量通过：`test_lazy_pages_load_on_first_visit_and_stay_alive`、`test_recovery_diagnostics_four_blocks_are_read_only`、`test_settings_only_policy_projection_is_deferred_on_homepage`、`test_workbench_notification_entry_opens_existing_history_without_checking`（合计 7 passed）。
+  - 真实应用构建 EXIT=0 无编译警告；`--self-test` 输出 `Notification digest self-check passed`（其余既有 6 项环境相关失败项不变）；隔离 XDG 离屏 15s 冒烟无 QML 报错，只读扫描 1313 pacman 包 / 76 桌面入口 / 0 errors。
+  - 未验证边界：未在真实桌面通知服务上验证摘要通知实际投递（离屏会话无通知服务，走 `service_unavailable` 分支，摘要仍保存在应用内）；摘要仅在应用前台运行时由定时器触发，应用关闭期间不后台运行、不创建 systemd timer（默认关闭且不强制 C2）；`weekdayMask` 核心支持多选，UI 目前单选一个星期；未在真实桌面窗口截图检查底部卡片视觉；既有基线 QML 测试 `test_update_check_policy_settings_are_connected_to_software_model` 在改动前基线 `ffa3850^` 同样因设置页内容高度超过视口而失败（pauseSwitch 不在命中区），与本项无关；CI 仍只覆盖 flatpak 核心，不编译主应用。
+- **当时进度**：P2 第 5 项完成；P2 剩余 B3 自动更新白名单、AppImage 安全替换。
 
 ### 2026-12-29 20:54 · P2-4 无头 CLI 扩展（提交 `0607c7f`）
 
