@@ -2,15 +2,37 @@
 
 本文件记录每一项已完成的工作、改动内容、验证证据、当前进度与下一步。每次完成任务后更新并推送到 GitHub（分支 `codex/frontend-complete-v3`，PR #23）。时间均为 Asia/Shanghai（UTC+8）。
 
-## 当前进度（2026-12-29 18:30）
+## 当前进度（2026-12-29 18:47）
 
 | 阶段 | 状态 |
 |---|---|
 | R13.2 Arch 打包 / 安装 / 升级 / 卸载 / 安装后审计 | 已完成并验证（`5d57e69`） |
 | PR #23 CI `flatpak-real-cli` 排障与恢复 | 已完成，CI 通过（`f9769f5`） |
 | P1-1 Flatpak 用户范围更新执行 | 已完成并验证（`59d8950`，CI 运行 52497300272 success） |
-| P1-2 AUR 委托 yay/paru 更新 | 进行中 |
-| P1-3 桌面入口更新源只读检查（GitHub Releases / AppImage updinfo） | 待开始 |
+| P1-2 AUR 委托 yay/paru 更新 | 已完成并本地验证（`838179c`；未在真机执行真实 AUR 构建安装） |
+| P1-3 桌面入口更新源只读检查（GitHub Releases / AppImage updinfo） | 进行中 |
+| P1-4 真实事务 GUI 输入框链路复测 | 待下次真实系统更新时执行 |
+| P2 统一任务队列、故障恢复诊断增强、页面懒加载 / Main.qml 拆分、性能、无头 CLI 扩展、通知摘要 / 日报、B3 自动更新白名单、AppImage 安全替换 | 待开始 |
+| 暂不做 / 后续：Snap / Homebrew / Nix、源码构建自动更新、fwupd、AUR 内置构建、通用回滚 | 后续按需 |
+
+## 完成记录
+
+### 2026-12-29 18:47 · P1-2 AUR 委托 yay/paru 更新（提交 `838179c`）
+
+- **改动文件**
+  - 新增 `src/core/pacman/aur_helper_update.hpp`、`src/core/pacman/aur_helper_update.cpp`、`src/core/pacman/aur_helper_update_tests.cpp`
+  - 修改 `src/core/pacman/CMakeLists.txt`、`src/qtquick/main.cpp`、`src/qtquick/Main.qml`
+  - 修改 `tests/qml/tst_main_window_interactions.qml`、`tests/qtquick_test_main.cpp`
+- **做了什么**
+  - 新增核心模块：检测受信任 AUR helper（`paru`、`yay`）与终端启动器（`foot`、`kitty`、`alacritty`、`ghostty`、`xterm`、`xdg-terminal-exec`）；校验委托请求（helper/终端白名单、包名白名单、必须为 `system` 范围且安装根为绝对路径、目标版本经 `alpm_pkg_vercmp` 严格高于已装版本、必须为精确 AUR RPC 来源证据 `source_name=aur`/`channel=aur`/`source_uri=https://aur.archlinux.org/packages/<pkg>`/当前查询依据/查询时间非空、候选未过期、Omarchy 路由覆盖时拒绝独立派发）；构造交互式 helper 命令 `yay|paru -S --aur <pkg>`（不带 `--noconfirm` 或预设答案，保留 PKGBUILD 审阅与确认）及终端启动参数（如 `foot -H /usr/bin/yay -S --aur <pkg>`）。
+  - GUI 模型新增 `aurDelegatedUpdatePlan` / `aurDelegatedUpdateStatus` / `aurDelegationRecords` 与 `selectAurPlanInstance`、`generateAurDelegatedUpdatePlanForSelectedInstance`、`executeAurDelegatedUpdateForSelectedInstance`：基于当前 CoreSnapshot 与 AUR 候选证据生成计划；Omarchy 标准路由时标注「由 Omarchy 系统任务代执行」并阻止重复派发；pacman 数据库锁定或事务进行中时阻止；可用时以 `QProcess::startDetached` 打开终端运行 helper（GUI 不获取 root），记录写入 `aur-delegations.json`，下次扫描按实际已安装版本核验（达到目标版本记 `verified_by_rescan`，观察到其他版本记 `observed_other_version`，未变化保持 `delegated_launched`）。
+  - Main.qml 在详情「更新计划」页为 pacman 实例新增 AUR 委托面板：显示状态、来源与查询时间、委托命令与终端启动命令、生成计划按钮、打开 AUR 页面按钮、显式执行按钮与状态文本；原通用「未检查更新」卡片不再覆盖 pacman 实例。
+- **验证**
+  - 新增 `pacman_aur_helper_update_tests` 通过；本地 `ctest -R '^pacman_'` 6/6 通过（inventory、broker、broker preflight、verification、history store、aur helper update）。
+  - 新增 QML 交互测试 `MainWindowInteractions::test_aur_delegated_plan_panel_requires_available_plan_and_delegates_to_helper` 通过（真实鼠标点击生成按钮与执行按钮，阻断计划下执行按钮不可用，命令预览不含 `--noconfirm`，执行后状态更新）。
+  - GUI 应用构建成功；隔离 XDG 的离屏真实应用启动加载 `Main.qml` 并完成只读扫描（1313 pacman 包、0 errors、无 QML 报错）。
+  - 未在真机执行真实 AUR 构建/安装（不把系统更新当测试）；真实 GUI 面板的 helper 启动链路依赖单元测试与 QML 测试覆盖；当前 GitHub CI 工作流只覆盖 flatpak 核心，不编译 pacman 模块。
+- **当时进度**：P1 第 2 项完成，下一步进入 P1-3 桌面入口更新源只读检查。
 | P1-4 真实事务 GUI 输入框链路复测 | 待下次真实系统更新时执行 |
 | P2 统一任务队列、故障恢复诊断增强、页面懒加载 / Main.qml 拆分、性能、无头 CLI 扩展、通知摘要 / 日报、B3 自动更新白名单、AppImage 安全替换 | 待开始 |
 | 暂不做 / 后续：Snap / Homebrew / Nix、源码构建自动更新、fwupd、AUR 内置构建、通用回滚 | 后续按需 |
