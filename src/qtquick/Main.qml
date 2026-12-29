@@ -2433,6 +2433,12 @@ ApplicationWindow {
         reason: "当前 SoftwareModel 不提供只读 Flatpak 计划。",
         executionAvailable: false
     })
+    readonly property var aurPlan: softwareModel.aurDelegatedUpdatePlan || ({
+        state: "not_available",
+        stateLabel: "当前模型未接入 AUR 委托计划",
+        reason: "当前 SoftwareModel 不提供 AUR 委托计划。",
+        executionAvailable: false
+    })
     readonly property var pipxPlan: softwareModel.pipxUpdatePlan || ({
         state: "not_available",
         stateLabel: "当前模型未接入 pipx 计划",
@@ -2708,7 +2714,8 @@ ApplicationWindow {
             return
         const plan = manager === "flatpak" ? root.flatpakPlan
             : manager === "pipx" ? root.pipxPlan
-            : manager === "npm" ? root.npmGlobalPlan : ({})
+            : manager === "npm" ? root.npmGlobalPlan
+            : manager === "pacman" ? root.aurPlan : ({})
         if (plan && plan.instanceId === instanceId && plan.state
                 && plan.state !== "not_generated" && plan.state !== "no_instance_selected"
                 && plan.state !== "stale")
@@ -2728,6 +2735,11 @@ ApplicationWindow {
                 softwareModel.selectNpmGlobalPlanInstance(instanceId)
             if (typeof softwareModel.generateNpmGlobalUpdatePlanForSelectedInstance === "function")
                 softwareModel.generateNpmGlobalUpdatePlanForSelectedInstance()
+        } else if (manager === "pacman") {
+            if (typeof softwareModel.selectAurPlanInstance === "function")
+                softwareModel.selectAurPlanInstance(instanceId)
+            if (typeof softwareModel.generateAurDelegatedUpdatePlanForSelectedInstance === "function")
+                softwareModel.generateAurDelegatedUpdatePlanForSelectedInstance()
         }
     }
 
@@ -3397,6 +3409,10 @@ ApplicationWindow {
                 ? (instance.instanceId || "") : ""
         if (typeof softwareModel.selectNpmGlobalPlanInstance === "function")
             softwareModel.selectNpmGlobalPlanInstance(npmGlobalInstanceId)
+        var aurInstanceId = instance && instance.identityManager === "pacman"
+                ? (instance.instanceId || "") : ""
+        if (typeof softwareModel.selectAurPlanInstance === "function")
+            softwareModel.selectAurPlanInstance(aurInstanceId)
     }
 
     function selectedInstanceOffset(record, instances) {
@@ -15483,10 +15499,148 @@ ApplicationWindow {
                 }
             }
             Rectangle {
+                objectName: "aurDelegatedUpdatePanel"
+                visible: root.detailTabIndex === 3
+                         && root.selectedDetailInstance().identityManager === "pacman"
+                width: parent.width
+                height: root.height < 800 ? 372 : 410
+                radius: 14
+                color: (root.darkMode ? root.nightSurface : "#f7f9ffff")
+                border.color: (root.darkMode ? root.nightInset : "#d4def4")
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 11
+                    spacing: 4
+                    LiteralText {
+                        text: "AUR 委托 helper 更新（yay / paru）"
+                        color: root.ink
+                        font.pixelSize: 13
+                        font.bold: true
+                    }
+                    LiteralText {
+                        width: parent.width
+                        text: "%1 · %2 · 已装 %3 → 目标 %4"
+                            .arg(root.aurPlan.scope || "范围未知")
+                            .arg(root.aurPlan.packageId || "包名未知")
+                            .arg(root.aurPlan.installedVersion || "未知")
+                            .arg(root.aurPlan.targetVersion || "未知")
+                        color: root.mutedInk
+                        font.pixelSize: 9
+                        elide: Text.ElideRight
+                    }
+                    LiteralText {
+                        objectName: "aurDelegatedUpdatePlanState"
+                        width: parent.width
+                        text: root.aurPlan.stateLabel || "尚未生成 AUR 委托计划"
+                        color: root.aurPlan.executionAvailable === true ? root.ink : "#a56b12"
+                        font.pixelSize: 11
+                        font.bold: true
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    LiteralText {
+                        objectName: "aurDelegatedUpdatePlanEvidence"
+                        width: parent.width
+                        text: "AUR 来源 · %1 · 查询时间 %2 · 上游时效 %3"
+                            .arg(root.aurPlan.sourceUri || "来源未知")
+                            .arg(root.aurPlan.checkedAtUtc || "未知")
+                            .arg(root.aurPlan.candidateFreshness === "fresh" ? "已知新鲜"
+                                 : root.aurPlan.candidateFreshness === "stale" ? "已过期" : "未知")
+                        color: root.mutedInk
+                        font.pixelSize: 8
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    LiteralText {
+                        objectName: "aurDelegatedUpdatePlanReason"
+                        width: parent.width
+                        text: root.aurPlan.reason || "计划只基于当前扫描与 AUR 候选证据。"
+                        color: root.mutedInk
+                        font.pixelSize: 9
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 3
+                        elide: Text.ElideRight
+                    }
+                    LiteralText {
+                        objectName: "aurDelegatedUpdatePlanCommand"
+                        width: parent.width
+                        text: root.aurPlan.executionAvailable === true
+                            ? "委托命令 · %1\n终端启动 · %2"
+                                .arg(root.aurPlan.commandLabel || "未知")
+                                .arg(root.aurPlan.launchCommandLabel || "未知")
+                            : "未生成可执行委托；不运行 yay / paru，不获取 root。"
+                        color: root.mutedInk
+                        font.pixelSize: 8
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    RowLayout {
+                        width: parent.width
+                        spacing: 8
+                        MotionButton {
+                            objectName: "generateAurDelegatedUpdatePlanButton"
+                            Layout.fillWidth: true
+                            text: softwareModel.scanRunning ? "扫描刷新中" : "生成 AUR 委托计划"
+                            enabled: !root.visualReferenceMode && !softwareModel.scanRunning
+                                     && typeof softwareModel.generateAurDelegatedUpdatePlanForSelectedInstance === "function"
+                            font.pixelSize: 9
+                            onClicked: softwareModel.generateAurDelegatedUpdatePlanForSelectedInstance()
+                        }
+                        MotionButton {
+                            objectName: "openAurPackagePageButton"
+                            Layout.fillWidth: true
+                            text: "打开 AUR 页面"
+                            enabled: String(root.aurPlan.sourceUri || "")
+                                .indexOf("https://aur.archlinux.org/packages/") === 0
+                            font.pixelSize: 9
+                            onClicked: Qt.openUrlExternally(root.aurPlan.sourceUri)
+                        }
+                    }
+                    MotionButton {
+                        objectName: "executeAurDelegatedUpdateButton"
+                        width: parent.width
+                        text: root.aurPlan.executionAvailable === true
+                            ? "委托 " + (root.aurPlan.helper || "helper") + " 在终端中更新（需审阅 PKGBUILD）"
+                            : "委托 helper 在终端中更新"
+                        enabled: !root.visualReferenceMode && !softwareModel.scanRunning
+                                 && root.aurPlan.executionAvailable === true
+                                 && typeof softwareModel.executeAurDelegatedUpdateForSelectedInstance === "function"
+                        font.pixelSize: 9
+                        onClicked: softwareModel.executeAurDelegatedUpdateForSelectedInstance()
+                    }
+                    LiteralText {
+                        objectName: "aurDelegatedUpdateStatus"
+                        width: parent.width
+                        text: softwareModel.aurDelegatedUpdateStatus || "尚未委托 AUR helper 更新"
+                        color: text.indexOf("失败") >= 0 || text.indexOf("未委托") >= 0
+                            || text.indexOf("未确认") >= 0 || text.indexOf("观察到") >= 0
+                            ? "#a56b12" : root.mutedInk
+                        font.pixelSize: 8
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    LiteralText {
+                        objectName: "aurDelegatedPlanNotice"
+                        width: parent.width
+                        text: "AUR 是第三方构建脚本来源；委托仅在终端中交互执行（不传 --noconfirm，需审阅 PKGBUILD 并确认），GUI 不获取 root；Omarchy 标准更新覆盖 AUR 时不会重复派发。"
+                        color: root.mutedInk
+                        font.pixelSize: 8
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+            Rectangle {
                 visible: root.detailTabIndex === 3
                          && root.selectedDetailInstance().identityManager !== "flatpak"
                          && root.selectedDetailInstance().identityManager !== "pipx"
                          && root.selectedDetailInstance().identityManager !== "npm"
+                         && root.selectedDetailInstance().identityManager !== "pacman"
                 width: parent.width
                 height: root.height < 800 ? 62 : 82
                 radius: 14

@@ -58,6 +58,7 @@ add_library(pacman_inventory_adapter STATIC
     pacman_candidate_adapter.cpp
     pacman_core_snapshot_adapter.cpp
     pacman_trusted_paths.cpp
+    aur_helper_update.cpp
     pacman_update_plan.cpp
     pacman_update_execution.cpp
     pacman_update_verification.cpp
@@ -278,6 +279,15 @@ target_link_libraries(pacman_update_history_store_tests PRIVATE
     pacman_inventory_adapter Qt6::Test)
 add_test(NAME pacman_update_history_store_tests
     COMMAND $<TARGET_FILE:pacman_update_history_store_tests>)
+
+add_executable(pacman_aur_helper_update_tests aur_helper_update_tests.cpp)
+target_link_libraries(pacman_aur_helper_update_tests PRIVATE
+    pacman_inventory_adapter)
+if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(pacman_aur_helper_update_tests PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+add_test(NAME pacman_aur_helper_update_tests
+    COMMAND $<TARGET_FILE:pacman_aur_helper_update_tests>)
 
 add_test(NAME system_broker_install_contract
     COMMAND ${CMAKE_COMMAND}

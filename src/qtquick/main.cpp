@@ -74,6 +74,7 @@
 
 #include "flatpak_cli_adapter.hpp"
 #include "flatpak_update_execution.hpp"
+#include "aur_helper_update.hpp"
 #include "npm_global_adapter.hpp"
 #include "npm_query_authorization_store.hpp"
 #include "pnpm_global_adapter.hpp"
@@ -1425,6 +1426,250 @@ static QVariantMap buildFlatpakUpdatePlan(const ecosystem::core::CoreSnapshot *s
     return plan;
 }
 
+static QVariantMap buildAurDelegatedUpdatePlan(const ecosystem::core::CoreSnapshot *snapshot,
+                                               const QString &runId,
+                                               const QString &captureId,
+                                               const QJsonObject &coverage,
+                                               const QString &instanceId,
+                                               bool scanRunning,
+                                               bool omarchyRouteActive,
+                                               const QString &pacmanDatabaseLock)
+{
+    using namespace ecosystem::core;
+    namespace pacman = ecosystem::inventory::pacman;
+    QVariantMap plan{
+        {QStringLiteral("state"), QStringLiteral("blocked")},
+        {QStringLiteral("stateLabel"), QStringLiteral("无法生成 AUR 委托计划")},
+        {QStringLiteral("reasonCode"), QStringLiteral("unknown")},
+        {QStringLiteral("reason"), QStringLiteral("没有足够的当前实例与 AUR 候选证据。")},
+        {QStringLiteral("runId"), runId},
+        {QStringLiteral("captureId"), captureId},
+        {QStringLiteral("instanceId"), instanceId},
+        {QStringLiteral("manager"), QStringLiteral("pacman")},
+        {QStringLiteral("executionAvailable"), false},
+        {QStringLiteral("executionBlockedReason"), QString{}},
+        {QStringLiteral("executionMode"), QStringLiteral("terminal_delegation")},
+        {QStringLiteral("delegatedByOmarchy"), false},
+        {QStringLiteral("packageId"), QString{}},
+        {QStringLiteral("scope"), QString{}},
+        {QStringLiteral("installRoot"), QString{}},
+        {QStringLiteral("installedVersion"), QString{}},
+        {QStringLiteral("targetVersion"), QString{}},
+        {QStringLiteral("sourceUri"), QString{}},
+        {QStringLiteral("pkgbuildUrl"), QString{}},
+        {QStringLiteral("checkedAtUtc"), QString{}},
+        {QStringLiteral("candidateFreshness"), QStringLiteral("unknown")},
+        {QStringLiteral("helper"), QString{}},
+        {QStringLiteral("helperPath"), QString{}},
+        {QStringLiteral("availableHelpers"), QVariantList{}},
+        {QStringLiteral("terminal"), QString{}},
+        {QStringLiteral("terminalPath"), QString{}},
+        {QStringLiteral("availableTerminals"), QVariantList{}},
+        {QStringLiteral("commandLabel"), QString{}},
+        {QStringLiteral("launchCommandLabel"), QString{}},
+        {QStringLiteral("pacmanDatabaseLock"), pacmanDatabaseLock},
+        {QStringLiteral("omarchyRouteActive"), omarchyRouteActive}};
+
+    const auto block = [&](const QString &code, const QString &label,
+                           const QString &reason) {
+        plan.insert(QStringLiteral("state"), QStringLiteral("blocked"));
+        plan.insert(QStringLiteral("stateLabel"), label);
+        plan.insert(QStringLiteral("reasonCode"), code);
+        plan.insert(QStringLiteral("reason"), reason);
+        plan.insert(QStringLiteral("executionAvailable"), false);
+        plan.insert(QStringLiteral("executionBlockedReason"), reason);
+        return plan;
+    };
+
+    if (instanceId.isEmpty())
+        return block(QStringLiteral("no_instance_selected"), QStringLiteral("未选择安装实例"),
+                     QStringLiteral("请先选择一个具体的 pacman 安装实例。"));
+    if (scanRunning)
+        return block(QStringLiteral("snapshot_refreshing"), QStringLiteral("扫描刷新中"),
+                     QStringLiteral("当前快照正在刷新；请等待本轮实例与候选证据归并完成。"));
+    if (!snapshot || runId.isEmpty() || captureId.isEmpty())
+        return block(QStringLiteral("snapshot_unavailable"), QStringLiteral("当前快照不可用"),
+                     QStringLiteral("没有可绑定到本次扫描和采集身份的 CoreSnapshot。"));
+    if (coverage.value(QStringLiteral("run_id")).toString() != runId
+        || coverage.value(QStringLiteral("capture_id")).toString() != captureId)
+        return block(QStringLiteral("snapshot_identity_mismatch"),
+                     QStringLiteral("扫描身份不匹配"),
+                     QStringLiteral("完成运行与覆盖快照的 Run/Capture 身份不一致，未使用候选。"));
+
+    const CoreRecord *selected = nullptr;
+    int matchingInstances = 0;
+    for (const CoreRecord &record : snapshot->records) {
+        if (record.installed.instance_id.value != instanceId.toStdString())
+            continue;
+        selected = &record;
+        ++matchingInstances;
+    }
+    if (matchingInstances != 1 || !selected)
+        return block(QStringLiteral("instance_missing_or_ambiguous"),
+                     QStringLiteral("安装实例身份缺失或不唯一"),
+                     QStringLiteral("当前 CoreSnapshot 中没有唯一匹配所选实例 ID 的记录。"));
+
+    const InstanceIdentity &identity = selected->installed.identity;
+    const QString packageId = QString::fromStdString(identity.package_id);
+    const QString scope = QString::fromStdString(identity.scope);
+    const QString installRoot = QString::fromStdString(identity.install_root);
+    const QString installedVersion = QString::fromStdString(
+        selected->installed.version.descriptor.raw);
+    plan.insert(QStringLiteral("packageId"), packageId);
+    plan.insert(QStringLiteral("scope"), scope);
+    plan.insert(QStringLiteral("installRoot"), installRoot);
+    plan.insert(QStringLiteral("installedVersion"), installedVersion.isEmpty()
+        ? QStringLiteral("未知") : installedVersion);
+
+    if (identity.manager != "pacman")
+        return block(QStringLiteral("not_pacman_instance"),
+                     QStringLiteral("不是 pacman 实例"),
+                     QStringLiteral("AUR 委托只适用于 pacman 管理的系统安装实例。"));
+    if (scope != QStringLiteral("system"))
+        return block(QStringLiteral("unsupported_installation_scope"),
+                     QStringLiteral("缺少系统安装范围身份"),
+                     QStringLiteral("pacman/AUR 包属于系统安装范围；未把其他范围的实例代入。"));
+    if (packageId.isEmpty() || installRoot.isEmpty())
+        return block(QStringLiteral("installed_identity_incomplete"),
+                     QStringLiteral("pacman 安装身份不完整"),
+                     QStringLiteral("包名或安装根目录不能相互核实。"));
+
+    if (!selected->candidate) {
+        const QString reason = selected->update_status == UpdateStatus::unavailable
+            ? QStringLiteral("本次 pacman/AUR 候选检查不可用；没有可用于委托的当前目标。")
+            : selected->update_status == UpdateStatus::no_candidate
+                || selected->update_status == UpdateStatus::up_to_date
+                || selected->update_status == UpdateStatus::observed_revision_matches
+                ? QStringLiteral("当前快照没有不同于已装版本的 AUR 更新候选。")
+                : QStringLiteral("当前快照没有能够证明的 AUR 候选；未用其他实例或旧扫描结果补齐。");
+        return block(selected->update_status == UpdateStatus::unavailable
+                         ? QStringLiteral("candidate_unavailable")
+                         : selected->update_status == UpdateStatus::no_candidate
+                             || selected->update_status == UpdateStatus::up_to_date
+                             || selected->update_status == UpdateStatus::observed_revision_matches
+                             ? QStringLiteral("candidate_absent")
+                             : QStringLiteral("candidate_unknown"),
+                     selected->update_status == UpdateStatus::unavailable
+                         ? QStringLiteral("候选检查不可用")
+                         : QStringLiteral("没有可用 AUR 候选"), reason);
+    }
+
+    const UpdateCandidate &candidate = *selected->candidate;
+    const UpdateSourceEvidence &evidence = candidate.source_evidence;
+    const QString targetVersion = QString::fromStdString(candidate.version.descriptor.raw);
+    plan.insert(QStringLiteral("targetVersion"), targetVersion.isEmpty()
+        ? QStringLiteral("未知") : targetVersion);
+    plan.insert(QStringLiteral("checkedAtUtc"), QString::fromStdString(evidence.checked_at_utc));
+    plan.insert(QStringLiteral("sourceUri"), QString::fromStdString(evidence.source_uri));
+    plan.insert(QStringLiteral("pkgbuildUrl"),
+        QString::fromStdString(pacman::aur_pkgbuild_url(identity.package_id)));
+    plan.insert(QStringLiteral("candidateFreshness"), evidence.freshness == MetadataFreshness::fresh
+        ? QStringLiteral("fresh") : evidence.freshness == MetadataFreshness::stale
+            ? QStringLiteral("stale") : QStringLiteral("unknown"));
+
+    const std::string expectedAurUri = pacman::aur_package_page_url(identity.package_id);
+    if (selected->update_status != UpdateStatus::candidate
+        || candidate.instance_id.value != selected->installed.instance_id.value
+        || candidate.software_id.value != selected->installed.software_id.value
+        || evidence.source_name != "aur" || evidence.channel != "aur"
+        || evidence.source_uri != expectedAurUri
+        || evidence.basis != UpdateSourceEvidenceBasis::current_manager_query
+        || evidence.checked_at_utc.empty()
+        || evidence.installation_scope != identity.scope
+        || evidence.installation_root != identity.install_root) {
+        return block(QStringLiteral("candidate_identity_mismatch"),
+                     QStringLiteral("AUR 候选身份或来源证据不匹配"),
+                     QStringLiteral("候选的实例、包名、AUR 来源地址、scope/root、查询依据或查询时间不能与所选 pacman 实例核实。"));
+    }
+    if (evidence.freshness == MetadataFreshness::stale)
+        return block(QStringLiteral("candidate_expired"),
+                     QStringLiteral("候选证据已过期"),
+                     QStringLiteral("AUR 候选标记为过期；请在现有查询授权和来源限制允许时重新检查。"));
+    if (omarchyRouteActive) {
+        plan.insert(QStringLiteral("delegatedByOmarchy"), true);
+        return block(QStringLiteral("omarchy_delegated"),
+                     QStringLiteral("由 Omarchy 系统任务代执行"),
+                     QStringLiteral("Omarchy 标准更新流程会代执行 AUR 更新（yay -Sua）；请通过 Omarchy 系统更新处理，避免重复派发。"));
+    }
+    if (pacmanDatabaseLock == QLatin1String("locked"))
+        return block(QStringLiteral("pacman_database_locked"),
+                     QStringLiteral("pacman 数据库被锁定"),
+                     QStringLiteral("检测到 pacman 数据库锁或系统事务正在运行；避免与系统更新重叠。"));
+
+    const std::vector<pacman::AurHelperInfo> helpers = pacman::detect_aur_helpers();
+    QVariantList availableHelpers;
+    for (const auto &helper : helpers) {
+        availableHelpers.push_back(QVariantMap{
+            {QStringLiteral("name"), QString::fromStdString(helper.name)},
+            {QStringLiteral("path"), QString::fromStdString(helper.path)}});
+    }
+    plan.insert(QStringLiteral("availableHelpers"), availableHelpers);
+    if (helpers.empty())
+        return block(QStringLiteral("aur_helper_unavailable"),
+                     QStringLiteral("未找到受信任的 AUR helper"),
+                     QStringLiteral("未找到 yay 或 paru；AUR 更新需委托受信任的 helper 在终端中交互完成。"));
+
+    const std::vector<pacman::AurTerminalInfo> terminals = pacman::detect_aur_terminals();
+    QVariantList availableTerminals;
+    for (const auto &terminal : terminals) {
+        availableTerminals.push_back(QVariantMap{
+            {QStringLiteral("name"), QString::fromStdString(terminal.name)},
+            {QStringLiteral("path"), QString::fromStdString(terminal.path)}});
+    }
+    plan.insert(QStringLiteral("availableTerminals"), availableTerminals);
+    if (terminals.empty())
+        return block(QStringLiteral("terminal_unavailable"),
+                     QStringLiteral("未找到受支持的终端模拟器"),
+                     QStringLiteral("未找到 foot / kitty / alacritty / ghostty / xterm / xdg-terminal-exec；AUR 委托更新需要在终端中交互审阅 PKGBUILD。"));
+
+    const pacman::AurHelperInfo &helper = helpers.front();
+    const pacman::AurTerminalInfo &terminal = terminals.front();
+    pacman::AurDelegatedUpdateRequest request;
+    request.helper = helper.name;
+    request.terminal = terminal.name;
+    request.package_id = identity.package_id;
+    request.scope = identity.scope;
+    request.install_root = identity.install_root;
+    request.installed_version = selected->installed.version.descriptor.raw;
+    request.target_version = candidate.version.descriptor.raw;
+    request.source_name = evidence.source_name;
+    request.source_channel = evidence.channel;
+    request.source_uri = evidence.source_uri;
+    request.checked_at_utc = evidence.checked_at_utc;
+    request.evidence_basis_current_query =
+        evidence.basis == UpdateSourceEvidenceBasis::current_manager_query;
+    request.candidate_freshness_stale = evidence.freshness == MetadataFreshness::stale;
+    request.omarchy_route_covers_aur = omarchyRouteActive;
+    const auto validation = pacman::validate_aur_delegated_update_request(request);
+    if (!validation.valid)
+        return block(QStringLiteral("execution_request_invalid"),
+                     QStringLiteral("委托请求不可执行"),
+                     QString::fromStdString(validation.error));
+
+    const QString helperPath = QString::fromStdString(helper.path);
+    const QString terminalPath = QString::fromStdString(terminal.path);
+    const QString helperName = QString::fromStdString(helper.name);
+    plan.insert(QStringLiteral("helper"), helperName);
+    plan.insert(QStringLiteral("helperPath"), helperPath);
+    plan.insert(QStringLiteral("terminal"), QString::fromStdString(terminal.name));
+    plan.insert(QStringLiteral("terminalPath"), terminalPath);
+    plan.insert(QStringLiteral("commandLabel"),
+        pacman::aur_helper_update_command(request, helperPath).join(QLatin1Char(' ')));
+    plan.insert(QStringLiteral("launchCommandLabel"),
+        pacman::aur_terminal_launch_arguments(request, terminalPath, helperPath)
+            .join(QLatin1Char(' ')));
+    plan.insert(QStringLiteral("state"), QStringLiteral("preview_incomplete"));
+    plan.insert(QStringLiteral("stateLabel"),
+                QStringLiteral("可委托 helper 更新 · 需终端交互审阅"));
+    plan.insert(QStringLiteral("reasonCode"), QStringLiteral("delegated_helper_interactive"));
+    plan.insert(QStringLiteral("reason"),
+        QStringLiteral("AUR 候选来自当前 AUR RPC 精确记录；更新将委托 %1 在终端中交互完成：需审阅 PKGBUILD 变更并确认，可能需要输入 sudo 密码；GUI 不获取 root，也不自动确认。")
+            .arg(helperName));
+    plan.insert(QStringLiteral("executionAvailable"), true);
+    plan.insert(QStringLiteral("executionBlockedReason"), QString{});
+    return plan;
+}
+
 static QVariantMap buildPipxUpdatePlan(const ecosystem::core::CoreSnapshot *snapshot,
                                        const QString &runId,
                                        const QString &captureId,
@@ -2671,6 +2916,29 @@ static std::optional<bool> inspectPacmanDatabaseLock(const QString &databaseDire
         *lockPath = candidatePath;
     const QFileInfo lockInfo(candidatePath);
     return lockInfo.exists() || lockInfo.isSymLink();
+}
+
+static QString currentPacmanDatabaseLockState()
+{
+#ifdef COSMOS_SOFTWAREMODEL_BROKER_E2E
+    return QStringLiteral("unknown");
+#else
+    const QString pacmanConf = QStandardPaths::findExecutable(QStringLiteral("pacman-conf"));
+    QString probeError;
+    const auto databasePath = queryPacmanConfigValue(
+        pacmanConf, QStringLiteral("DBPath"), &probeError);
+    const auto rootDirValue = queryPacmanConfigValue(
+        pacmanConf, QStringLiteral("RootDir"), &probeError);
+    if (!databasePath || !rootDirValue)
+        return QStringLiteral("unknown");
+    const auto directory = effectivePacmanDatabaseDirectory(*rootDirValue, *databasePath);
+    if (!directory)
+        return QStringLiteral("unknown");
+    const auto locked = inspectPacmanDatabaseLock(*directory, nullptr, &probeError);
+    if (!locked.has_value())
+        return QStringLiteral("unknown");
+    return *locked ? QStringLiteral("locked") : QStringLiteral("unlocked");
+#endif
 }
 
 static std::optional<bool> inspectAdvisoryFlock(const QString &lockPath,
@@ -9314,6 +9582,9 @@ class SoftwareModel final : public QAbstractListModel {
     Q_PROPERTY(bool flatpakUpdateExecutionBusy READ flatpakUpdateExecutionBusy NOTIFY inventoryChanged)
     Q_PROPERTY(QString flatpakUpdateExecutionStatus READ flatpakUpdateExecutionStatus NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantList flatpakUpdateRecords READ flatpakUpdateRecords NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantMap aurDelegatedUpdatePlan READ aurDelegatedUpdatePlan NOTIFY inventoryChanged)
+    Q_PROPERTY(QString aurDelegatedUpdateStatus READ aurDelegatedUpdateStatus NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantList aurDelegationRecords READ aurDelegationRecords NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap pipxUpdatePlan READ pipxUpdatePlan NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap npmGlobalUpdatePlan READ npmGlobalUpdatePlan NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap pacmanUpdatePlan READ pacmanUpdatePlan NOTIFY inventoryChanged)
@@ -9432,6 +9703,7 @@ public:
         loadPacmanRoutePreference();
         loadAgentCliUpdateRecords();
         loadFlatpakUpdateRecords();
+        loadAurDelegationRecords();
     }
 
 #ifdef COSMOS_NATIVE_ACCEPTANCE
@@ -15071,6 +15343,305 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
         if (outcome.update_started) {
             QTimer::singleShot(0, this, [this] { startLocalScan(true); });
         }
+    }
+
+    bool aurOmarchyRouteActive() const
+    {
+        using namespace ecosystem::inventory::pacman;
+#ifdef COSMOS_SOFTWAREMODEL_BROKER_E2E
+        if (m_e2ePreflightFacts)
+            return m_e2ePreflightFacts->update_route == SystemUpdateRoute::omarchy_standard;
+        return false;
+#else
+        SystemUpdatePreflightFacts facts;
+        inspectSystemUpdateRoute(facts, {}, {}, QStringLiteral("/etc/os-release"), {},
+                                 QStringLiteral("/proc/locks"), {}, {}, m_pacmanRoutePreference);
+        return facts.update_route == SystemUpdateRoute::omarchy_standard;
+#endif
+    }
+
+    QVariantMap aurDelegatedUpdatePlan() const
+    {
+        if (m_selectedAurPlanInstanceId.isEmpty()) {
+            return {{QStringLiteral("state"), QStringLiteral("no_instance_selected")},
+                    {QStringLiteral("stateLabel"), QStringLiteral("未选择 pacman 实例")},
+                    {QStringLiteral("reason"), QStringLiteral("请先选择一个具体的 pacman 安装实例。")},
+                    {QStringLiteral("instanceId"), QString{}},
+                    {QStringLiteral("executionAvailable"), false},
+                    {QStringLiteral("executionBlockedReason"), QStringLiteral("请先选择一个具体的 pacman 安装实例。")}};
+        }
+        if (m_aurDelegatedUpdatePlan.isEmpty()) {
+            return {{QStringLiteral("state"), QStringLiteral("not_generated")},
+                    {QStringLiteral("stateLabel"), QStringLiteral("尚未生成 AUR 委托计划")},
+                    {QStringLiteral("reason"), QStringLiteral("计划只根据当前 CoreSnapshot 和 AUR 候选证据生成，不执行 helper、不获取 root。")},
+                    {QStringLiteral("instanceId"), m_selectedAurPlanInstanceId},
+                    {QStringLiteral("executionAvailable"), false},
+                    {QStringLiteral("executionBlockedReason"), QStringLiteral("尚未生成 AUR 委托计划。")}};
+        }
+
+        QVariantMap current = m_aurDelegatedUpdatePlan;
+        const bool snapshotChanged = !m_completedRunSnapshot
+            || !m_completedRunSnapshot->coreSnapshot
+            || current.value(QStringLiteral("runId")).toString()
+                != m_completedRunSnapshot->runId
+            || current.value(QStringLiteral("captureId")).toString()
+                != m_completedRunSnapshot->captureId
+            || m_aurPlanRequestRevision != m_inventoryRequestRevision;
+        if (m_scanRunning || snapshotChanged
+            || current.value(QStringLiteral("instanceId")).toString()
+                != m_selectedAurPlanInstanceId) {
+            current.insert(QStringLiteral("state"), QStringLiteral("stale"));
+            current.insert(QStringLiteral("stateLabel"), m_scanRunning
+                ? QStringLiteral("扫描刷新中") : QStringLiteral("旧计划已失效"));
+            current.insert(QStringLiteral("reasonCode"), m_scanRunning
+                ? QStringLiteral("snapshot_refreshing") : QStringLiteral("snapshot_or_selection_changed"));
+            current.insert(QStringLiteral("reason"), m_scanRunning
+                ? QStringLiteral("扫描正在刷新；该计划不代表新快照。")
+                : QStringLiteral("所选实例或 Run/Capture 身份已变化；请基于当前快照重新生成计划。"));
+            current.insert(QStringLiteral("executionAvailable"), false);
+            current.insert(QStringLiteral("executionBlockedReason"), current.value(QStringLiteral("reason")));
+            return current;
+        }
+        return current;
+    }
+
+    QString aurDelegatedUpdateStatus() const
+    {
+        return m_aurDelegatedUpdateStatus;
+    }
+
+    QVariantList aurDelegationRecords() const
+    {
+        return m_aurDelegationRecords;
+    }
+
+    QString aurDelegationRecordsPath() const
+    {
+        const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        if (appData.isEmpty())
+            return {};
+        return QDir(appData).filePath(QStringLiteral("aur-delegations.json"));
+    }
+
+    void loadAurDelegationRecords()
+    {
+        const QString path = aurDelegationRecordsPath();
+        if (path.isEmpty())
+            return;
+        QFile file(path);
+        if (!file.exists() || !file.open(QIODevice::ReadOnly))
+            return;
+        const QJsonDocument document = QJsonDocument::fromJson(file.readAll());
+        file.close();
+        if (!document.isObject())
+            return;
+        m_aurDelegationRecords.clear();
+        const QJsonArray records = document.object().value(QStringLiteral("records")).toArray();
+        for (const QJsonValue &value : records) {
+            if (!value.isObject())
+                continue;
+            m_aurDelegationRecords.push_back(value.toObject().toVariantMap());
+            if (m_aurDelegationRecords.size() >= 50)
+                break;
+        }
+    }
+
+    void persistAurDelegationRecords()
+    {
+        const QString path = aurDelegationRecordsPath();
+        if (path.isEmpty())
+            return;
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            return;
+        const QJsonDocument document(QJsonObject{
+            {QStringLiteral("version"), 1},
+            {QStringLiteral("records"), QJsonArray::fromVariantList(m_aurDelegationRecords)}});
+        file.write(document.toJson(QJsonDocument::Indented));
+        file.close();
+    }
+
+    Q_INVOKABLE void selectAurPlanInstance(const QString &instanceId)
+    {
+        if (instanceId == m_selectedAurPlanInstanceId)
+            return;
+        m_selectedAurPlanInstanceId = instanceId;
+        m_aurDelegatedUpdatePlan.clear();
+        m_aurPlanRequestRevision = m_inventoryRequestRevision;
+        emit inventoryChanged();
+    }
+
+    Q_INVOKABLE QVariantMap generateAurDelegatedUpdatePlanForSelectedInstance()
+    {
+        const QString runId = m_completedRunSnapshot
+            ? m_completedRunSnapshot->runId : QString{};
+        const QString captureId = m_completedRunSnapshot
+            ? m_completedRunSnapshot->captureId : QString{};
+        const QJsonObject coverage = m_completedRunSnapshot
+            ? m_completedRunSnapshot->coverageSnapshot : QJsonObject{};
+        const QString lockState = m_pacmanWorkerClient.active()
+            ? QStringLiteral("locked") : currentPacmanDatabaseLockState();
+        m_aurDelegatedUpdatePlan = buildAurDelegatedUpdatePlan(
+            m_completedRunSnapshot && m_completedRunSnapshot->coreSnapshot
+                ? m_completedRunSnapshot->coreSnapshot.get() : nullptr,
+            runId, captureId, coverage, m_selectedAurPlanInstanceId, m_scanRunning,
+            aurOmarchyRouteActive(), lockState);
+        m_aurPlanRequestRevision = m_inventoryRequestRevision;
+        emit inventoryChanged();
+        return aurDelegatedUpdatePlan();
+    }
+
+    Q_INVOKABLE QVariantMap executeAurDelegatedUpdateForSelectedInstance()
+    {
+        using namespace ecosystem::inventory::pacman;
+        const auto blocked = [this](const QString &detail) {
+            m_aurDelegatedUpdateStatus = QStringLiteral("未委托 · %1").arg(detail);
+            emit inventoryChanged();
+            return QVariantMap{{QStringLiteral("started"), false},
+                               {QStringLiteral("detail"), detail}};
+        };
+        if (m_visualReference || m_stressTest)
+            return blocked(QStringLiteral("当前是合成视图；未委托 AUR helper。"));
+        if (m_scanRunning)
+            return blocked(QStringLiteral("扫描进行中；等待扫描完成后再生成计划并委托。"));
+        if (m_selectedAurPlanInstanceId.isEmpty())
+            return blocked(QStringLiteral("请先选择一个具体的 pacman 安装实例。"));
+        const QVariantMap plan = generateAurDelegatedUpdatePlanForSelectedInstance();
+        if (!plan.value(QStringLiteral("executionAvailable")).toBool()) {
+            const QString reason = plan.value(QStringLiteral("executionBlockedReason")).toString();
+            return blocked(reason.isEmpty()
+                ? plan.value(QStringLiteral("reason")).toString() : reason);
+        }
+        AurDelegatedUpdateRequest request;
+        request.helper = plan.value(QStringLiteral("helper")).toString().toStdString();
+        request.terminal = plan.value(QStringLiteral("terminal")).toString().toStdString();
+        request.package_id = plan.value(QStringLiteral("packageId")).toString().toStdString();
+        request.scope = plan.value(QStringLiteral("scope")).toString().toStdString();
+        request.install_root = plan.value(QStringLiteral("installRoot")).toString().toStdString();
+        request.installed_version = plan.value(QStringLiteral("installedVersion")).toString().toStdString();
+        request.target_version = plan.value(QStringLiteral("targetVersion")).toString().toStdString();
+        request.source_name = QStringLiteral("aur").toStdString();
+        request.source_channel = QStringLiteral("aur").toStdString();
+        request.source_uri = plan.value(QStringLiteral("sourceUri")).toString().toStdString();
+        request.checked_at_utc = plan.value(QStringLiteral("checkedAtUtc")).toString().toStdString();
+        request.evidence_basis_current_query = true;
+        request.candidate_freshness_stale =
+            plan.value(QStringLiteral("candidateFreshness")).toString() == QLatin1String("stale");
+        request.omarchy_route_covers_aur =
+            plan.value(QStringLiteral("omarchyRouteActive")).toBool();
+        const AurDelegatedUpdateValidation validation =
+            validate_aur_delegated_update_request(request);
+        if (!validation.valid)
+            return blocked(QString::fromStdString(validation.error));
+
+        const QString terminalPath = plan.value(QStringLiteral("terminalPath")).toString();
+        const QString helperPath = plan.value(QStringLiteral("helperPath")).toString();
+        const QStringList launchArguments = aur_terminal_launch_arguments(
+            request, terminalPath, helperPath);
+        if (terminalPath.isEmpty() || launchArguments.isEmpty())
+            return blocked(QStringLiteral("终端启动参数为空。"));
+        qint64 processId = 0;
+        const bool started = QProcess::startDetached(
+            terminalPath, launchArguments.mid(1), QDir::homePath(), &processId);
+        if (!started)
+            return blocked(QStringLiteral("无法启动终端 %1；未委托 AUR helper。")
+                .arg(plan.value(QStringLiteral("terminal")).toString()));
+
+        const QString delegatedAtUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+        const QString packageId = plan.value(QStringLiteral("packageId")).toString();
+        const QString helperName = plan.value(QStringLiteral("helper")).toString();
+        QVariantMap record{
+            {QStringLiteral("delegationId"), QStringLiteral("aur-delegation-%1").arg(
+                QString::fromLatin1(QUuid::createUuid().toRfc4122().toHex()))},
+            {QStringLiteral("instanceId"), plan.value(QStringLiteral("instanceId"))},
+            {QStringLiteral("packageId"), packageId},
+            {QStringLiteral("scope"), plan.value(QStringLiteral("scope"))},
+            {QStringLiteral("installRoot"), plan.value(QStringLiteral("installRoot"))},
+            {QStringLiteral("helper"), helperName},
+            {QStringLiteral("helperPath"), helperPath},
+            {QStringLiteral("terminal"), plan.value(QStringLiteral("terminal"))},
+            {QStringLiteral("terminalPath"), terminalPath},
+            {QStringLiteral("command"), plan.value(QStringLiteral("commandLabel"))},
+            {QStringLiteral("launchCommand"), plan.value(QStringLiteral("launchCommandLabel"))},
+            {QStringLiteral("fromVersion"), plan.value(QStringLiteral("installedVersion"))},
+            {QStringLiteral("toVersion"), plan.value(QStringLiteral("targetVersion"))},
+            {QStringLiteral("sourceUri"), plan.value(QStringLiteral("sourceUri"))},
+            {QStringLiteral("pkgbuildUrl"), plan.value(QStringLiteral("pkgbuildUrl"))},
+            {QStringLiteral("delegatedAtUtc"), delegatedAtUtc},
+            {QStringLiteral("state"), QStringLiteral("delegated_launched")},
+            {QStringLiteral("verified"), false},
+            {QStringLiteral("observedVersion"), QString{}},
+            {QStringLiteral("verifiedAtUtc"), QString{}},
+            {QStringLiteral("pid"), processId}};
+        m_aurDelegationRecords.prepend(record);
+        while (m_aurDelegationRecords.size() > 50)
+            m_aurDelegationRecords.removeLast();
+        persistAurDelegationRecords();
+        m_aurDelegatedUpdateStatus =
+            QStringLiteral("已委托 %1 在终端中更新 %2（%3 → %4）；请在终端审阅 PKGBUILD 并确认，完成后重新扫描以核验实际版本。")
+                .arg(helperName, packageId,
+                     plan.value(QStringLiteral("installedVersion")).toString(),
+                     plan.value(QStringLiteral("targetVersion")).toString());
+        emit inventoryChanged();
+        return {{QStringLiteral("started"), true},
+                {QStringLiteral("pid"), processId},
+                {QStringLiteral("detail"), m_aurDelegatedUpdateStatus}};
+    }
+
+    void verifyAurDelegationsAfterScan()
+    {
+        using namespace ecosystem::core;
+        if (m_aurDelegationRecords.isEmpty() || !m_completedRunSnapshot
+            || !m_completedRunSnapshot->coreSnapshot)
+            return;
+        const CoreSnapshot &snapshot = *m_completedRunSnapshot->coreSnapshot;
+        bool changed = false;
+        for (int index = 0; index < m_aurDelegationRecords.size(); ++index) {
+            QVariantMap record = m_aurDelegationRecords.at(index).toMap();
+            if (record.value(QStringLiteral("state")).toString()
+                != QLatin1String("delegated_launched"))
+                continue;
+            const QString instanceId = record.value(QStringLiteral("instanceId")).toString();
+            const QString targetVersion = record.value(QStringLiteral("toVersion")).toString();
+            const QString fromVersion = record.value(QStringLiteral("fromVersion")).toString();
+            const auto found = std::find_if(snapshot.records.cbegin(), snapshot.records.cend(),
+                [&](const CoreRecord &candidate) {
+                    return candidate.installed.instance_id.value == instanceId.toStdString();
+                });
+            if (found == snapshot.records.cend())
+                continue;
+            const QString observed = QString::fromStdString(
+                found->installed.version.descriptor.raw);
+            if (observed.isEmpty())
+                continue;
+            record.insert(QStringLiteral("observedVersion"), observed);
+            if (observed == targetVersion) {
+                record.insert(QStringLiteral("state"), QStringLiteral("verified_by_rescan"));
+                record.insert(QStringLiteral("verified"), true);
+                record.insert(QStringLiteral("verifiedAtUtc"),
+                              QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs));
+                m_aurDelegatedUpdateStatus =
+                    QStringLiteral("重新扫描已核验：%1 已安装版本为 %2（目标 %3）。")
+                        .arg(record.value(QStringLiteral("packageId")).toString(),
+                             observed, targetVersion);
+                changed = true;
+            } else if (observed != fromVersion) {
+                record.insert(QStringLiteral("state"), QStringLiteral("observed_other_version"));
+                record.insert(QStringLiteral("verified"), false);
+                record.insert(QStringLiteral("verifiedAtUtc"),
+                              QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs));
+                m_aurDelegatedUpdateStatus =
+                    QStringLiteral("重新扫描观察到 %1 版本为 %2（目标 %3），未确认达到目标版本。")
+                        .arg(record.value(QStringLiteral("packageId")).toString(),
+                             observed, targetVersion);
+                changed = true;
+            }
+            if (changed)
+                m_aurDelegationRecords[index] = record;
+        }
+        if (changed)
+            persistAurDelegationRecords();
     }
 
     QVariantMap pipxUpdatePlan() const
@@ -21616,6 +22187,7 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
                     persistSystemUpdateNotification(*verificationNotificationType,
                                                     verificationNotificationRunId);
                 qInfo() << "[ANR-STAGE]" << runId << "notification_reload_ms" << stageTimer.restart();
+                verifyAurDelegationsAfterScan();
                 // REVERTED deferred emit: a queued inventoryChanged spin-looped
                 // the event loop (25min CPU, ANR dialog) — the QML layer re-enters
                 // the scan cycle when this signal is delivered asynchronously.
@@ -24471,6 +25043,11 @@ private:
     QVariantMap m_flatpakUpdateActiveRecord;
     ecosystem::inventory::flatpak_cli::FlatpakUserUpdateRequest m_flatpakUpdateActiveRequest;
     ecosystem::inventory::flatpak_cli::ProcessResult m_flatpakUpdateProcessResult;
+    QString m_selectedAurPlanInstanceId;
+    QVariantMap m_aurDelegatedUpdatePlan;
+    quint64 m_aurPlanRequestRevision = 0;
+    QString m_aurDelegatedUpdateStatus = QStringLiteral("尚未委托 AUR helper 更新");
+    QVariantList m_aurDelegationRecords;
     QString m_pendingFlatpakCandidateCheckRunId;
     QString m_pendingFlatpakCandidateCheckInstanceId;
     QString m_pendingFlatpakCandidateCheckBaseRunId;

@@ -101,6 +101,9 @@ class FixtureInventoryModel final : public QAbstractListModel
     Q_PROPERTY(QVariantList sourceEvidenceItems READ sourceEvidenceItems CONSTANT)
     Q_PROPERTY(bool sourceAdapterRecheckBusy READ sourceAdapterRecheckBusy CONSTANT)
     Q_PROPERTY(QVariantMap pacmanUpdatePlan READ pacmanUpdatePlan NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantMap aurDelegatedUpdatePlan READ aurDelegatedUpdatePlan NOTIFY inventoryChanged)
+    Q_PROPERTY(QString aurDelegatedUpdateStatus READ aurDelegatedUpdateStatus NOTIFY inventoryChanged)
+    Q_PROPERTY(int aurDelegatedExecuteCallCount READ aurDelegatedExecuteCallCount NOTIFY inventoryChanged)
     Q_PROPERTY(bool pacmanAdapterEnabled READ pacmanAdapterEnabled CONSTANT)
     Q_PROPERTY(QVariantMap pacmanPreflight READ pacmanPreflight NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap pacmanUpdateConfirmation READ pacmanUpdateConfirmation NOTIFY inventoryChanged)
@@ -517,6 +520,103 @@ public:
     QVariantList sourceEvidenceItems() const { return {}; }
     bool sourceAdapterRecheckBusy() const { return false; }
     QVariantMap pacmanUpdatePlan() const { return pacman_update_plan_; }
+    QVariantMap aurDelegatedUpdatePlan() const { return aur_delegated_update_plan_; }
+    QString aurDelegatedUpdateStatus() const { return aur_delegated_update_status_; }
+    int aurDelegatedExecuteCallCount() const { return aur_delegated_execute_call_count_; }
+    Q_INVOKABLE void selectAurPlanInstance(const QString &instanceId)
+    {
+        if (aur_selected_instance_id_ == instanceId)
+            return;
+        aur_selected_instance_id_ = instanceId;
+        aur_delegated_update_plan_.clear();
+        emit inventoryChanged();
+    }
+    Q_INVOKABLE QVariantMap generateAurDelegatedUpdatePlanForSelectedInstance()
+    {
+        if (aur_delegated_update_plan_.isEmpty()) {
+            aur_delegated_update_plan_ = {
+                {QStringLiteral("state"), QStringLiteral("blocked")},
+                {QStringLiteral("stateLabel"), QStringLiteral("没有可用 AUR 候选")},
+                {QStringLiteral("reason"), QStringLiteral("当前快照没有 AUR 候选。")},
+                {QStringLiteral("executionAvailable"), false},
+                {QStringLiteral("executionBlockedReason"), QStringLiteral("当前快照没有 AUR 候选。")},
+                {QStringLiteral("instanceId"), aur_selected_instance_id_}};
+        }
+        emit inventoryChanged();
+        return aur_delegated_update_plan_;
+    }
+    Q_INVOKABLE QVariantMap executeAurDelegatedUpdateForSelectedInstance()
+    {
+        if (!aur_delegated_update_plan_.value(QStringLiteral("executionAvailable")).toBool())
+            return {{QStringLiteral("started"), false}};
+        ++aur_delegated_execute_call_count_;
+        aur_delegated_update_status_ =
+            QStringLiteral("已委托 yay 在终端中更新 fixture-pkg；请在终端审阅 PKGBUILD 并确认。");
+        emit inventoryChanged();
+        return {{QStringLiteral("started"), true}};
+    }
+    Q_INVOKABLE int installAurDelegatedPlanRowForTest()
+    {
+        beginResetModel();
+        QVariantMap row = record(QStringLiteral("fixture-aur-package"),
+                                 QStringLiteral("pacman-system-fixture"),
+                                 QStringLiteral("fixture-aur-package"),
+                                 QStringLiteral("系统包与内核"), QStringLiteral("1.0-1"),
+                                 QStringLiteral("系统包"), QStringLiteral("系统级"));
+        row.insert(QStringLiteral("identityManager"), QStringLiteral("pacman"));
+        row.insert(QStringLiteral("identityPackageId"), QStringLiteral("fixture-aur-package"));
+        row.insert(QStringLiteral("coreUpdateStatus"), QStringLiteral("candidate"));
+        row.insert(QStringLiteral("updateStatus"), QStringLiteral("可更新"));
+        row.insert(QStringLiteral("latestVersion"), QStringLiteral("2.0-1"));
+        row.insert(QStringLiteral("status"), QStringLiteral("可更新"));
+        rows_ = {row};
+        instances_ = {row};
+        filterMode_ = 0;
+        endResetModel();
+        emit inventoryChanged();
+        return 0;
+    }
+    Q_INVOKABLE void setAurDelegatedUpdatePlanForTest(bool available)
+    {
+        aur_delegated_update_plan_ = {
+            {QStringLiteral("state"), available ? QStringLiteral("preview_incomplete")
+                                                : QStringLiteral("blocked")},
+            {QStringLiteral("stateLabel"), available
+                ? QStringLiteral("可委托 helper 更新 · 需终端交互审阅")
+                : QStringLiteral("没有可用 AUR 候选")},
+            {QStringLiteral("reasonCode"), available
+                ? QStringLiteral("delegated_helper_interactive")
+                : QStringLiteral("candidate_absent")},
+            {QStringLiteral("reason"), available
+                ? QStringLiteral("委托 yay 在终端中交互更新；需审阅 PKGBUILD。")
+                : QStringLiteral("当前快照没有 AUR 候选。")},
+            {QStringLiteral("executionAvailable"), available},
+            {QStringLiteral("instanceId"), aur_selected_instance_id_},
+            {QStringLiteral("packageId"), available ? QStringLiteral("fixture-pkg") : QString{}},
+            {QStringLiteral("scope"), available ? QStringLiteral("system") : QString{}},
+            {QStringLiteral("installedVersion"), available ? QStringLiteral("1.0-1") : QString{}},
+            {QStringLiteral("targetVersion"), available ? QStringLiteral("2.0-1") : QString{}},
+            {QStringLiteral("helper"), available ? QStringLiteral("yay") : QString{}},
+            {QStringLiteral("helperPath"), available ? QStringLiteral("/usr/bin/yay") : QString{}},
+            {QStringLiteral("terminal"), available ? QStringLiteral("foot") : QString{}},
+            {QStringLiteral("terminalPath"), available ? QStringLiteral("/usr/bin/foot") : QString{}},
+            {QStringLiteral("commandLabel"), available
+                ? QStringLiteral("yay -S --aur fixture-pkg") : QString{}},
+            {QStringLiteral("launchCommandLabel"), available
+                ? QStringLiteral("foot -H /usr/bin/yay -S --aur fixture-pkg") : QString{}},
+            {QStringLiteral("sourceUri"), available
+                ? QStringLiteral("https://aur.archlinux.org/packages/fixture-pkg") : QString{}},
+            {QStringLiteral("pkgbuildUrl"), available
+                ? QStringLiteral("https://aur.archlinux.org/cgit/aur.git/tree/PKGBUILD?h=fixture-pkg")
+                : QString{}},
+            {QStringLiteral("checkedAtUtc"), available
+                ? QStringLiteral("2026-12-29T10:00:00Z") : QString{}},
+            {QStringLiteral("candidateFreshness"), QStringLiteral("unknown")},
+            {QStringLiteral("executionBlockedReason"), available
+                ? QString{} : QStringLiteral("当前快照没有 AUR 候选。")},
+            {QStringLiteral("delegatedByOmarchy"), false}};
+        emit inventoryChanged();
+    }
     QVariantMap pacmanPreflight() const { return pacman_preflight_; }
     QVariantMap pacmanUpdateConfirmation() const { return pacman_update_confirmation_; }
     QVariantMap pacmanUpdateExecution() const { return pacman_update_execution_; }
@@ -2144,6 +2244,10 @@ private:
                                    {QStringLiteral("candidates"), QVariantList{}},
                                    {QStringLiteral("transactionScope"), QStringLiteral("full_system")},
                                    {QStringLiteral("executionAvailable"), false}};
+    QVariantMap aur_delegated_update_plan_;
+    QString aur_delegated_update_status_ = QStringLiteral("尚未委托 AUR helper 更新");
+    QString aur_selected_instance_id_;
+    int aur_delegated_execute_call_count_ = 0;
     QVariantMap pacman_preflight_{{QStringLiteral("state"), QStringLiteral("not_run")},
                                   {QStringLiteral("runId"), QString{}},
                                   {QStringLiteral("preflightId"), QString{}},

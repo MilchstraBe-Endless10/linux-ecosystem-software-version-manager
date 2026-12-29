@@ -4402,6 +4402,46 @@ TestCase {
                 "the custom native strip must preserve keyboard activation and model synchronization")
     }
 
+    function test_aur_delegated_plan_panel_requires_available_plan_and_delegates_to_helper() {
+        mainWindow.reducedMotion = true
+        compare(softwareModel.installAurDelegatedPlanRowForTest(), 0)
+        mainWindow.setSelected(0, true, true)
+        mainWindow.detailTabIndex = 3
+        tryVerify(() => mainWindow.selectedDetailInstance().identityManager === "pacman")
+        tryCompare(named("aurDelegatedUpdatePanel"), "visible", true)
+        tryCompare(named("detailPanel"), "opacity", 1)
+        softwareModel.setAurDelegatedUpdatePlanForTest(false)
+        tryCompare(named("aurDelegatedUpdatePlanState"), "text", "没有可用 AUR 候选")
+        const executeButton = named("executeAurDelegatedUpdateButton")
+        verify(executeButton !== null)
+        compare(executeButton.enabled, false,
+                "a blocked AUR plan must not launch a terminal helper")
+        const detailScroll = named("detailContentScroll")
+        const generateButton = named("generateAurDelegatedUpdatePlanButton")
+        verify(generateButton !== null)
+        detailScroll.contentY = Math.max(0, detailScroll.contentHeight - detailScroll.height)
+        wait(50)
+        mouseClick(generateButton)
+        compare(mainWindow.selectedDetailInstance().identityManager, "pacman",
+                "the AUR plan button click must stay on the selected pacman instance")
+        softwareModel.setAurDelegatedUpdatePlanForTest(true)
+        tryCompare(named("aurDelegatedUpdatePlanState"), "text",
+                   "可委托 helper 更新 · 需终端交互审阅")
+        tryCompare(executeButton, "enabled", true)
+        verify(named("aurDelegatedUpdatePlanCommand").text
+                   .indexOf("yay -S --aur fixture-pkg") >= 0,
+               "the panel must show the exact helper command without --noconfirm")
+        verify(named("aurDelegatedUpdatePlanCommand").text.indexOf("--noconfirm") < 0,
+               "the displayed helper command must remain interactive")
+        detailScroll.contentY = Math.max(0, detailScroll.contentHeight - detailScroll.height)
+        wait(50)
+        mouseClick(executeButton)
+        compare(softwareModel.aurDelegatedExecuteCallCount, 1)
+        verify(softwareModel.aurDelegatedUpdateStatus.indexOf("已委托 yay") >= 0)
+        tryCompare(named("aurDelegatedUpdateStatus"), "text",
+                   softwareModel.aurDelegatedUpdateStatus)
+    }
+
     function test_home_row_actions_open_existing_detail_without_querying() {
         verify(softwareModel.setRowUpdateEvidenceForTest(
                    0, "可更新", "candidate", "1.0.32"),
