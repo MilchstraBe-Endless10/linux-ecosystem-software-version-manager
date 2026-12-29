@@ -262,6 +262,14 @@ def main() -> int:
                 raise AssertionError("candidate lookup changed an installed Flatpak commit")
             print("installed app commits: unchanged across candidate queries")
 
+            run([str(executable), "update"], env)
+            installed_before = {
+                ("user", "stable"): installed_commit(env, "user", "stable"),
+                ("user", "beta"): installed_commit(env, "user", "beta"),
+                ("system", "stable"): installed_commit(env, "system", "stable"),
+            }
+            print("user stable update applied and verified; beta/system refs preserved")
+
             server.shutdown()
             thread.join(timeout=5)
             server.server_close()

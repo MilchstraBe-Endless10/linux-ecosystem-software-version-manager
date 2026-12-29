@@ -6764,7 +6764,10 @@ int runSoftwareModelBrokerE2e(QGuiApplication &application, QObject *softwareMod
                 == QString(64, QLatin1Char('a'))
             && userPlan.value(QStringLiteral("targetCommit")).toString()
                 == QString(64, QLatin1Char('b'))
-            && !userPlan.value(QStringLiteral("executionAvailable")).toBool()
+            && userPlan.value(QStringLiteral("executionAvailable")).toBool()
+            && userPlan.value(QStringLiteral("executionBlockedReason")).toString().isEmpty()
+            && userPlan.value(QStringLiteral("executionCommandLabel")).toString()
+                == QStringLiteral("flatpak update --user --noninteractive --app --arch=x86_64 --commit=bbbbbbbb org.example.Editor//stable")
             && userPlan.value(QStringLiteral("downloadSizeState")).toString()
                 == QStringLiteral("candidate_ref_observed")
             && userPlan.value(QStringLiteral("downloadSize")).toString()
@@ -6864,6 +6867,10 @@ int runSoftwareModelBrokerE2e(QGuiApplication &application, QObject *softwareMod
                 == QStringLiteral("2.1.0")
             && checkedFlatpakPlan.value(QStringLiteral("targetCommit")).toString()
                 == QString(64, QLatin1Char('f'))
+            && checkedFlatpakPlan.value(QStringLiteral("executionAvailable")).toBool()
+            && checkedFlatpakPlan.value(QStringLiteral("executionBlockedReason")).toString().isEmpty()
+            && checkedFlatpakPlan.value(QStringLiteral("executionCommandLabel")).toString()
+                == QStringLiteral("flatpak update --user --noninteractive --app --arch=x86_64 --commit=ffffffff org.example.Editor//stable")
             && checkedFlatpakPlan.value(QStringLiteral("checkedAtUtc")).toString().size() > 10
             && checkedFlatpakPlan.value(QStringLiteral("candidateFreshness")).toString()
                 == QStringLiteral("unknown")
@@ -6981,7 +6988,9 @@ int runSoftwareModelBrokerE2e(QGuiApplication &application, QObject *softwareMod
                 == QStringLiteral("unsupported_installation_scope")
             && systemPlan.value(QStringLiteral("instanceId")).toString()
                 == flatpakFixture.value(QStringLiteral("systemStableInstanceId")).toString()
-            && systemPlan.value(QStringLiteral("scope")).toString() == QStringLiteral("system"),
+            && systemPlan.value(QStringLiteral("scope")).toString() == QStringLiteral("system")
+            && !systemPlan.value(QStringLiteral("executionAvailable")).toBool()
+            && !systemPlan.value(QStringLiteral("executionBlockedReason")).toString().isEmpty(),
         QStringLiteral("same-name user/system Flatpak installations were merged or the unsupported scope was not blocked")))
         return 32;
 

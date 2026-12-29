@@ -15004,7 +15004,7 @@ ApplicationWindow {
                 visible: root.detailTabIndex === 3
                          && root.selectedDetailInstance().identityManager === "flatpak"
                 width: parent.width
-                height: root.height < 800 ? 348 : 394
+                height: root.height < 800 ? 414 : 460
                 radius: 14
                 color: (root.darkMode ? root.nightSurface : "#f7f9ffff")
                 border.color: (root.darkMode ? root.nightInset : "#d4def4")
@@ -15092,7 +15092,10 @@ ApplicationWindow {
                     LiteralText {
                         objectName: "flatpakUpdatePlanImpact"
                         width: parent.width
-                        text: "候选 ref 下载量 · %1\nruntime 声明 · %2\n应用包权限声明 · %3\n完整事务下载量、依赖及受影响项、runtime 部署变化、本机 override 与最终生效权限仍未知；计划不可执行。"
+                        text: ("候选 ref 下载量 · %1\nruntime 声明 · %2\n应用包权限声明 · %3\n完整事务下载量、依赖及受影响项、runtime 部署变化、本机 override 与最终生效权限仍未知；"
+                               + (root.flatpakPlan.executionAvailable === true
+                                  ? "执行仅针对所选用户范围应用 ref 并锁定目标 commit，完整事务影响仍未知。"
+                                  : "计划不可执行。"))
                             .arg(root.flatpakPlan.downloadSize || "未知")
                             .arg(root.flatpakPlan.runtimeAssociation || "未知")
                             .arg(root.flatpakPlan.permissionImpact || "未知")
@@ -15137,6 +15140,18 @@ ApplicationWindow {
                             onClicked: softwareModel.generateFlatpakUpdatePlanForSelectedInstance()
                         }
                     }
+                    MotionButton {
+                        objectName: "executeFlatpakUpdateButton"
+                        width: parent.width
+                        text: softwareModel.flatpakUpdateExecutionBusy
+                            ? "Flatpak 用户更新执行中…" : "执行用户范围更新（锁定 commit）"
+                        enabled: !root.visualReferenceMode && !softwareModel.scanRunning
+                                 && !softwareModel.flatpakUpdateExecutionBusy
+                                 && root.flatpakPlan.executionAvailable === true
+                                 && typeof softwareModel.executeFlatpakUpdateForSelectedInstance === "function"
+                        font.pixelSize: 9
+                        onClicked: softwareModel.executeFlatpakUpdateForSelectedInstance()
+                    }
                     LiteralText {
                         objectName: "flatpakCandidateCheckStatus"
                         width: parent.width
@@ -15149,9 +15164,21 @@ ApplicationWindow {
                         elide: Text.ElideRight
                     }
                     LiteralText {
+                        objectName: "flatpakUpdateExecutionStatus"
+                        width: parent.width
+                        text: softwareModel.flatpakUpdateExecutionStatus || "尚未执行 Flatpak 用户范围更新"
+                        color: text.indexOf("失败") >= 0 || text.indexOf("未通过") >= 0
+                            || text.indexOf("超时") >= 0 || text.indexOf("未执行") >= 0
+                            ? "#a56b12" : root.mutedInk
+                        font.pixelSize: 8
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    LiteralText {
                         objectName: "flatpakPlanNoWriteNotice"
                         width: parent.width
-                        text: "候选检查只查询所选安装实例的 remote / ref；上游时效可能未知。计划与更新执行分离。"
+                        text: "候选检查只查询所选安装实例的 remote / ref；上游时效可能未知。计划与更新执行分离；仅计划可用时执行所选用户范围应用 ref 并锁定目标 commit，系统范围不在此路径执行。"
                         color: root.mutedInk
                         font.pixelSize: 8
                         wrapMode: Text.Wrap

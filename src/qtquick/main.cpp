@@ -73,6 +73,7 @@
 #endif
 
 #include "flatpak_cli_adapter.hpp"
+#include "flatpak_update_execution.hpp"
 #include "npm_global_adapter.hpp"
 #include "npm_query_authorization_store.hpp"
 #include "pnpm_global_adapter.hpp"
@@ -1163,6 +1164,8 @@ static QVariantMap buildFlatpakUpdatePlan(const ecosystem::core::CoreSnapshot *s
         {QStringLiteral("instanceId"), instanceId},
         {QStringLiteral("manager"), QStringLiteral("flatpak")},
         {QStringLiteral("executionAvailable"), false},
+        {QStringLiteral("executionBlockedReason"), QString{}},
+        {QStringLiteral("executionCommandLabel"), QString{}},
         {QStringLiteral("planComplete"), false},
         {QStringLiteral("targetEvidenceState"), QStringLiteral("unknown")},
         {QStringLiteral("targetVersion"), QStringLiteral("未知")},
@@ -1190,6 +1193,9 @@ static QVariantMap buildFlatpakUpdatePlan(const ecosystem::core::CoreSnapshot *s
         plan.insert(QStringLiteral("stateLabel"), label);
         plan.insert(QStringLiteral("reasonCode"), code);
         plan.insert(QStringLiteral("reason"), reason);
+        plan.insert(QStringLiteral("executionAvailable"), false);
+        plan.insert(QStringLiteral("executionBlockedReason"), reason);
+        plan.insert(QStringLiteral("executionCommandLabel"), QString{});
         return plan;
     };
 
@@ -1396,7 +1402,26 @@ static QVariantMap buildFlatpakUpdatePlan(const ecosystem::core::CoreSnapshot *s
     plan.insert(QStringLiteral("permissionImpactSource"), permissionSource);
     plan.insert(QStringLiteral("affectedItems"), QStringLiteral("未知：不能证明计划只影响此应用。"));
     plan.insert(QStringLiteral("planComplete"), false);
-    plan.insert(QStringLiteral("executionAvailable"), false);
+    ecosystem::inventory::flatpak_cli::FlatpakUserUpdateRequest updateRequest;
+    updateRequest.app_id = identity.package_id;
+    updateRequest.architecture = identity.architecture;
+    updateRequest.branch = identity.branch;
+    updateRequest.remote = identity.origin;
+    updateRequest.scope = identity.scope;
+    updateRequest.install_root = identity.install_root;
+    updateRequest.current_commit = selected->installed.source_revision;
+    updateRequest.target_commit = candidate.source_evidence.metadata_revision;
+    const auto updateValidation =
+        ecosystem::inventory::flatpak_cli::validate_flatpak_user_update_request(updateRequest);
+    if (!updateValidation.valid) {
+        return block(QStringLiteral("execution_request_invalid"),
+                     QStringLiteral("更新请求不可执行"),
+                     QString::fromStdString(updateValidation.error));
+    }
+    plan.insert(QStringLiteral("executionAvailable"), true);
+    plan.insert(QStringLiteral("executionCommandLabel"),
+        QStringLiteral("flatpak update --user --noninteractive --app --arch=%1 --commit=%2 %3//%4")
+            .arg(architecture, targetCommit.left(8), appId, branch));
     return plan;
 }
 
@@ -9286,6 +9311,9 @@ class SoftwareModel final : public QAbstractListModel {
     Q_PROPERTY(bool sourceAdapterRecheckBusy READ sourceAdapterRecheckBusy NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap flatpakUpdatePlan READ flatpakUpdatePlan NOTIFY inventoryChanged)
     Q_PROPERTY(QString flatpakCandidateCheckStatus READ flatpakCandidateCheckStatus NOTIFY inventoryChanged)
+    Q_PROPERTY(bool flatpakUpdateExecutionBusy READ flatpakUpdateExecutionBusy NOTIFY inventoryChanged)
+    Q_PROPERTY(QString flatpakUpdateExecutionStatus READ flatpakUpdateExecutionStatus NOTIFY inventoryChanged)
+    Q_PROPERTY(QVariantList flatpakUpdateRecords READ flatpakUpdateRecords NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap pipxUpdatePlan READ pipxUpdatePlan NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap npmGlobalUpdatePlan READ npmGlobalUpdatePlan NOTIFY inventoryChanged)
     Q_PROPERTY(QVariantMap pacmanUpdatePlan READ pacmanUpdatePlan NOTIFY inventoryChanged)
@@ -9403,6 +9431,7 @@ public:
         loadAgentCliAutoUpdateSettings();
         loadPacmanRoutePreference();
         loadAgentCliUpdateRecords();
+        loadFlatpakUpdateRecords();
     }
 
 #ifdef COSMOS_NATIVE_ACCEPTANCE
@@ -14687,6 +14716,8 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
                 ? QStringLiteral("扫描正在刷新；该计划不代表新快照。")
                 : QStringLiteral("所选实例或 Run/Capture 身份已变化；请基于当前快照重新生成计划。"));
             current.insert(QStringLiteral("executionAvailable"), false);
+            current.insert(QStringLiteral("executionBlockedReason"), current.value(QStringLiteral("reason")));
+            current.insert(QStringLiteral("executionCommandLabel"), QString{});
             return current;
         }
         return current;
@@ -14731,6 +14762,315 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
         m_flatpakPlanRequestRevision = m_inventoryRequestRevision;
         emit inventoryChanged();
         return flatpakUpdatePlan();
+    }
+
+    bool flatpakUpdateExecutionBusy() const
+    {
+        return m_flatpakUpdateExecutionBusy;
+    }
+
+    QString flatpakUpdateExecutionStatus() const
+    {
+        return m_flatpakUpdateExecutionStatus;
+    }
+
+    QVariantList flatpakUpdateRecords() const
+    {
+        return m_flatpakUpdateRecords;
+    }
+
+    QString flatpakUpdateRecordsPath() const
+    {
+        const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        if (appData.isEmpty())
+            return {};
+        return QDir(appData).filePath(QStringLiteral("flatpak-updates.json"));
+    }
+
+    void loadFlatpakUpdateRecords()
+    {
+        const QString path = flatpakUpdateRecordsPath();
+        if (path.isEmpty())
+            return;
+        QFile file(path);
+        if (!file.exists() || !file.open(QIODevice::ReadOnly))
+            return;
+        const QJsonDocument document = QJsonDocument::fromJson(file.readAll());
+        file.close();
+        if (!document.isObject())
+            return;
+        m_flatpakUpdateRecords.clear();
+        const QJsonArray records = document.object().value(QStringLiteral("records")).toArray();
+        for (const QJsonValue &value : records) {
+            if (!value.isObject())
+                continue;
+            m_flatpakUpdateRecords.push_back(value.toObject().toVariantMap());
+            if (m_flatpakUpdateRecords.size() >= 50)
+                break;
+        }
+    }
+
+    void persistFlatpakUpdateRecords()
+    {
+        const QString path = flatpakUpdateRecordsPath();
+        if (path.isEmpty())
+            return;
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            return;
+        const QJsonDocument document(QJsonObject{
+            {QStringLiteral("version"), 1},
+            {QStringLiteral("records"), QJsonArray::fromVariantList(m_flatpakUpdateRecords)}});
+        file.write(document.toJson(QJsonDocument::Indented));
+        file.close();
+    }
+
+    Q_INVOKABLE QVariantMap executeFlatpakUpdateForSelectedInstance()
+    {
+        using namespace ecosystem::inventory::flatpak_cli;
+        const auto blocked = [this](const QString &detail) {
+            m_flatpakUpdateExecutionStatus = QStringLiteral("未执行 · %1").arg(detail);
+            emit inventoryChanged();
+            return QVariantMap{{QStringLiteral("started"), false},
+                               {QStringLiteral("detail"), detail}};
+        };
+        if (m_visualReference || m_stressTest)
+            return blocked(QStringLiteral("当前是合成视图；未执行更新。"));
+        if (m_scanRunning)
+            return blocked(QStringLiteral("扫描进行中；等待扫描完成后再执行更新。"));
+        if (m_flatpakUpdateExecutionBusy || m_flatpakUpdateProcess || m_flatpakVerifyProcess)
+            return blocked(QStringLiteral("已有 Flatpak 更新任务在运行。"));
+        if (m_selectedFlatpakPlanInstanceId.isEmpty())
+            return blocked(QStringLiteral("请先选择一个具体的 Flatpak 安装实例。"));
+        const QVariantMap plan = generateFlatpakUpdatePlanForSelectedInstance();
+        if (!plan.value(QStringLiteral("executionAvailable")).toBool()) {
+            const QString reason = plan.value(QStringLiteral("executionBlockedReason")).toString();
+            return blocked(reason.isEmpty()
+                ? plan.value(QStringLiteral("reason")).toString() : reason);
+        }
+        FlatpakUserUpdateRequest request;
+        request.app_id = plan.value(QStringLiteral("appId")).toString().toStdString();
+        request.architecture = plan.value(QStringLiteral("architecture")).toString().toStdString();
+        request.branch = plan.value(QStringLiteral("branch")).toString().toStdString();
+        request.remote = plan.value(QStringLiteral("remote")).toString().toStdString();
+        request.scope = plan.value(QStringLiteral("scope")).toString().toStdString();
+        request.install_root = plan.value(QStringLiteral("installRoot")).toString().toStdString();
+        request.current_commit = plan.value(QStringLiteral("currentCommit")).toString().toStdString();
+        request.target_commit = plan.value(QStringLiteral("targetCommit")).toString().toStdString();
+        const FlatpakUserUpdateValidation validation =
+            validate_flatpak_user_update_request(request);
+        if (!validation.valid)
+            return blocked(QString::fromStdString(validation.error));
+
+        m_flatpakUpdateActiveRequest = request;
+        m_flatpakUpdateStartedAtUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+        m_flatpakUpdateOutput.clear();
+        m_flatpakUpdateTimedOut = false;
+        m_flatpakVerifyTimedOut = false;
+        m_flatpakUpdateProcessResult = ProcessResult{};
+        m_flatpakUpdateExecutionBusy = true;
+        m_flatpakUpdateActiveRecord = QVariantMap{
+            {QStringLiteral("updateId"), QStringLiteral("flatpak-update-%1").arg(
+                QString::fromLatin1(QUuid::createUuid().toRfc4122().toHex()))},
+            {QStringLiteral("instanceId"), plan.value(QStringLiteral("instanceId"))},
+            {QStringLiteral("appId"), plan.value(QStringLiteral("appId"))},
+            {QStringLiteral("architecture"), plan.value(QStringLiteral("architecture"))},
+            {QStringLiteral("branch"), plan.value(QStringLiteral("branch"))},
+            {QStringLiteral("remote"), plan.value(QStringLiteral("remote"))},
+            {QStringLiteral("scope"), plan.value(QStringLiteral("scope"))},
+            {QStringLiteral("installRoot"), plan.value(QStringLiteral("installRoot"))},
+            {QStringLiteral("fromVersion"), plan.value(QStringLiteral("currentVersion"))},
+            {QStringLiteral("toVersion"), plan.value(QStringLiteral("targetVersion"))},
+            {QStringLiteral("fromCommit"), plan.value(QStringLiteral("currentCommit"))},
+            {QStringLiteral("targetCommit"), plan.value(QStringLiteral("targetCommit"))},
+            {QStringLiteral("command"), plan.value(QStringLiteral("executionCommandLabel"))},
+            {QStringLiteral("startedAtUtc"), m_flatpakUpdateStartedAtUtc},
+            {QStringLiteral("state"), QStringLiteral("running")},
+            {QStringLiteral("verified"), false}};
+        m_flatpakUpdateExecutionStatus =
+            QStringLiteral("正在执行 Flatpak 用户范围更新：%1 %2 → %3…")
+                .arg(plan.value(QStringLiteral("appId")).toString(),
+                     plan.value(QStringLiteral("currentVersion")).toString(),
+                     plan.value(QStringLiteral("targetVersion")).toString());
+        m_flatpakUpdateProcess = new QProcess(this);
+        m_flatpakUpdateProcess->setProgram(QStringLiteral("flatpak"));
+        m_flatpakUpdateProcess->setArguments(flatpak_user_update_arguments(request));
+        m_flatpakUpdateProcess->setProcessChannelMode(QProcess::MergedChannels);
+        QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+        environment.insert(QStringLiteral("LC_ALL"), QStringLiteral("C.UTF-8"));
+        environment.insert(QStringLiteral("NO_COLOR"), QStringLiteral("1"));
+        m_flatpakUpdateProcess->setProcessEnvironment(environment);
+        connect(m_flatpakUpdateProcess, &QProcess::readyReadStandardOutput, this, [this] {
+            if (!m_flatpakUpdateProcess)
+                return;
+            m_flatpakUpdateOutput += QString::fromUtf8(m_flatpakUpdateProcess->readAllStandardOutput());
+            if (m_flatpakUpdateOutput.size() > 64 * 1024)
+                m_flatpakUpdateOutput = m_flatpakUpdateOutput.right(32 * 1024);
+        });
+        connect(m_flatpakUpdateProcess,
+                QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+                this, [this](int exitCode, QProcess::ExitStatus status) {
+            finishFlatpakUpdateProcess(exitCode, status, false);
+        });
+        connect(m_flatpakUpdateProcess, &QProcess::errorOccurred, this,
+                [this](QProcess::ProcessError error) {
+            if (error == QProcess::FailedToStart)
+                finishFlatpakUpdateProcess(-1, QProcess::CrashExit, true);
+        });
+        m_flatpakUpdateTimeout = new QTimer(this);
+        m_flatpakUpdateTimeout->setSingleShot(true);
+        connect(m_flatpakUpdateTimeout, &QTimer::timeout, this, [this] {
+            if (m_flatpakUpdateProcess) {
+                m_flatpakUpdateTimedOut = true;
+                m_flatpakUpdateProcess->kill();
+            }
+        });
+        m_flatpakUpdateTimeout->start(300000);
+        m_flatpakUpdateProcess->start();
+        emit inventoryChanged();
+        return {{QStringLiteral("started"), true},
+                {QStringLiteral("detail"), m_flatpakUpdateExecutionStatus}};
+    }
+
+    void finishFlatpakUpdateProcess(int exitCode, QProcess::ExitStatus status,
+                                    bool failedToStart)
+    {
+        using namespace ecosystem::inventory::flatpak_cli;
+        if (!m_flatpakUpdateProcess)
+            return;
+        m_flatpakUpdateOutput += QString::fromUtf8(m_flatpakUpdateProcess->readAllStandardOutput());
+        QProcess *process = m_flatpakUpdateProcess;
+        m_flatpakUpdateProcess = nullptr;
+        process->deleteLater();
+        if (m_flatpakUpdateTimeout) {
+            m_flatpakUpdateTimeout->stop();
+            m_flatpakUpdateTimeout->deleteLater();
+            m_flatpakUpdateTimeout = nullptr;
+        }
+        ProcessResult updateResult;
+        updateResult.started = !failedToStart;
+        updateResult.executable_missing = failedToStart;
+        updateResult.timed_out = m_flatpakUpdateTimedOut;
+        updateResult.exit_code = exitCode;
+        updateResult.std_out = m_flatpakUpdateOutput;
+        m_flatpakUpdateProcessResult = updateResult;
+        if (failedToStart || m_flatpakUpdateTimedOut || status != QProcess::NormalExit
+            || exitCode != 0) {
+            finalizeFlatpakUpdate(ProcessResult{});
+            return;
+        }
+        m_flatpakVerifyTimedOut = false;
+        m_flatpakVerifyProcess = new QProcess(this);
+        m_flatpakVerifyProcess->setProgram(QStringLiteral("flatpak"));
+        m_flatpakVerifyProcess->setArguments(
+            flatpak_user_update_verify_arguments(m_flatpakUpdateActiveRequest));
+        m_flatpakVerifyProcess->setProcessChannelMode(QProcess::SeparateChannels);
+        QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+        environment.insert(QStringLiteral("LC_ALL"), QStringLiteral("C.UTF-8"));
+        environment.insert(QStringLiteral("NO_COLOR"), QStringLiteral("1"));
+        m_flatpakVerifyProcess->setProcessEnvironment(environment);
+        connect(m_flatpakVerifyProcess,
+                QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+                this, [this](int verifyExitCode, QProcess::ExitStatus verifyStatus) {
+            finishFlatpakVerifyProcess(verifyExitCode, verifyStatus, false);
+        });
+        connect(m_flatpakVerifyProcess, &QProcess::errorOccurred, this,
+                [this](QProcess::ProcessError error) {
+            if (error == QProcess::FailedToStart)
+                finishFlatpakVerifyProcess(-1, QProcess::CrashExit, true);
+        });
+        m_flatpakVerifyTimeout = new QTimer(this);
+        m_flatpakVerifyTimeout->setSingleShot(true);
+        connect(m_flatpakVerifyTimeout, &QTimer::timeout, this, [this] {
+            if (m_flatpakVerifyProcess) {
+                m_flatpakVerifyTimedOut = true;
+                m_flatpakVerifyProcess->kill();
+            }
+        });
+        m_flatpakVerifyTimeout->start(15000);
+        m_flatpakVerifyProcess->start();
+    }
+
+    void finishFlatpakVerifyProcess(int exitCode, QProcess::ExitStatus status,
+                                    bool failedToStart)
+    {
+        using namespace ecosystem::inventory::flatpak_cli;
+        if (!m_flatpakVerifyProcess)
+            return;
+        const QString verifyStdOut = QString::fromUtf8(m_flatpakVerifyProcess->readAllStandardOutput());
+        const QString verifyStdErr = QString::fromUtf8(m_flatpakVerifyProcess->readAllStandardError());
+        QProcess *process = m_flatpakVerifyProcess;
+        m_flatpakVerifyProcess = nullptr;
+        process->deleteLater();
+        if (m_flatpakVerifyTimeout) {
+            m_flatpakVerifyTimeout->stop();
+            m_flatpakVerifyTimeout->deleteLater();
+            m_flatpakVerifyTimeout = nullptr;
+        }
+        ProcessResult verifyResult;
+        verifyResult.started = !failedToStart;
+        verifyResult.executable_missing = failedToStart;
+        verifyResult.timed_out = m_flatpakVerifyTimedOut;
+        verifyResult.exit_code = exitCode;
+        verifyResult.std_out = verifyStdOut;
+        verifyResult.std_err = verifyStdErr;
+        finalizeFlatpakUpdate(verifyResult);
+    }
+
+    void finalizeFlatpakUpdate(
+        const ecosystem::inventory::flatpak_cli::ProcessResult &verifyResult)
+    {
+        using namespace ecosystem::inventory::flatpak_cli;
+        const FlatpakUserUpdateOutcome outcome = evaluate_flatpak_user_update(
+            m_flatpakUpdateActiveRequest, m_flatpakUpdateProcessResult, verifyResult);
+        const QString detail = redactSensitiveUrlsInText(
+            QString::fromStdString(outcome.detail));
+        QString outputTail = redactSensitiveUrlsInText(
+            m_flatpakUpdateOutput.trimmed().right(1200));
+        if (outcome.state == FlatpakUserUpdateState::VerificationFailed
+            && !verifyResult.std_err.trimmed().isEmpty()) {
+            if (!outputTail.isEmpty())
+                outputTail += QLatin1Char('\n');
+            outputTail += QStringLiteral("[verify] ")
+                + redactSensitiveUrlsInText(verifyResult.std_err.trimmed().right(400));
+        }
+        QVariantMap record = m_flatpakUpdateActiveRecord;
+        record.insert(QStringLiteral("state"),
+                      QString::fromStdString(flatpak_user_update_state_name(outcome.state)));
+        record.insert(QStringLiteral("detail"), detail);
+        record.insert(QStringLiteral("outputTail"), outputTail);
+        record.insert(QStringLiteral("finishedAtUtc"),
+                      QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs));
+        record.insert(QStringLiteral("verified"), outcome.verified);
+        record.insert(QStringLiteral("updateStarted"), outcome.update_started);
+        record.insert(QStringLiteral("updateExitOk"), outcome.update_exit_ok);
+        record.insert(QStringLiteral("observedCommit"),
+                      QString::fromStdString(outcome.observed_commit));
+        m_flatpakUpdateRecords.prepend(record);
+        while (m_flatpakUpdateRecords.size() > 50)
+            m_flatpakUpdateRecords.removeLast();
+        persistFlatpakUpdateRecords();
+        m_flatpakUpdateExecutionBusy = false;
+        m_flatpakUpdateActiveRecord.clear();
+        const QString appLabel = record.value(QStringLiteral("appId")).toString()
+            + QLatin1Char(' ') + record.value(QStringLiteral("branch")).toString();
+        if (outcome.state == FlatpakUserUpdateState::Succeeded) {
+            m_flatpakUpdateExecutionStatus =
+                QStringLiteral("更新完成并已回读核验：%1 已安装 commit 等于目标 commit；正在重新扫描确认清单…")
+                    .arg(appLabel);
+        } else if (outcome.state == FlatpakUserUpdateState::VerificationFailed) {
+            m_flatpakUpdateExecutionStatus =
+                QStringLiteral("更新命令已返回，但回读核验未通过：%1").arg(detail);
+        } else if (outcome.state == FlatpakUserUpdateState::TimedOut) {
+            m_flatpakUpdateExecutionStatus = QStringLiteral("更新超时并被终止：%1").arg(detail);
+        } else {
+            m_flatpakUpdateExecutionStatus = QStringLiteral("更新失败：%1").arg(detail);
+        }
+        emit inventoryChanged();
+        if (outcome.update_started) {
+            QTimer::singleShot(0, this, [this] { startLocalScan(true); });
+        }
     }
 
     QVariantMap pipxUpdatePlan() const
@@ -24117,6 +24457,20 @@ private:
     QVariantMap m_npmGlobalUpdatePlan;
     QString m_flatpakCandidateCheckStatusInstanceId;
     QString m_flatpakCandidateCheckStatus = QStringLiteral("未选择 Flatpak 安装实例");
+    QString m_flatpakUpdateExecutionStatus = QStringLiteral("尚未执行 Flatpak 用户范围更新");
+    bool m_flatpakUpdateExecutionBusy = false;
+    QVariantList m_flatpakUpdateRecords;
+    QProcess *m_flatpakUpdateProcess = nullptr;
+    QTimer *m_flatpakUpdateTimeout = nullptr;
+    QProcess *m_flatpakVerifyProcess = nullptr;
+    QTimer *m_flatpakVerifyTimeout = nullptr;
+    bool m_flatpakUpdateTimedOut = false;
+    bool m_flatpakVerifyTimedOut = false;
+    QString m_flatpakUpdateOutput;
+    QString m_flatpakUpdateStartedAtUtc;
+    QVariantMap m_flatpakUpdateActiveRecord;
+    ecosystem::inventory::flatpak_cli::FlatpakUserUpdateRequest m_flatpakUpdateActiveRequest;
+    ecosystem::inventory::flatpak_cli::ProcessResult m_flatpakUpdateProcessResult;
     QString m_pendingFlatpakCandidateCheckRunId;
     QString m_pendingFlatpakCandidateCheckInstanceId;
     QString m_pendingFlatpakCandidateCheckBaseRunId;

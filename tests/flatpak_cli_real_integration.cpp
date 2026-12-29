@@ -1,4 +1,5 @@
 #include "flatpak_cli_adapter.hpp"
+#include "flatpak_update_execution.hpp"
 #include "qt_software_list_model.hpp"
 
 #include <QCoreApplication>
@@ -43,13 +44,17 @@ int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
     if (argc != 2 || (QString::fromLocal8Bit(argv[1]) != QLatin1String("candidate")
-                      && QString::fromLocal8Bit(argv[1]) != QLatin1String("unavailable"))) {
-        std::cerr << "usage: flatpak_cli_real_integration_tests candidate|unavailable\n";
+                      && QString::fromLocal8Bit(argv[1]) != QLatin1String("unavailable")
+                      && QString::fromLocal8Bit(argv[1]) != QLatin1String("update"))) {
+        std::cerr << "usage: flatpak_cli_real_integration_tests candidate|unavailable|update\n";
         return 2;
     }
 
+    const bool expectUpdate = QString::fromLocal8Bit(argv[1])
+        == QLatin1String("update");
     const bool expectCandidate = QString::fromLocal8Bit(argv[1])
-        == QLatin1String("candidate");
+            == QLatin1String("candidate")
+        || expectUpdate;
     const QString configDirectory = qEnvironmentVariable("FLATPAK_CONFIG_DIR")
         + QStringLiteral("/installations.d");
     FlatpakCliAdapter adapter({}, 30000, 4 * 1024 * 1024, {}, configDirectory);
@@ -179,6 +184,84 @@ int main(int argc, char **argv)
                               == installedInstance->identity.install_root,
                       "candidate evidence remains bound to its installation");
             }
+        }
+    }
+
+    if (expectUpdate && userStable && userBeta && systemStable) {
+        using namespace ecosystem::inventory::flatpak_cli;
+        const UpdateCandidate *userCandidate = nullptr;
+        for (const auto &candidate : checked.candidates) {
+            if (candidate.instance_id.value == userStable->instance_id.value)
+                userCandidate = &candidate;
+        }
+        check(userCandidate != nullptr,
+              "update mode observes a candidate for the user stable ref");
+        if (userCandidate) {
+            FlatpakUserUpdateRequest request;
+            request.app_id = userStable->identity.package_id;
+            request.architecture = userStable->identity.architecture;
+            request.branch = userStable->identity.branch;
+            request.remote = userStable->identity.origin;
+            request.scope = userStable->identity.scope;
+            request.install_root = userStable->identity.install_root;
+            request.current_commit = userStable->source_revision;
+            request.target_commit = userCandidate->source_evidence.metadata_revision;
+            check(validate_flatpak_user_update_request(request).valid,
+                  "observed user candidate forms a valid update request");
+
+            FlatpakUserUpdateRequest systemRequest = request;
+            systemRequest.scope = "system";
+            int blockedRunnerCalls = 0;
+            const auto blockedOutcome = execute_flatpak_user_update(systemRequest,
+                [&](const QString &, const QStringList &, int, int) {
+                    ++blockedRunnerCalls;
+                    return ProcessResult{};
+                });
+            check(blockedOutcome.state == FlatpakUserUpdateState::Blocked
+                      && blockedRunnerCalls == 0,
+                  "system scope update request is blocked without invoking the runner");
+            FlatpakUserUpdateRequest sameCommitRequest = request;
+            sameCommitRequest.target_commit = sameCommitRequest.current_commit;
+            check(!validate_flatpak_user_update_request(sameCommitRequest).valid,
+                  "same-commit update request is rejected");
+
+            const FlatpakUserUpdateOutcome outcome =
+                execute_flatpak_user_update(request, {}, 180000, 4 * 1024 * 1024);
+            check(outcome.state == FlatpakUserUpdateState::Succeeded,
+                  "real flatpak user update succeeds");
+            check(outcome.verified && outcome.update_exit_ok && outcome.update_started,
+                  "real flatpak user update is verified by read-back");
+            check(outcome.observed_commit == request.target_commit,
+                  "read-back commit equals the locked target commit");
+            if (outcome.state != FlatpakUserUpdateState::Succeeded) {
+                std::cerr << "update outcome: "
+                          << flatpak_user_update_state_name(outcome.state)
+                          << " detail=" << outcome.detail
+                          << " tail=" << outcome.output_tail.toStdString() << '\n';
+            }
+
+            SnapshotInputs postInputs = installedInputs;
+            postInputs.capture_id = "flatpak-real-cli-ci-post-update";
+            const ScanSnapshot post = adapter.discover_instances(postInputs);
+            check(post.state == SnapshotState::complete,
+                  "post-update inventory scan is complete");
+            std::string postUserStable;
+            std::string postUserBeta;
+            std::string postSystemStable;
+            for (const auto &instance : post.instances) {
+                if (instance.identity.scope == "user" && instance.identity.branch == "stable")
+                    postUserStable = instance.source_revision;
+                else if (instance.identity.scope == "user" && instance.identity.branch == "beta")
+                    postUserBeta = instance.source_revision;
+                else if (instance.identity.scope == "system" && instance.identity.branch == "stable")
+                    postSystemStable = instance.source_revision;
+            }
+            check(postUserStable == request.target_commit,
+                  "user stable installed commit becomes the locked target commit");
+            check(postUserBeta == userBeta->source_revision,
+                  "user beta installed commit is unchanged");
+            check(postSystemStable == systemStable->source_revision,
+                  "system stable installed commit is unchanged");
         }
     }
 
