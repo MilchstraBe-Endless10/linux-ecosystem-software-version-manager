@@ -1,6 +1,6 @@
 # 开发进度记录
 
-本文件记录每一项已完成的工作、改动内容、验证证据、当前进度与下一步。每次完成任务后更新并推送到 GitHub（分支 `codex/frontend-complete-v3`，PR #23）。时间均为 Asia/Shanghai（UTC+8）。
+本文件记录每一项已完成的工作、改动内容、验证证据、当前进度与下一步。每次完成任务后更新并推送到 GitHub（PR #23 已合并到 `main`，合并提交 `b8c6b06`；后续记录推送到 `main`）。时间均为 Asia/Shanghai（UTC+8）。
 
 ## 验证边界说明（2026-12-30）
 
@@ -18,11 +18,13 @@
   4. 复测只在用户主动进行的真实系统更新窗口执行，不为此额外触发系统更新；不把该次真实更新之外的合成验证记作 P1-4 已复测。
 - **现有已覆盖范围（不等同于 P1-4 通过）**：预检投影 / 确认状态机 / 取消与 stale 检查由 `--self-test` 与核心 / QML 测试覆盖；真实 GUI 中的输入框链路仍未在真实事务中验证。
 
-## 当前进度（2026-12-30 12:20）
+## 当前进度（2026-12-30 14:26）
 
 | 阶段 | 状态 |
 |---|---|
 | R13.2 Arch 打包 / 安装 / 升级 / 卸载 / 安装后审计 | 已完成并验证（`5d57e69`） |
+| PR #23 合并到 main | 已合并（`b8c6b06`；合并前 CI `flatpak-real-cli` 在 `ae76b21` 通过；PR 标题/描述已更新为最终交付状态） |
+| 最新 main 重打包 / 包内二进制真实桌面冒烟 | 已完成本地验证（`0.1.0-1` 包已构建，包内二进制真实 Hyprland/Wayland 冒烟通过；系统 `pacman -U` 与 `audit-install.sh` 待管理员密码） |
 | PR #23 CI `flatpak-real-cli` 排障与恢复 | 已完成，CI 通过（`f9769f5`） |
 | P1-1 Flatpak 用户范围更新执行 | 已完成并验证（`59d8950`，CI 运行 52497300272 success） |
 | P1-2 AUR 委托 yay/paru 更新 | 已完成并本地验证（`838179c`；未在真机执行真实 AUR 构建安装） |
@@ -40,6 +42,26 @@
 | 暂不做 / 后续：Snap / Homebrew / Nix、源码构建自动更新、fwupd、AUR 内置构建、通用回滚 | 后续按需 |
 
 ## 完成记录
+
+### 2026-12-30 14:26 · 合并 PR #23、最新 main 重打包、包内二进制真实桌面冒烟（系统安装待管理员密码）
+
+- **合并**：PR #23 从草稿转 ready，按 `--match-head-commit ae76b21` 合并到 `main`（合并提交 `b8c6b06`）；合并前 `flatpak-real-cli` CI 通过、Capy review findings 0、mergeable clean；PR 标题/描述已更新为最终交付状态。
+- **改动文件**：本轮未改源码；更新 `docs/PROGRESS.md`。
+- **打包**：
+  - 从 `origin/main`（`b8c6b06`）导出干净归档到 `/tmp/cosmos-pkg-src`，在 `/tmp/cosmos-pkg-src/packaging` 执行 `env -u MAKEFLAGS makepkg -f --noconfirm`，退出码 0，产物 `cosmos-software-version-manager-0.1.0-1-x86_64.pkg.tar.zst`（23M，sha256 `ca1e943aaf726c115a3daf3b9455ac0edf33ac0e97689411fcf224cb97998729`）。
+  - 说明：当前宿主内存/CPU 压力较大，默认 `-O3` 编译 `main.cpp` 超过 15 分钟被工具超时中止；随后仅在 `/tmp/cosmos-pkg-src/packaging/PKGBUILD` 临时加入 `-DCOSMOS_FAST_DEV_BUILD=ON`（`main.cpp` 使用 `-O1`）完成本地打包，仓库 `packaging/PKGBUILD` 未改动，默认 Release `-O3` 仍保留。`makepkg` 输出 `WARNING: Package contains reference to $srcdir`（GUI 二进制内嵌编译期 `pacman_update_worker` 路径 `/tmp/cosmos-pkg-src/packaging/src/build/pacman-core/pacman_update_worker`），未影响包内验证。
+- **系统安装（待管理员密码）**：已通过 `request_terminal` 请求 `sudo pacman -U --noconfirm /tmp/cosmos-pkg-src/packaging/cosmos-software-version-manager-0.1.0-1-x86_64.pkg.tar.zst`，因未收到密码输入且线程等待超过 2 分钟，终端请求已取消；系统当前仍是旧包 `cosmos-software-version-manager 0.1.0-1`（Build Date 2026-12-29 16:10，二进制 sha256 `f84a414307efe38d20083abb6a1b5b300dcc55765ac9eb37259ba4b0dd81a72c`）。因此 `packaging/audit-install.sh` 尚未针对新包执行；待输入管理员密码后补做 `pacman -U` 与 33 项安装后审计。
+- **包内容验证（不依赖系统安装）**：将产物解包到 `/tmp/cosmos-pkg-root` 验证安装布局：
+  - `--version` → `cosmos_software_version_manager 0.1.0`；`packaging/cosmos --version`（`COSMOS_BIN` 指向包内二进制）→ 同上。
+  - `--self-test`（隔离 XDG + offscreen + `dbus-run-session` + `QT_LOGGING_TO_CONSOLE=1`）：退出码 0，29 项 `self-check passed`、0 项 failed（`/tmp/cosmos-staged-selftest-final.log`）。
+  - `--agent-cli status`：退出码 0，`schema=cosmos.agent-cli.v1`，`summary={total:4, unknown:4, candidates:0, unavailable:0, upToDate:0}`。
+  - 包内 QML 为新版：`AgentCliPage.qml` 含 `autoUpdatePaused` 3 处（旧系统安装 0 处）；包内二进制 sha256 `879393c5748b39a7efafc29df650c05bd5c849c63333a2140ff23cdebe25206f` 与旧系统二进制不同；包文件权限无 setuid/setgid/world-writable，无 test/fixture 产物。
+- **真实桌面冒烟（包内二进制）**：Hyprland 0.57.2 / Wayland `wayland-1`，HDMI-A-1 1920x1080，切换到空工作区 9，隔离 XDG 后启动 `/tmp/cosmos-pkg-root/usr/bin/cosmos_software_version_manager --size 1440x900 --reduced-motion`：
+  - 窗口 class `cosmos_software_version_manager`、标题「Linux 全生态软件版本管理中心」、几何 `[445,38] 1030x1030`，`visible=true mapped=true`；未出现 Hyprland ANR 对话框。
+  - 只读扫描完成：1313 pacman 包、4 npm 全局包、76 桌面入口、0 errors，用时 6733 ms；渲染器 `opengl` / `AMD Radeon RX 550 Series (radeonsi, polaris11, ACO, DRM 3.64, 7.3.11-1-omarchy)`、`software OpenGL: false`、`backdrop blur: enabled`；日志无 QML 错误/警告。
+  - 外部 `grim -g "445,38 1030x1030"` 截图 `/tmp/cosmos-desktop-smoke3/desktop-smoke.png`（566K），工作台、软件清单 1318 行与真实数据正常显示；随后关闭进程并恢复工作区 8。
+  - 观察（未修改）：带 `--capture` 的两次真实 Wayland 启动均触发 Hyprland「Application Not Responding」对话框（疑似 `QQuickWindow::grabWindow()` 抓取路径阻塞主线程）；普通启动不受影响，本轮真实桌面冒烟改用外部 `grim` 截图。
+- **未验证/阻塞**：系统 `pacman -U` 安装与 `packaging/audit-install.sh` 待管理员密码；P1-4 仍待下次真实系统更新；其余真实端到端边界不变。
 
 ### 2026-12-30 12:20 · 全量 GUI/Broker 测试收尾与真实 AI Agent CLI 更新链路验证（提交 `cc14410`）
 
