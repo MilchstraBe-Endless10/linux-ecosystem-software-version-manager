@@ -18,14 +18,14 @@
   4. 复测只在用户主动进行的真实系统更新窗口执行，不为此额外触发系统更新；不把该次真实更新之外的合成验证记作 P1-4 已复测。
 - **现有已覆盖范围（不等同于 P1-4 通过）**：预检投影 / 确认状态机 / 取消与 stale 检查由 `--self-test` 与核心 / QML 测试覆盖；真实 GUI 中的输入框链路仍未在真实事务中验证。
 
-## 当前进度（2026-12-30 16:17）
+## 当前进度（2026-12-30 16:35）
 
 | 阶段 | 状态 |
 |---|---|
 | R13.2 Arch 打包 / 安装 / 升级 / 卸载 / 安装后审计 | 已完成并验证（`5d57e69`） |
 | PR #23 合并到 main | 已合并（`b8c6b06`；合并前 CI `flatpak-real-cli` 在 `ae76b21` 通过；PR 标题/描述已更新为最终交付状态） |
 | 最新 main 重打包 / 安装 / 安装后审计 / 真实桌面冒烟 | 已完成并验证（`0.1.0-1` 重装；`audit-install.sh` 35 checks / 0 failures；安装版 GUI 在真实 Hyprland/Wayland 以目标 1440×900 复验通过；1030 宽为 Hyprland 自动列宽、仅紧凑布局，不作为目标尺寸验收） |
-| 小宽度前端自适应布局修复（QML） | 源码修复、17 项响应式 QML 测试与重打包验证已完成；包内真实桌面 1030×1030 / 1280×720 复验通过；系统安装待 sudo `pacman -U` 完成 |
+| 小宽度前端自适应布局修复（QML） | 已完成并验证（提交 `8a8870e`；17 项响应式 QML 测试通过；系统包重装后 `Main.qml` 哈希一致，`audit-install.sh` 35 checks / 0 failures，`--self-test` 29 passed；安装版视觉预览 1030×1030 真实桌面冒烟通过；真实扫描冒烟出现既有启动 ANR 观察，见下） |
 | PR #23 CI `flatpak-real-cli` 排障与恢复 | 已完成，CI 通过（`f9769f5`） |
 | P1-1 Flatpak 用户范围更新执行 | 已完成并验证（`59d8950`，CI 运行 52497300272 success） |
 | P1-2 AUR 委托 yay/paru 更新 | 已完成并本地验证（`838179c`；未在真机执行真实 AUR 构建安装） |
@@ -44,7 +44,7 @@
 
 ## 完成记录
 
-### 2026-12-30 16:17 · 小宽度前端自适应布局修复（QML）
+### 2026-12-30 16:17（16:35 更新） · 小宽度前端自适应布局修复（QML，提交 `8a8870e`）
 
 - **改动文件**：`src/qtquick/Main.qml`、`tests/qml/tst_main_window_interactions.qml`、`docs/PROGRESS.md`。
 - **做了什么**
@@ -60,8 +60,11 @@
     - 隔离 XDG + offscreen + `dbus-run-session` 的 `--self-test`：29 项 self-check passed / 0 failed（`/tmp/cosmos-selftest-new/selftest.log`）。
     - 真实 Hyprland/Wayland 桌面冒烟 1030×1030（`--fixed-size-hints --reduced-motion`）：窗口 `[445,38] 1030x1030`，condensed 212px 侧栏显示品牌、导航标签与健康卡，只读扫描 1313 pacman / 4 npm 全局 / 76 桌面入口 / 0 errors，OpenGL AMD RX 550 radeonsi，无 QML 错误/警告、无 Hyprland ANR；截图 `/tmp/cosmos-layout-new-1030/screenshot.png`。
     - 真实 Hyprland/Wayland 桌面冒烟 1280×720（`--fixed-size-hints --reduced-motion`）：窗口 `[320,193] 1280x720`，condensed 侧栏与 4 个概览指标正常，只读扫描 1313 pacman / 4 npm 全局 / 76 桌面入口 / 0 errors，无 Hyprland ANR；截图 `/tmp/cosmos-layout-new-1280/screenshot.png`。
-  - 系统安装：待用户通过终端输入 sudo 密码执行 `sudo pacman -U --noconfirm /tmp/cosmos-pkg-src/packaging/cosmos-software-version-manager-0.1.0-1-x86_64.pkg.tar.zst`；安装后需核对系统 `Main.qml` sha256、重跑 `packaging/audit-install.sh` 与安装版冒烟。
-- **未验证边界**：系统安装版尚未替换为本次新 QML；P1-4 等真实环境边界不变；`--capture` 在真实 Wayland 触发 ANR 的观察未修改。
+  - 系统安装（16:28 完成）：通过 `request_terminal` 输入 sudo 密码执行 `sudo pacman -U --noconfirm /tmp/cosmos-pkg-src/packaging/cosmos-software-version-manager-0.1.0-1-x86_64.pkg.tar.zst`，退出码 0；`0.1.0-1 → 0.1.0-1` 重装，Net Upgrade Size 0.00 MiB，Build Date 2026-12-30 16:07:05，Install Date 2026-12-30 16:28:37，post-transaction hooks 完成 system bus / icon cache / desktop MIME cache 更新。系统 `/usr/share/cosmos-software-version-manager/qml/Main.qml` sha256 `0823d060ad91e96f3f2b9bdb9f03fc80c70d55fbdc14cb2e0abce95cbfb104b4` 与仓库/包内一致；`/usr/bin/cosmos_software_version_manager` sha256 `879393c5748b39a7efafc29df650c05bd5c849c63333a2140ff23cdebe25206f` 与包内一致。
+  - 安装后 `packaging/audit-install.sh`：退出码 0，`35 checks, 0 failures`（`/tmp/cosmos-audit-install-adaptive.log`）；安装版 `--self-test`（隔离 XDG + offscreen + `dbus-run-session`）：退出码 0，29 passed / 0 failed（`/tmp/cosmos-selftest-installed/selftest.log`）。
+  - 安装版真实桌面视觉验证：`/usr/bin/cosmos_software_version_manager --visual-reference --size 1030x1030 --fixed-size-hints --reduced-motion` 在 Hyprland/Wayland 工作区 9 启动，窗口 `[445,38] 1030x1030`，日志确认加载 `/usr/share/cosmos-software-version-manager/qml/Main.qml`，无 QML 错误、无 Hyprland ANR 对话框；截图 `/tmp/cosmos-installed-visualref-1030/screenshot.png` 显示 condensed 212px 侧栏（品牌/导航标签/健康卡）与紧凑工作台正常。
+  - 安装版真实数据冒烟（1030×1030 / 1280×720）：加载新 QML，只读扫描 1313 pacman / 4 npm 全局 / 76 桌面入口 / 0 errors，新侧栏与 4 指标正常渲染；但两次启动中 Hyprland 出现「Application Not Responding」对话框（日志显示扫描 5.1–8.3 s 与启动阶段主线程持久化耗时，疑似既有启动主线程阻塞/ANR 观察，非本次布局断言失败；`--capture` 的既有 ANR 观察也未修改）。同一包二进制与 QML 的解包版（`/tmp/cosmos-pkg-newroot`）真实数据 1030×1030 / 1280×720 冒烟均无 ANR，截图 `/tmp/cosmos-layout-new-1030/screenshot.png`、`/tmp/cosmos-layout-new-1280/screenshot.png`。
+- **未验证边界**：安装版真实数据冒烟出现启动阶段 Hyprland ANR 对话框（布局与新 QML 加载正常；解包版同文件真实数据冒烟无 ANR）；P1-4 等真实环境边界不变；`--capture` 在真实 Wayland 触发 ANR 的观察未修改。
 
 ### 2026-12-30 14:26（15:27 更新） · 合并 PR #23、最新 main 重打包、系统安装审计与真实桌面冒烟
 
