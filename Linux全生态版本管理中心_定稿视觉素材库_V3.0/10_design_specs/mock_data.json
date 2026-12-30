@@ -1,0 +1,97 @@
+{
+  "simulation_only": true,
+  "figures": {
+    "software_installed": 1248,
+    "available_updates": 286,
+    "pending_tasks": 12,
+    "sources": 9,
+    "agent_cli": 86,
+    "health": "92%"
+  },
+  "catalogue": [
+    {
+      "product": "Claude Code",
+      "description": "AI Agent CLI",
+      "installed": "1.0.28",
+      "available": "1.0.32",
+      "source": "npm",
+      "instances": 3,
+      "status": "可更新",
+      "risk": "低",
+      "last_check": "2 小时前",
+      "action": "更新"
+    },
+    {
+      "product": "Cursor",
+      "description": "AI 编辑器 CLI",
+      "installed": "0.45.1",
+      "available": "0.45.1",
+      "source": "官方包",
+      "instances": 1,
+      "status": "最新",
+      "risk": "无",
+      "last_check": "1 小时前",
+      "action": "打开"
+    },
+    {
+      "product": "Node.js",
+      "description": "JavaScript 运行时",
+      "installed": "20.11.1",
+      "available": "22.3.0",
+      "source": "mise / npm",
+      "instances": 2,
+      "status": "可更新",
+      "risk": "中",
+      "last_check": "3 小时前",
+      "action": "更新"
+    },
+    {
+      "product": "Python",
+      "description": "Python 运行时",
+      "installed": "3.11.8",
+      "available": "3.12.5",
+      "source": "uv / 系统包",
+      "instances": 2,
+      "status": "可更新",
+      "risk": "低",
+      "last_check": "1 天前",
+      "action": "更新"
+    },
+    {
+      "product": "Git",
+      "description": "版本控制系统",
+      "installed": "2.43.0",
+      "available": "2.45.1",
+      "source": "系统包",
+      "instances": 1,
+      "status": "可更新",
+      "risk": "低",
+      "last_check": "4 小时前",
+      "action": "更新"
+    }
+  ],
+  "detail": {
+    "product": "Claude Code",
+    "installs": [
+      {
+        "source": "npm 全局",
+        "version": "1.0.28",
+        "available": "1.0.32",
+        "path": "~/.npm-global/bin/claude",
+        "state": "可更新"
+      },
+      {
+        "source": "mise 项目",
+        "version": "1.0.21",
+        "path": "~/projects/ai/.mise/installs/claude",
+        "state": "需手动确认"
+      },
+      {
+        "source": "官方包(手动)",
+        "version": "1.0.32",
+        "path": "/opt/claude-code/bin/claude",
+        "state": "最新"
+      }
+    ]
+  }
+}

@@ -1,0 +1,6278 @@
+{
+  "title": "Linux 全生态软件版本管理中心 · 用户确认视觉参考 · 素材索引",
+  "version": "3.0",
+  "approval": "Visual reference approved by user; derived/supplemental concepts NOT approved as independent final assets",
+  "coordinate_system": {
+    "origin": "top-left",
+    "width": 1672,
+    "height": 941,
+    "units": "px"
+  },
+  "original_file": "00_reference/approved_reference_1672x941.png",
+  "license_notice": "参考图和裁取内容含第三方标志与 AI 生成角色/场景；不代表获得第三方商标再授权。仅供本项目视觉实现，发布前核验相应权利与商标使用规范。",
+  "layer_limitation": "Flattened raster screenshot, NOT layered PSD/Figma/SVG. All exact crops retain occluded/underlaid pixels and are NOT independent transparent assets. Hidden regions, animation timelines, editable typography cannot be losslessly recovered.",
+  "entries": [
+    {
+      "id": "region_entire_canvas",
+      "group": "01_screen_regions",
+      "name_zh": "全屏像素参考",
+      "role": "component_crop",
+      "bbox_px": [
+        0,
+        0,
+        1672,
+        941
+      ],
+      "position_px": {
+        "x": 0,
+        "y": 0,
+        "width": 1672,
+        "height": 941
+      },
+      "position_ratio": {
+        "x": 0.0,
+        "y": 0.0,
+        "width": 1.0,
+        "height": 1.0
+      },
+      "asset": "01_screen_regions/region_entire_canvas.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "来自定稿截图的精确复合像素区域；不是原生独立图层。",
+      "tags": []
+    },
+    {
+      "id": "region_left_sidebar",
+      "group": "01_screen_regions",
+      "name_zh": "左侧主导航整体",
+      "role": "component_crop",
+      "bbox_px": [
+        0,
+        0,
+        259,
+        941
+      ],
+      "position_px": {
+        "x": 0,
+        "y": 0,
+        "width": 259,
+        "height": 941
+      },
+      "position_ratio": {
+        "x": 0.0,
+        "y": 0.0,
+        "width": 0.154904,
+        "height": 1.0
+      },
+      "asset": "01_screen_regions/region_left_sidebar.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "来自定稿截图的精确复合像素区域；不是原生独立图层。",
+      "tags": []
+    },
+    {
+      "id": "region_workbench_header_and_scene",
+      "group": "01_screen_regions",
+      "name_zh": "版本中枢主视觉与场景（含文字和节点）",
+      "role": "component_crop",
+      "bbox_px": [
+        257,
+        0,
+        1128,
+        628
+      ],
+      "position_px": {
+        "x": 257,
+        "y": 0,
+        "width": 871,
+        "height": 628
+      },
+      "position_ratio": {
+        "x": 0.153708,
+        "y": 0.0,
+        "width": 0.520933,
+        "height": 0.667375
+      },
+      "asset": "01_screen_regions/region_workbench_header_and_scene.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "来自定稿截图的精确复合像素区域；不是原生独立图层。",
+      "tags": []
+    },
+    {
+      "id": "region_main_right_detail",
+      "group": "01_screen_regions",
+      "name_zh": "Claude Code 详情模块",
+      "role": "component_crop",
+      "bbox_px": [
+        1128,
+        81,
+        1634,
+        621
+      ],
+      "position_px": {
+        "x": 1128,
+        "y": 81,
+        "width": 506,
+        "height": 540
+      },
+      "position_ratio": {
+        "x": 0.674641,
+        "y": 0.086079,
+        "width": 0.302632,
+        "height": 0.573858
+      },
+      "asset": "01_screen_regions/region_main_right_detail.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "来自定稿截图的精确复合像素区域；不是原生独立图层。",
+      "tags": []
+    },
+    {
+      "id": "region_software_catalogue",
+      "group": "01_screen_regions",
+      "name_zh": "底部软件清单组件",
+      "role": "component_crop",
+      "bbox_px": [
+        274,
+        627,
+        1634,
+        907
+      ],
+      "position_px": {
+        "x": 274,
+        "y": 627,
+        "width": 1360,
+        "height": 280
+      },
+      "position_ratio": {
+        "x": 0.163876,
+        "y": 0.666312,
+        "width": 0.813397,
+        "height": 0.297556
+      },
+      "asset": "01_screen_regions/region_software_catalogue.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "来自定稿截图的精确复合像素区域；不是原生独立图层。",
+      "tags": []
+    },
+    {
+      "id": "region_top_right_system_status",
+      "group": "01_screen_regions",
+      "name_zh": "顶栏状态组",
+      "role": "component_crop",
+      "bbox_px": [
+        1055,
+        3,
+        1544,
+        62
+      ],
+      "position_px": {
+        "x": 1055,
+        "y": 3,
+        "width": 489,
+        "height": 59
+      },
+      "position_ratio": {
+        "x": 0.630981,
+        "y": 0.003188,
+        "width": 0.292464,
+        "height": 0.062699
+      },
+      "asset": "01_screen_regions/region_top_right_system_status.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "来自定稿截图的精确复合像素区域；不是原生独立图层。",
+      "tags": []
+    },
+    {
+      "id": "region_sidebar_system_health",
+      "group": "01_screen_regions",
+      "name_zh": "侧栏健康卡片",
+      "role": "component_crop",
+      "bbox_px": [
+        14,
+        720,
+        259,
+        907
+      ],
+      "position_px": {
+        "x": 14,
+        "y": 720,
+        "width": 245,
+        "height": 187
+      },
+      "position_ratio": {
+        "x": 0.008373,
+        "y": 0.765143,
+        "width": 0.146531,
+        "height": 0.198725
+      },
+      "asset": "01_screen_regions/region_sidebar_system_health.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "来自定稿截图的精确复合像素区域；不是原生独立图层。",
+      "tags": []
+    },
+    {
+      "id": "background_hero_visible_composite",
+      "group": "12_backgrounds",
+      "name_zh": "主场景可见画面（包含文字与轨道，不能作为干净背景）",
+      "role": "component_crop",
+      "bbox_px": [
+        258,
+        0,
+        1128,
+        627
+      ],
+      "position_px": {
+        "x": 258,
+        "y": 0,
+        "width": 870,
+        "height": 627
+      },
+      "position_ratio": {
+        "x": 0.154306,
+        "y": 0.0,
+        "width": 0.520335,
+        "height": 0.666312
+      },
+      "asset": "12_backgrounds/background_hero_visible_composite.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "仅可见局部裁切，人物/风景受 UI 或轨道部分遮挡，不具备无损补全能力。",
+      "tags": []
+    },
+    {
+      "id": "background_left_edge_flowers",
+      "group": "12_backgrounds",
+      "name_zh": "左侧花卉山景",
+      "role": "component_crop",
+      "bbox_px": [
+        0,
+        570,
+        257,
+        719
+      ],
+      "position_px": {
+        "x": 0,
+        "y": 570,
+        "width": 257,
+        "height": 149
+      },
+      "position_ratio": {
+        "x": 0.0,
+        "y": 0.605739,
+        "width": 0.153708,
+        "height": 0.158342
+      },
+      "asset": "12_backgrounds/background_left_edge_flowers.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "仅可见局部裁切，人物/风景受 UI 或轨道部分遮挡，不具备无损补全能力。",
+      "tags": []
+    },
+    {
+      "id": "background_hero_sky_corner",
+      "group": "12_backgrounds",
+      "name_zh": "天空建筑局部",
+      "role": "component_crop",
+      "bbox_px": [
+        750,
+        0,
+        1125,
+        80
+      ],
+      "position_px": {
+        "x": 750,
+        "y": 0,
+        "width": 375,
+        "height": 80
+      },
+      "position_ratio": {
+        "x": 0.448565,
+        "y": 0.0,
+        "width": 0.224282,
+        "height": 0.085016
+      },
+      "asset": "12_backgrounds/background_hero_sky_corner.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "仅可见局部裁切，人物/风景受 UI 或轨道部分遮挡，不具备无损补全能力。",
+      "tags": []
+    },
+    {
+      "id": "background_floating_architecture_left",
+      "group": "12_backgrounds",
+      "name_zh": "左侧浮空城堡景",
+      "role": "component_crop",
+      "bbox_px": [
+        258,
+        221,
+        635,
+        518
+      ],
+      "position_px": {
+        "x": 258,
+        "y": 221,
+        "width": 377,
+        "height": 297
+      },
+      "position_ratio": {
+        "x": 0.154306,
+        "y": 0.234857,
+        "width": 0.225478,
+        "height": 0.315622
+      },
+      "asset": "12_backgrounds/background_floating_architecture_left.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "仅可见局部裁切，人物/风景受 UI 或轨道部分遮挡，不具备无损补全能力。",
+      "tags": []
+    },
+    {
+      "id": "background_waterfalls_canyon",
+      "group": "12_backgrounds",
+      "name_zh": "瀑布峡谷景",
+      "role": "component_crop",
+      "bbox_px": [
+        259,
+        251,
+        716,
+        490
+      ],
+      "position_px": {
+        "x": 259,
+        "y": 251,
+        "width": 457,
+        "height": 239
+      },
+      "position_ratio": {
+        "x": 0.154904,
+        "y": 0.266738,
+        "width": 0.273325,
+        "height": 0.253985
+      },
+      "asset": "12_backgrounds/background_waterfalls_canyon.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "仅可见局部裁切，人物/风景受 UI 或轨道部分遮挡，不具备无损补全能力。",
+      "tags": []
+    },
+    {
+      "id": "background_balcony_cat",
+      "group": "12_backgrounds",
+      "name_zh": "阳台与白猫场景（部分遮挡）",
+      "role": "component_crop",
+      "bbox_px": [
+        260,
+        490,
+        638,
+        627
+      ],
+      "position_px": {
+        "x": 260,
+        "y": 490,
+        "width": 378,
+        "height": 137
+      },
+      "position_ratio": {
+        "x": 0.155502,
+        "y": 0.520723,
+        "width": 0.226077,
+        "height": 0.14559
+      },
+      "asset": "12_backgrounds/background_balcony_cat.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "仅可见局部裁切，人物/风景受 UI 或轨道部分遮挡，不具备无损补全能力。",
+      "tags": []
+    },
+    {
+      "id": "background_right_bloom_detail",
+      "group": "12_backgrounds",
+      "name_zh": "右侧浅粉花瓣背景局部",
+      "role": "component_crop",
+      "bbox_px": [
+        1573,
+        610,
+        1672,
+        941
+      ],
+      "position_px": {
+        "x": 1573,
+        "y": 610,
+        "width": 99,
+        "height": 331
+      },
+      "position_ratio": {
+        "x": 0.940789,
+        "y": 0.648247,
+        "width": 0.059211,
+        "height": 0.351753
+      },
+      "asset": "12_backgrounds/background_right_bloom_detail.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "仅可见局部裁切，人物/风景受 UI 或轨道部分遮挡，不具备无损补全能力。",
+      "tags": []
+    },
+    {
+      "id": "background_lower_margin_wallpaper",
+      "group": "12_backgrounds",
+      "name_zh": "底部露出壁纸条带",
+      "role": "component_crop",
+      "bbox_px": [
+        265,
+        908,
+        1633,
+        941
+      ],
+      "position_px": {
+        "x": 265,
+        "y": 908,
+        "width": 1368,
+        "height": 33
+      },
+      "position_ratio": {
+        "x": 0.158493,
+        "y": 0.964931,
+        "width": 0.818182,
+        "height": 0.035069
+      },
+      "asset": "12_backgrounds/background_lower_margin_wallpaper.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "仅可见局部裁切，人物/风景受 UI 或轨道部分遮挡，不具备无损补全能力。",
+      "tags": []
+    },
+    {
+      "id": "art_heroine_visible",
+      "group": "04_hero_art",
+      "name_zh": "银发动漫角色及周围场景（有覆盖物）",
+      "role": "component_crop",
+      "bbox_px": [
+        668,
+        75,
+        1127,
+        626
+      ],
+      "position_px": {
+        "x": 668,
+        "y": 75,
+        "width": 459,
+        "height": 551
+      },
+      "position_ratio": {
+        "x": 0.399522,
+        "y": 0.079702,
+        "width": 0.274522,
+        "height": 0.585547
+      },
+      "asset": "04_hero_art/art_heroine_visible.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "精确截图裁剪；复杂人物未获得原始透明图层，不能直接作为干净透明前景。",
+      "tags": []
+    },
+    {
+      "id": "art_heroine_face_detail",
+      "group": "04_hero_art",
+      "name_zh": "少女面部与发饰局部",
+      "role": "component_crop",
+      "bbox_px": [
+        787,
+        96,
+        997,
+        310
+      ],
+      "position_px": {
+        "x": 787,
+        "y": 96,
+        "width": 210,
+        "height": 214
+      },
+      "position_ratio": {
+        "x": 0.470694,
+        "y": 0.102019,
+        "width": 0.125598,
+        "height": 0.227418
+      },
+      "asset": "04_hero_art/art_heroine_face_detail.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "精确截图裁剪；复杂人物未获得原始透明图层，不能直接作为干净透明前景。",
+      "tags": []
+    },
+    {
+      "id": "art_heroine_hair_petals",
+      "group": "04_hero_art",
+      "name_zh": "少女长发与花瓣局部",
+      "role": "component_crop",
+      "bbox_px": [
+        938,
+        120,
+        1127,
+        506
+      ],
+      "position_px": {
+        "x": 938,
+        "y": 120,
+        "width": 189,
+        "height": 386
+      },
+      "position_ratio": {
+        "x": 0.561005,
+        "y": 0.127524,
+        "width": 0.113038,
+        "height": 0.410202
+      },
+      "asset": "04_hero_art/art_heroine_hair_petals.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "精确截图裁剪；复杂人物未获得原始透明图层，不能直接作为干净透明前景。",
+      "tags": []
+    },
+    {
+      "id": "art_cat_visible",
+      "group": "04_hero_art",
+      "name_zh": "阳台白猫（部分遮挡）",
+      "role": "component_crop",
+      "bbox_px": [
+        353,
+        499,
+        512,
+        622
+      ],
+      "position_px": {
+        "x": 353,
+        "y": 499,
+        "width": 159,
+        "height": 123
+      },
+      "position_ratio": {
+        "x": 0.211124,
+        "y": 0.530287,
+        "width": 0.095096,
+        "height": 0.130712
+      },
+      "asset": "04_hero_art/art_cat_visible.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "精确截图裁剪；复杂人物未获得原始透明图层，不能直接作为干净透明前景。",
+      "tags": []
+    },
+    {
+      "id": "art_butterfly_hand",
+      "group": "04_hero_art",
+      "name_zh": "手中蝴蝶与魔法光效",
+      "role": "component_crop",
+      "bbox_px": [
+        673,
+        209,
+        793,
+        319
+      ],
+      "position_px": {
+        "x": 673,
+        "y": 209,
+        "width": 120,
+        "height": 110
+      },
+      "position_ratio": {
+        "x": 0.402512,
+        "y": 0.222104,
+        "width": 0.07177,
+        "height": 0.116897
+      },
+      "asset": "04_hero_art/art_butterfly_hand.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "精确截图裁剪；复杂人物未获得原始透明图层，不能直接作为干净透明前景。",
+      "tags": []
+    },
+    {
+      "id": "art_nearby_cherry_tree",
+      "group": "04_hero_art",
+      "name_zh": "近景樱花与粉色花瓣",
+      "role": "component_crop",
+      "bbox_px": [
+        333,
+        381,
+        488,
+        507
+      ],
+      "position_px": {
+        "x": 333,
+        "y": 381,
+        "width": 155,
+        "height": 126
+      },
+      "position_ratio": {
+        "x": 0.199163,
+        "y": 0.404888,
+        "width": 0.092703,
+        "height": 0.1339
+      },
+      "asset": "04_hero_art/art_nearby_cherry_tree.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "精确截图裁剪；复杂人物未获得原始透明图层，不能直接作为干净透明前景。",
+      "tags": []
+    },
+    {
+      "id": "art_floating_islands",
+      "group": "04_hero_art",
+      "name_zh": "远处浮岛群",
+      "role": "component_crop",
+      "bbox_px": [
+        258,
+        179,
+        668,
+        433
+      ],
+      "position_px": {
+        "x": 258,
+        "y": 179,
+        "width": 410,
+        "height": 254
+      },
+      "position_ratio": {
+        "x": 0.154306,
+        "y": 0.190223,
+        "width": 0.245215,
+        "height": 0.269926
+      },
+      "asset": "04_hero_art/art_floating_islands.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "精确截图裁剪；复杂人物未获得原始透明图层，不能直接作为干净透明前景。",
+      "tags": []
+    },
+    {
+      "id": "nav_brand_lockup",
+      "group": "02_navigation",
+      "name_zh": "品牌图标与中文名称",
+      "role": "navigation_element",
+      "bbox_px": [
+        25,
+        17,
+        223,
+        73
+      ],
+      "position_px": {
+        "x": 25,
+        "y": 17,
+        "width": 198,
+        "height": 56
+      },
+      "position_ratio": {
+        "x": 0.014952,
+        "y": 0.018066,
+        "width": 0.118421,
+        "height": 0.059511
+      },
+      "asset": "02_navigation/nav_brand_lockup.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_brand_icon",
+      "group": "02_navigation",
+      "name_zh": "品牌方块标志",
+      "role": "navigation_element",
+      "bbox_px": [
+        27,
+        22,
+        72,
+        69
+      ],
+      "position_px": {
+        "x": 27,
+        "y": 22,
+        "width": 45,
+        "height": 47
+      },
+      "position_ratio": {
+        "x": 0.016148,
+        "y": 0.023379,
+        "width": 0.026914,
+        "height": 0.049947
+      },
+      "asset": "02_navigation/nav_brand_icon.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_selected_workbench",
+      "group": "02_navigation",
+      "name_zh": "工作台激活导航条",
+      "role": "navigation_element",
+      "bbox_px": [
+        26,
+        104,
+        248,
+        163
+      ],
+      "position_px": {
+        "x": 26,
+        "y": 104,
+        "width": 222,
+        "height": 59
+      },
+      "position_ratio": {
+        "x": 0.01555,
+        "y": 0.110521,
+        "width": 0.132775,
+        "height": 0.062699
+      },
+      "asset": "02_navigation/nav_selected_workbench.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_selected_home_icon",
+      "group": "02_navigation",
+      "name_zh": "工作台首页图标",
+      "role": "navigation_element",
+      "bbox_px": [
+        45,
+        123,
+        75,
+        149
+      ],
+      "position_px": {
+        "x": 45,
+        "y": 123,
+        "width": 30,
+        "height": 26
+      },
+      "position_ratio": {
+        "x": 0.026914,
+        "y": 0.130712,
+        "width": 0.017943,
+        "height": 0.02763
+      },
+      "asset": "02_navigation/nav_selected_home_icon.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_software_list",
+      "group": "02_navigation",
+      "name_zh": "软件清单导航项",
+      "role": "navigation_element",
+      "bbox_px": [
+        38,
+        179,
+        234,
+        207
+      ],
+      "position_px": {
+        "x": 38,
+        "y": 179,
+        "width": 196,
+        "height": 28
+      },
+      "position_ratio": {
+        "x": 0.022727,
+        "y": 0.190223,
+        "width": 0.117225,
+        "height": 0.029756
+      },
+      "asset": "02_navigation/nav_software_list.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_agent_cli",
+      "group": "02_navigation",
+      "name_zh": "Agent / CLI 导航项",
+      "role": "navigation_element",
+      "bbox_px": [
+        43,
+        238,
+        234,
+        262
+      ],
+      "position_px": {
+        "x": 43,
+        "y": 238,
+        "width": 191,
+        "height": 24
+      },
+      "position_ratio": {
+        "x": 0.025718,
+        "y": 0.252922,
+        "width": 0.114234,
+        "height": 0.025505
+      },
+      "asset": "02_navigation/nav_agent_cli.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_task_queue",
+      "group": "02_navigation",
+      "name_zh": "更新任务导航项",
+      "role": "navigation_element",
+      "bbox_px": [
+        43,
+        291,
+        238,
+        319
+      ],
+      "position_px": {
+        "x": 43,
+        "y": 291,
+        "width": 195,
+        "height": 28
+      },
+      "position_ratio": {
+        "x": 0.025718,
+        "y": 0.309245,
+        "width": 0.116627,
+        "height": 0.029756
+      },
+      "asset": "02_navigation/nav_task_queue.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_sources_adapters",
+      "group": "02_navigation",
+      "name_zh": "来源与适配器导航项",
+      "role": "navigation_element",
+      "bbox_px": [
+        42,
+        347,
+        230,
+        374
+      ],
+      "position_px": {
+        "x": 42,
+        "y": 347,
+        "width": 188,
+        "height": 27
+      },
+      "position_ratio": {
+        "x": 0.02512,
+        "y": 0.368757,
+        "width": 0.11244,
+        "height": 0.028693
+      },
+      "asset": "02_navigation/nav_sources_adapters.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_system_insights",
+      "group": "02_navigation",
+      "name_zh": "系统洞察导航项",
+      "role": "navigation_element",
+      "bbox_px": [
+        41,
+        435,
+        211,
+        463
+      ],
+      "position_px": {
+        "x": 41,
+        "y": 435,
+        "width": 170,
+        "height": 28
+      },
+      "position_ratio": {
+        "x": 0.024522,
+        "y": 0.462274,
+        "width": 0.101675,
+        "height": 0.029756
+      },
+      "asset": "02_navigation/nav_system_insights.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_failure_recovery",
+      "group": "02_navigation",
+      "name_zh": "故障恢复导航项",
+      "role": "navigation_element",
+      "bbox_px": [
+        39,
+        488,
+        225,
+        514
+      ],
+      "position_px": {
+        "x": 39,
+        "y": 488,
+        "width": 186,
+        "height": 26
+      },
+      "position_ratio": {
+        "x": 0.023325,
+        "y": 0.518597,
+        "width": 0.111244,
+        "height": 0.02763
+      },
+      "asset": "02_navigation/nav_failure_recovery.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_settings",
+      "group": "02_navigation",
+      "name_zh": "设置与偏好导航项",
+      "role": "navigation_element",
+      "bbox_px": [
+        40,
+        545,
+        225,
+        570
+      ],
+      "position_px": {
+        "x": 40,
+        "y": 545,
+        "width": 185,
+        "height": 25
+      },
+      "position_ratio": {
+        "x": 0.023923,
+        "y": 0.579171,
+        "width": 0.110646,
+        "height": 0.026567
+      },
+      "asset": "02_navigation/nav_settings.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_nav_separator",
+      "group": "02_navigation",
+      "name_zh": "导航分组分隔线",
+      "role": "navigation_element",
+      "bbox_px": [
+        40,
+        403,
+        230,
+        406
+      ],
+      "position_px": {
+        "x": 40,
+        "y": 403,
+        "width": 190,
+        "height": 3
+      },
+      "position_ratio": {
+        "x": 0.023923,
+        "y": 0.428268,
+        "width": 0.113636,
+        "height": 0.003188
+      },
+      "asset": "02_navigation/nav_nav_separator.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_health_metric",
+      "group": "02_navigation",
+      "name_zh": "系统健康百分比与进度条",
+      "role": "navigation_element",
+      "bbox_px": [
+        27,
+        738,
+        241,
+        793
+      ],
+      "position_px": {
+        "x": 27,
+        "y": 738,
+        "width": 214,
+        "height": 55
+      },
+      "position_ratio": {
+        "x": 0.016148,
+        "y": 0.784272,
+        "width": 0.12799,
+        "height": 0.058448
+      },
+      "asset": "02_navigation/nav_health_metric.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_health_network",
+      "group": "02_navigation",
+      "name_zh": "网络连接状态",
+      "role": "navigation_element",
+      "bbox_px": [
+        37,
+        790,
+        229,
+        817
+      ],
+      "position_px": {
+        "x": 37,
+        "y": 790,
+        "width": 192,
+        "height": 27
+      },
+      "position_ratio": {
+        "x": 0.022129,
+        "y": 0.839532,
+        "width": 0.114833,
+        "height": 0.028693
+      },
+      "asset": "02_navigation/nav_health_network.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_health_storage",
+      "group": "02_navigation",
+      "name_zh": "存储空间状态",
+      "role": "navigation_element",
+      "bbox_px": [
+        37,
+        817,
+        229,
+        839
+      ],
+      "position_px": {
+        "x": 37,
+        "y": 817,
+        "width": 192,
+        "height": 22
+      },
+      "position_ratio": {
+        "x": 0.022129,
+        "y": 0.868225,
+        "width": 0.114833,
+        "height": 0.023379
+      },
+      "asset": "02_navigation/nav_health_storage.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_health_last_check",
+      "group": "02_navigation",
+      "name_zh": "最后检查时间",
+      "role": "navigation_element",
+      "bbox_px": [
+        37,
+        836,
+        228,
+        861
+      ],
+      "position_px": {
+        "x": 37,
+        "y": 836,
+        "width": 191,
+        "height": 25
+      },
+      "position_ratio": {
+        "x": 0.022129,
+        "y": 0.888417,
+        "width": 0.114234,
+        "height": 0.026567
+      },
+      "asset": "02_navigation/nav_health_last_check.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_icon_software_list",
+      "group": "08_icons",
+      "name_zh": "软件清单图标",
+      "role": "glyph_crop",
+      "bbox_px": [
+        45,
+        179,
+        73,
+        207
+      ],
+      "position_px": {
+        "x": 45,
+        "y": 179,
+        "width": 28,
+        "height": 28
+      },
+      "position_ratio": {
+        "x": 0.026914,
+        "y": 0.190223,
+        "width": 0.016746,
+        "height": 0.029756
+      },
+      "asset": "08_icons/nav_icon_software_list.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_icon_agent",
+      "group": "08_icons",
+      "name_zh": "AI Agent 图标",
+      "role": "glyph_crop",
+      "bbox_px": [
+        47,
+        237,
+        73,
+        264
+      ],
+      "position_px": {
+        "x": 47,
+        "y": 237,
+        "width": 26,
+        "height": 27
+      },
+      "position_ratio": {
+        "x": 0.02811,
+        "y": 0.25186,
+        "width": 0.01555,
+        "height": 0.028693
+      },
+      "asset": "08_icons/nav_icon_agent.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_icon_tasks",
+      "group": "08_icons",
+      "name_zh": "更新任务图标",
+      "role": "glyph_crop",
+      "bbox_px": [
+        45,
+        291,
+        73,
+        319
+      ],
+      "position_px": {
+        "x": 45,
+        "y": 291,
+        "width": 28,
+        "height": 28
+      },
+      "position_ratio": {
+        "x": 0.026914,
+        "y": 0.309245,
+        "width": 0.016746,
+        "height": 0.029756
+      },
+      "asset": "08_icons/nav_icon_tasks.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_icon_sources",
+      "group": "08_icons",
+      "name_zh": "来源与适配器图标",
+      "role": "glyph_crop",
+      "bbox_px": [
+        46,
+        349,
+        71,
+        371
+      ],
+      "position_px": {
+        "x": 46,
+        "y": 349,
+        "width": 25,
+        "height": 22
+      },
+      "position_ratio": {
+        "x": 0.027512,
+        "y": 0.370882,
+        "width": 0.014952,
+        "height": 0.023379
+      },
+      "asset": "08_icons/nav_icon_sources.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_icon_insights",
+      "group": "08_icons",
+      "name_zh": "洞察图标",
+      "role": "glyph_crop",
+      "bbox_px": [
+        44,
+        438,
+        74,
+        463
+      ],
+      "position_px": {
+        "x": 44,
+        "y": 438,
+        "width": 30,
+        "height": 25
+      },
+      "position_ratio": {
+        "x": 0.026316,
+        "y": 0.465462,
+        "width": 0.017943,
+        "height": 0.026567
+      },
+      "asset": "08_icons/nav_icon_insights.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_icon_recovery",
+      "group": "08_icons",
+      "name_zh": "故障恢复图标",
+      "role": "glyph_crop",
+      "bbox_px": [
+        43,
+        491,
+        74,
+        518
+      ],
+      "position_px": {
+        "x": 43,
+        "y": 491,
+        "width": 31,
+        "height": 27
+      },
+      "position_ratio": {
+        "x": 0.025718,
+        "y": 0.521785,
+        "width": 0.018541,
+        "height": 0.028693
+      },
+      "asset": "08_icons/nav_icon_recovery.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "nav_icon_settings",
+      "group": "08_icons",
+      "name_zh": "设置图标",
+      "role": "glyph_crop",
+      "bbox_px": [
+        43,
+        545,
+        75,
+        576
+      ],
+      "position_px": {
+        "x": 43,
+        "y": 545,
+        "width": 32,
+        "height": 31
+      },
+      "position_ratio": {
+        "x": 0.025718,
+        "y": 0.579171,
+        "width": 0.019139,
+        "height": 0.032944
+      },
+      "asset": "08_icons/nav_icon_settings.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "header_search_box",
+      "group": "03_header",
+      "name_zh": "全局搜索框",
+      "role": "header_or_summary",
+      "bbox_px": [
+        274,
+        14,
+        764,
+        57
+      ],
+      "position_px": {
+        "x": 274,
+        "y": 14,
+        "width": 490,
+        "height": 43
+      },
+      "position_ratio": {
+        "x": 0.163876,
+        "y": 0.014878,
+        "width": 0.293062,
+        "height": 0.045696
+      },
+      "asset": "03_header/header_search_box.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "header_search_icon",
+      "group": "03_header",
+      "name_zh": "搜索图标",
+      "role": "header_or_summary",
+      "bbox_px": [
+        287,
+        25,
+        317,
+        48
+      ],
+      "position_px": {
+        "x": 287,
+        "y": 25,
+        "width": 30,
+        "height": 23
+      },
+      "position_ratio": {
+        "x": 0.171651,
+        "y": 0.026567,
+        "width": 0.017943,
+        "height": 0.024442
+      },
+      "asset": "03_header/header_search_icon.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "header_search_shortcut",
+      "group": "03_header",
+      "name_zh": "搜索快捷键提示",
+      "role": "header_or_summary",
+      "bbox_px": [
+        691,
+        25,
+        748,
+        46
+      ],
+      "position_px": {
+        "x": 691,
+        "y": 25,
+        "width": 57,
+        "height": 21
+      },
+      "position_ratio": {
+        "x": 0.413278,
+        "y": 0.026567,
+        "width": 0.034091,
+        "height": 0.022317
+      },
+      "asset": "03_header/header_search_shortcut.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "header_system_health_top",
+      "group": "03_header",
+      "name_zh": "系统健康好状态",
+      "role": "header_or_summary",
+      "bbox_px": [
+        1081,
+        15,
+        1172,
+        49
+      ],
+      "position_px": {
+        "x": 1081,
+        "y": 15,
+        "width": 91,
+        "height": 34
+      },
+      "position_ratio": {
+        "x": 0.646531,
+        "y": 0.01594,
+        "width": 0.054426,
+        "height": 0.036132
+      },
+      "asset": "03_header/header_system_health_top.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "header_updates_top",
+      "group": "03_header",
+      "name_zh": "待更新状态",
+      "role": "header_or_summary",
+      "bbox_px": [
+        1203,
+        15,
+        1280,
+        49
+      ],
+      "position_px": {
+        "x": 1203,
+        "y": 15,
+        "width": 77,
+        "height": 34
+      },
+      "position_ratio": {
+        "x": 0.719498,
+        "y": 0.01594,
+        "width": 0.046053,
+        "height": 0.036132
+      },
+      "asset": "03_header/header_updates_top.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "header_risk_top",
+      "group": "03_header",
+      "name_zh": "风险项状态",
+      "role": "header_or_summary",
+      "bbox_px": [
+        1314,
+        15,
+        1394,
+        49
+      ],
+      "position_px": {
+        "x": 1314,
+        "y": 15,
+        "width": 80,
+        "height": 34
+      },
+      "position_ratio": {
+        "x": 0.785885,
+        "y": 0.01594,
+        "width": 0.047847,
+        "height": 0.036132
+      },
+      "asset": "03_header/header_risk_top.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "header_tasks_top",
+      "group": "03_header",
+      "name_zh": "运行中任务状态",
+      "role": "header_or_summary",
+      "bbox_px": [
+        1428,
+        15,
+        1512,
+        49
+      ],
+      "position_px": {
+        "x": 1428,
+        "y": 15,
+        "width": 84,
+        "height": 34
+      },
+      "position_ratio": {
+        "x": 0.854067,
+        "y": 0.01594,
+        "width": 0.050239,
+        "height": 0.036132
+      },
+      "asset": "03_header/header_tasks_top.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "header_avatar_orb",
+      "group": "03_header",
+      "name_zh": "右上角账户圆形按钮",
+      "role": "header_or_summary",
+      "bbox_px": [
+        1588,
+        16,
+        1636,
+        61
+      ],
+      "position_px": {
+        "x": 1588,
+        "y": 16,
+        "width": 48,
+        "height": 45
+      },
+      "position_ratio": {
+        "x": 0.949761,
+        "y": 0.017003,
+        "width": 0.028708,
+        "height": 0.047821
+      },
+      "asset": "03_header/header_avatar_orb.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "header_page_title",
+      "group": "03_header",
+      "name_zh": "版本中枢主标题",
+      "role": "header_or_summary",
+      "bbox_px": [
+        290,
+        79,
+        490,
+        127
+      ],
+      "position_px": {
+        "x": 290,
+        "y": 79,
+        "width": 200,
+        "height": 48
+      },
+      "position_ratio": {
+        "x": 0.173445,
+        "y": 0.083953,
+        "width": 0.119617,
+        "height": 0.05101
+      },
+      "asset": "03_header/header_page_title.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "header_hero_subtitle",
+      "group": "03_header",
+      "name_zh": "版本中枢说明文案",
+      "role": "header_or_summary",
+      "bbox_px": [
+        290,
+        133,
+        668,
+        157
+      ],
+      "position_px": {
+        "x": 290,
+        "y": 133,
+        "width": 378,
+        "height": 24
+      },
+      "position_ratio": {
+        "x": 0.173445,
+        "y": 0.141339,
+        "width": 0.226077,
+        "height": 0.025505
+      },
+      "asset": "03_header/header_hero_subtitle.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "header_metrics_all",
+      "group": "03_header",
+      "name_zh": "已识别软件指标",
+      "role": "header_or_summary",
+      "bbox_px": [
+        288,
+        174,
+        379,
+        222
+      ],
+      "position_px": {
+        "x": 288,
+        "y": 174,
+        "width": 91,
+        "height": 48
+      },
+      "position_ratio": {
+        "x": 0.172249,
+        "y": 0.18491,
+        "width": 0.054426,
+        "height": 0.05101
+      },
+      "asset": "03_header/header_metrics_all.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "header_metrics_updates",
+      "group": "03_header",
+      "name_zh": "可更新指标",
+      "role": "header_or_summary",
+      "bbox_px": [
+        385,
+        174,
+        479,
+        222
+      ],
+      "position_px": {
+        "x": 385,
+        "y": 174,
+        "width": 94,
+        "height": 48
+      },
+      "position_ratio": {
+        "x": 0.230263,
+        "y": 0.18491,
+        "width": 0.05622,
+        "height": 0.05101
+      },
+      "asset": "03_header/header_metrics_updates.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "header_metrics_jobs",
+      "group": "03_header",
+      "name_zh": "待处理任务指标",
+      "role": "header_or_summary",
+      "bbox_px": [
+        480,
+        174,
+        567,
+        222
+      ],
+      "position_px": {
+        "x": 480,
+        "y": 174,
+        "width": 87,
+        "height": 48
+      },
+      "position_ratio": {
+        "x": 0.287081,
+        "y": 0.18491,
+        "width": 0.052033,
+        "height": 0.05101
+      },
+      "asset": "03_header/header_metrics_jobs.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "header_metrics_sources",
+      "group": "03_header",
+      "name_zh": "来源适配器指标",
+      "role": "header_or_summary",
+      "bbox_px": [
+        567,
+        174,
+        664,
+        222
+      ],
+      "position_px": {
+        "x": 567,
+        "y": 174,
+        "width": 97,
+        "height": 48
+      },
+      "position_ratio": {
+        "x": 0.339115,
+        "y": 0.18491,
+        "width": 0.058014,
+        "height": 0.05101
+      },
+      "asset": "03_header/header_metrics_sources.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "header_hero_next",
+      "group": "03_header",
+      "name_zh": "展开或切换按钮",
+      "role": "header_or_summary",
+      "bbox_px": [
+        657,
+        172,
+        704,
+        220
+      ],
+      "position_px": {
+        "x": 657,
+        "y": 172,
+        "width": 47,
+        "height": 48
+      },
+      "position_ratio": {
+        "x": 0.392943,
+        "y": 0.182784,
+        "width": 0.02811,
+        "height": 0.05101
+      },
+      "asset": "03_header/header_hero_next.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_ai_cube",
+      "group": "05_orbital_visualization",
+      "name_zh": "中心 AI 动态方块与轨道",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        701,
+        321,
+        876,
+        473
+      ],
+      "position_px": {
+        "x": 701,
+        "y": 321,
+        "width": 175,
+        "height": 152
+      },
+      "position_ratio": {
+        "x": 0.419258,
+        "y": 0.341126,
+        "width": 0.104665,
+        "height": 0.16153
+      },
+      "asset": "05_orbital_visualization/node_ai_cube.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_cube_focus",
+      "group": "05_orbital_visualization",
+      "name_zh": "中心发光终端立方体",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        734,
+        360,
+        826,
+        457
+      ],
+      "position_px": {
+        "x": 734,
+        "y": 360,
+        "width": 92,
+        "height": 97
+      },
+      "position_ratio": {
+        "x": 0.438995,
+        "y": 0.382572,
+        "width": 0.055024,
+        "height": 0.103082
+      },
+      "asset": "05_orbital_visualization/node_cube_focus.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_pacman",
+      "group": "05_orbital_visualization",
+      "name_zh": "pacman 生态节点",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        548,
+        316,
+        709,
+        389
+      ],
+      "position_px": {
+        "x": 548,
+        "y": 316,
+        "width": 161,
+        "height": 73
+      },
+      "position_ratio": {
+        "x": 0.327751,
+        "y": 0.335813,
+        "width": 0.096292,
+        "height": 0.077577
+      },
+      "asset": "05_orbital_visualization/node_pacman.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_pacman_icon",
+      "group": "05_orbital_visualization",
+      "name_zh": "Arch 图标光圈",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        550,
+        318,
+        632,
+        389
+      ],
+      "position_px": {
+        "x": 550,
+        "y": 318,
+        "width": 82,
+        "height": 71
+      },
+      "position_ratio": {
+        "x": 0.328947,
+        "y": 0.337938,
+        "width": 0.049043,
+        "height": 0.075452
+      },
+      "asset": "05_orbital_visualization/node_pacman_icon.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_flatpak",
+      "group": "05_orbital_visualization",
+      "name_zh": "Flatpak 应用节点",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        442,
+        390,
+        611,
+        460
+      ],
+      "position_px": {
+        "x": 442,
+        "y": 390,
+        "width": 169,
+        "height": 70
+      },
+      "position_ratio": {
+        "x": 0.264354,
+        "y": 0.414453,
+        "width": 0.101077,
+        "height": 0.074389
+      },
+      "asset": "05_orbital_visualization/node_flatpak.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_flatpak_icon",
+      "group": "05_orbital_visualization",
+      "name_zh": "Flatpak 图标",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        436,
+        397,
+        511,
+        463
+      ],
+      "position_px": {
+        "x": 436,
+        "y": 397,
+        "width": 75,
+        "height": 66
+      },
+      "position_ratio": {
+        "x": 0.260766,
+        "y": 0.421892,
+        "width": 0.044856,
+        "height": 0.070138
+      },
+      "asset": "05_orbital_visualization/node_flatpak_icon.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_npm",
+      "group": "05_orbital_visualization",
+      "name_zh": "npm/pnpm/Bun 管理器节点",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        499,
+        490,
+        708,
+        565
+      ],
+      "position_px": {
+        "x": 499,
+        "y": 490,
+        "width": 209,
+        "height": 75
+      },
+      "position_ratio": {
+        "x": 0.298445,
+        "y": 0.520723,
+        "width": 0.125,
+        "height": 0.079702
+      },
+      "asset": "05_orbital_visualization/node_npm.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_npm_icon",
+      "group": "05_orbital_visualization",
+      "name_zh": "npm 图标",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        502,
+        490,
+        587,
+        572
+      ],
+      "position_px": {
+        "x": 502,
+        "y": 490,
+        "width": 85,
+        "height": 82
+      },
+      "position_ratio": {
+        "x": 0.300239,
+        "y": 0.520723,
+        "width": 0.050837,
+        "height": 0.087141
+      },
+      "asset": "05_orbital_visualization/node_npm_icon.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_python_uv",
+      "group": "05_orbital_visualization",
+      "name_zh": "uv/pipx 节点",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        707,
+        520,
+        884,
+        605
+      ],
+      "position_px": {
+        "x": 707,
+        "y": 520,
+        "width": 177,
+        "height": 85
+      },
+      "position_ratio": {
+        "x": 0.422847,
+        "y": 0.552604,
+        "width": 0.105861,
+        "height": 0.090329
+      },
+      "asset": "05_orbital_visualization/node_python_uv.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_python_icon",
+      "group": "05_orbital_visualization",
+      "name_zh": "Python 图标",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        709,
+        529,
+        779,
+        600
+      ],
+      "position_px": {
+        "x": 709,
+        "y": 529,
+        "width": 70,
+        "height": 71
+      },
+      "position_ratio": {
+        "x": 0.424043,
+        "y": 0.562168,
+        "width": 0.041866,
+        "height": 0.075452
+      },
+      "asset": "05_orbital_visualization/node_python_icon.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_mise",
+      "group": "05_orbital_visualization",
+      "name_zh": "mise 管理器节点",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        940,
+        403,
+        1089,
+        465
+      ],
+      "position_px": {
+        "x": 940,
+        "y": 403,
+        "width": 149,
+        "height": 62
+      },
+      "position_ratio": {
+        "x": 0.562201,
+        "y": 0.428268,
+        "width": 0.089115,
+        "height": 0.065887
+      },
+      "asset": "05_orbital_visualization/node_mise.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_mise_icon",
+      "group": "05_orbital_visualization",
+      "name_zh": "mise 图标",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        949,
+        403,
+        1019,
+        465
+      ],
+      "position_px": {
+        "x": 949,
+        "y": 403,
+        "width": 70,
+        "height": 62
+      },
+      "position_ratio": {
+        "x": 0.567584,
+        "y": 0.428268,
+        "width": 0.041866,
+        "height": 0.065887
+      },
+      "asset": "05_orbital_visualization/node_mise_icon.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_sys_tools",
+      "group": "05_orbital_visualization",
+      "name_zh": "系统工具节点",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        880,
+        450,
+        1086,
+        531
+      ],
+      "position_px": {
+        "x": 880,
+        "y": 450,
+        "width": 206,
+        "height": 81
+      },
+      "position_ratio": {
+        "x": 0.526316,
+        "y": 0.478215,
+        "width": 0.123206,
+        "height": 0.086079
+      },
+      "asset": "05_orbital_visualization/node_sys_tools.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_gear_icon",
+      "group": "05_orbital_visualization",
+      "name_zh": "系统工具齿轮图标",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        891,
+        457,
+        963,
+        535
+      ],
+      "position_px": {
+        "x": 891,
+        "y": 457,
+        "width": 72,
+        "height": 78
+      },
+      "position_ratio": {
+        "x": 0.532895,
+        "y": 0.485654,
+        "width": 0.043062,
+        "height": 0.082891
+      },
+      "asset": "05_orbital_visualization/node_gear_icon.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_agent_cli",
+      "group": "05_orbital_visualization",
+      "name_zh": "AI Agent / CLI 类别节点",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        867,
+        289,
+        1094,
+        371
+      ],
+      "position_px": {
+        "x": 867,
+        "y": 289,
+        "width": 227,
+        "height": 82
+      },
+      "position_ratio": {
+        "x": 0.518541,
+        "y": 0.30712,
+        "width": 0.135766,
+        "height": 0.087141
+      },
+      "asset": "05_orbital_visualization/node_agent_cli.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_agent_icon",
+      "group": "05_orbital_visualization",
+      "name_zh": "终端 Agent 圆形图标",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        869,
+        294,
+        939,
+        365
+      ],
+      "position_px": {
+        "x": 869,
+        "y": 294,
+        "width": 70,
+        "height": 71
+      },
+      "position_ratio": {
+        "x": 0.519737,
+        "y": 0.312434,
+        "width": 0.041866,
+        "height": 0.075452
+      },
+      "asset": "05_orbital_visualization/node_agent_icon.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_energy_ring_middle",
+      "group": "05_orbital_visualization",
+      "name_zh": "魔法能量环（复合区域）",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        512,
+        311,
+        1049,
+        595
+      ],
+      "position_px": {
+        "x": 512,
+        "y": 311,
+        "width": 537,
+        "height": 284
+      },
+      "position_ratio": {
+        "x": 0.30622,
+        "y": 0.330499,
+        "width": 0.321172,
+        "height": 0.301807
+      },
+      "asset": "05_orbital_visualization/node_energy_ring_middle.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_butterfly_glow",
+      "group": "05_orbital_visualization",
+      "name_zh": "蝴蝶光效",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        671,
+        204,
+        752,
+        273
+      ],
+      "position_px": {
+        "x": 671,
+        "y": 204,
+        "width": 81,
+        "height": 69
+      },
+      "position_ratio": {
+        "x": 0.401316,
+        "y": 0.216791,
+        "width": 0.048445,
+        "height": 0.073326
+      },
+      "asset": "05_orbital_visualization/node_butterfly_glow.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "node_petal_pink_upper",
+      "group": "05_orbital_visualization",
+      "name_zh": "上方粉色花瓣",
+      "role": "orbital_or_decorative_crop",
+      "bbox_px": [
+        622,
+        65,
+        673,
+        115
+      ],
+      "position_px": {
+        "x": 622,
+        "y": 65,
+        "width": 51,
+        "height": 50
+      },
+      "position_ratio": {
+        "x": 0.37201,
+        "y": 0.069075,
+        "width": 0.030502,
+        "height": 0.053135
+      },
+      "asset": "05_orbital_visualization/node_petal_pink_upper.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_full_card",
+      "group": "06_detail_panel",
+      "name_zh": "软件详情面板整体",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1127,
+        81,
+        1634,
+        619
+      ],
+      "position_px": {
+        "x": 1127,
+        "y": 81,
+        "width": 507,
+        "height": 538
+      },
+      "position_ratio": {
+        "x": 0.674043,
+        "y": 0.086079,
+        "width": 0.30323,
+        "height": 0.571732
+      },
+      "asset": "06_detail_panel/detail_full_card.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_hero_logo",
+      "group": "06_detail_panel",
+      "name_zh": "Claude Code 橙色图标",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1151,
+        110,
+        1214,
+        174
+      ],
+      "position_px": {
+        "x": 1151,
+        "y": 110,
+        "width": 63,
+        "height": 64
+      },
+      "position_ratio": {
+        "x": 0.688397,
+        "y": 0.116897,
+        "width": 0.037679,
+        "height": 0.068013
+      },
+      "asset": "06_detail_panel/detail_hero_logo.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_header_text",
+      "group": "06_detail_panel",
+      "name_zh": "软件标题、描述与标签",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1222,
+        110,
+        1464,
+        172
+      ],
+      "position_px": {
+        "x": 1222,
+        "y": 110,
+        "width": 242,
+        "height": 62
+      },
+      "position_ratio": {
+        "x": 0.730861,
+        "y": 0.116897,
+        "width": 0.144737,
+        "height": 0.065887
+      },
+      "asset": "06_detail_panel/detail_header_text.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_header_update_status",
+      "group": "06_detail_panel",
+      "name_zh": "可更新状态",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1513,
+        115,
+        1584,
+        138
+      ],
+      "position_px": {
+        "x": 1513,
+        "y": 115,
+        "width": 71,
+        "height": 23
+      },
+      "position_ratio": {
+        "x": 0.904904,
+        "y": 0.12221,
+        "width": 0.042464,
+        "height": 0.024442
+      },
+      "asset": "06_detail_panel/detail_header_update_status.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_header_overflow",
+      "group": "06_detail_panel",
+      "name_zh": "三点更多",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1588,
+        118,
+        1614,
+        141
+      ],
+      "position_px": {
+        "x": 1588,
+        "y": 118,
+        "width": 26,
+        "height": 23
+      },
+      "position_ratio": {
+        "x": 0.949761,
+        "y": 0.125399,
+        "width": 0.01555,
+        "height": 0.024442
+      },
+      "asset": "06_detail_panel/detail_header_overflow.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_tab_overview",
+      "group": "06_detail_panel",
+      "name_zh": "概览标签",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1159,
+        202,
+        1215,
+        243
+      ],
+      "position_px": {
+        "x": 1159,
+        "y": 202,
+        "width": 56,
+        "height": 41
+      },
+      "position_ratio": {
+        "x": 0.693182,
+        "y": 0.214665,
+        "width": 0.033493,
+        "height": 0.043571
+      },
+      "asset": "06_detail_panel/detail_tab_overview.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_tab_instances_active",
+      "group": "06_detail_panel",
+      "name_zh": "安装实例激活标签",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1213,
+        202,
+        1319,
+        243
+      ],
+      "position_px": {
+        "x": 1213,
+        "y": 202,
+        "width": 106,
+        "height": 41
+      },
+      "position_ratio": {
+        "x": 0.725478,
+        "y": 0.214665,
+        "width": 0.063397,
+        "height": 0.043571
+      },
+      "asset": "06_detail_panel/detail_tab_instances_active.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_tab_source",
+      "group": "06_detail_panel",
+      "name_zh": "来源与信任标签",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1327,
+        202,
+        1430,
+        243
+      ],
+      "position_px": {
+        "x": 1327,
+        "y": 202,
+        "width": 103,
+        "height": 41
+      },
+      "position_ratio": {
+        "x": 0.79366,
+        "y": 0.214665,
+        "width": 0.061603,
+        "height": 0.043571
+      },
+      "asset": "06_detail_panel/detail_tab_source.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_tab_update_plan",
+      "group": "06_detail_panel",
+      "name_zh": "更新计划标签",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1445,
+        202,
+        1522,
+        243
+      ],
+      "position_px": {
+        "x": 1445,
+        "y": 202,
+        "width": 77,
+        "height": 41
+      },
+      "position_ratio": {
+        "x": 0.864234,
+        "y": 0.214665,
+        "width": 0.046053,
+        "height": 0.043571
+      },
+      "asset": "06_detail_panel/detail_tab_update_plan.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_tab_history",
+      "group": "06_detail_panel",
+      "name_zh": "历史与诊断标签",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1526,
+        202,
+        1606,
+        243
+      ],
+      "position_px": {
+        "x": 1526,
+        "y": 202,
+        "width": 80,
+        "height": 41
+      },
+      "position_ratio": {
+        "x": 0.912679,
+        "y": 0.214665,
+        "width": 0.047847,
+        "height": 0.043571
+      },
+      "asset": "06_detail_panel/detail_tab_history.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_comparison_header",
+      "group": "06_detail_panel",
+      "name_zh": "安装实例比较标题",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1150,
+        256,
+        1353,
+        288
+      ],
+      "position_px": {
+        "x": 1150,
+        "y": 256,
+        "width": 203,
+        "height": 32
+      },
+      "position_ratio": {
+        "x": 0.687799,
+        "y": 0.272051,
+        "width": 0.121411,
+        "height": 0.034006
+      },
+      "asset": "06_detail_panel/detail_comparison_header.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_diff_chip",
+      "group": "06_detail_panel",
+      "name_zh": "差异优先按钮",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1342,
+        258,
+        1427,
+        282
+      ],
+      "position_px": {
+        "x": 1342,
+        "y": 258,
+        "width": 85,
+        "height": 24
+      },
+      "position_ratio": {
+        "x": 0.802632,
+        "y": 0.274176,
+        "width": 0.050837,
+        "height": 0.025505
+      },
+      "asset": "06_detail_panel/detail_diff_chip.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_all_matrix_chip",
+      "group": "06_detail_panel",
+      "name_zh": "完整矩阵按钮",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1424,
+        257,
+        1507,
+        283
+      ],
+      "position_px": {
+        "x": 1424,
+        "y": 257,
+        "width": 83,
+        "height": 26
+      },
+      "position_ratio": {
+        "x": 0.851675,
+        "y": 0.273114,
+        "width": 0.049641,
+        "height": 0.02763
+      },
+      "asset": "06_detail_panel/detail_all_matrix_chip.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_filter_chip",
+      "group": "06_detail_panel",
+      "name_zh": "筛选2及更多",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1515,
+        260,
+        1609,
+        285
+      ],
+      "position_px": {
+        "x": 1515,
+        "y": 260,
+        "width": 94,
+        "height": 25
+      },
+      "position_ratio": {
+        "x": 0.9061,
+        "y": 0.276302,
+        "width": 0.05622,
+        "height": 0.026567
+      },
+      "asset": "06_detail_panel/detail_filter_chip.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_instance_npm",
+      "group": "06_detail_panel",
+      "name_zh": "npm 全局实例条",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1148,
+        293,
+        1611,
+        376
+      ],
+      "position_px": {
+        "x": 1148,
+        "y": 293,
+        "width": 463,
+        "height": 83
+      },
+      "position_ratio": {
+        "x": 0.686603,
+        "y": 0.311371,
+        "width": 0.276914,
+        "height": 0.088204
+      },
+      "asset": "06_detail_panel/detail_instance_npm.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_instance_mise",
+      "group": "06_detail_panel",
+      "name_zh": "mise 项目实例条",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1148,
+        379,
+        1612,
+        459
+      ],
+      "position_px": {
+        "x": 1148,
+        "y": 379,
+        "width": 464,
+        "height": 80
+      },
+      "position_ratio": {
+        "x": 0.686603,
+        "y": 0.402763,
+        "width": 0.277512,
+        "height": 0.085016
+      },
+      "asset": "06_detail_panel/detail_instance_mise.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_instance_manual",
+      "group": "06_detail_panel",
+      "name_zh": "官方手动包实例条",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1148,
+        463,
+        1611,
+        549
+      ],
+      "position_px": {
+        "x": 1148,
+        "y": 463,
+        "width": 463,
+        "height": 86
+      },
+      "position_ratio": {
+        "x": 0.686603,
+        "y": 0.49203,
+        "width": 0.276914,
+        "height": 0.091392
+      },
+      "asset": "06_detail_panel/detail_instance_manual.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_instance_npm_icon",
+      "group": "06_detail_panel",
+      "name_zh": "npm 图标",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1173,
+        314,
+        1199,
+        340
+      ],
+      "position_px": {
+        "x": 1173,
+        "y": 314,
+        "width": 26,
+        "height": 26
+      },
+      "position_ratio": {
+        "x": 0.701555,
+        "y": 0.333688,
+        "width": 0.01555,
+        "height": 0.02763
+      },
+      "asset": "06_detail_panel/detail_instance_npm_icon.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_instance_mise_icon",
+      "group": "06_detail_panel",
+      "name_zh": "mise 图标",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1173,
+        397,
+        1198,
+        425
+      ],
+      "position_px": {
+        "x": 1173,
+        "y": 397,
+        "width": 25,
+        "height": 28
+      },
+      "position_ratio": {
+        "x": 0.701555,
+        "y": 0.421892,
+        "width": 0.014952,
+        "height": 0.029756
+      },
+      "asset": "06_detail_panel/detail_instance_mise_icon.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_instance_official_icon",
+      "group": "06_detail_panel",
+      "name_zh": "官方手动安装图标",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1171,
+        485,
+        1199,
+        513
+      ],
+      "position_px": {
+        "x": 1171,
+        "y": 485,
+        "width": 28,
+        "height": 28
+      },
+      "position_ratio": {
+        "x": 0.700359,
+        "y": 0.515409,
+        "width": 0.016746,
+        "height": 0.029756
+      },
+      "asset": "06_detail_panel/detail_instance_official_icon.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_instance_npm_versions",
+      "group": "06_detail_panel",
+      "name_zh": "npm 版本对比与路径",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1218,
+        321,
+        1475,
+        367
+      ],
+      "position_px": {
+        "x": 1218,
+        "y": 321,
+        "width": 257,
+        "height": 46
+      },
+      "position_ratio": {
+        "x": 0.728469,
+        "y": 0.341126,
+        "width": 0.153708,
+        "height": 0.048884
+      },
+      "asset": "06_detail_panel/detail_instance_npm_versions.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_instance_mise_versions",
+      "group": "06_detail_panel",
+      "name_zh": "mise 版本与路径",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1219,
+        399,
+        1475,
+        445
+      ],
+      "position_px": {
+        "x": 1219,
+        "y": 399,
+        "width": 256,
+        "height": 46
+      },
+      "position_ratio": {
+        "x": 0.729067,
+        "y": 0.424017,
+        "width": 0.15311,
+        "height": 0.048884
+      },
+      "asset": "06_detail_panel/detail_instance_mise_versions.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_instance_manual_versions",
+      "group": "06_detail_panel",
+      "name_zh": "官方包版本与路径",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1218,
+        486,
+        1469,
+        537
+      ],
+      "position_px": {
+        "x": 1218,
+        "y": 486,
+        "width": 251,
+        "height": 51
+      },
+      "position_ratio": {
+        "x": 0.728469,
+        "y": 0.516472,
+        "width": 0.15012,
+        "height": 0.054198
+      },
+      "asset": "06_detail_panel/detail_instance_manual_versions.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_toggle_project",
+      "group": "06_detail_panel",
+      "name_zh": "项目级安装开关",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1491,
+        418,
+        1542,
+        445
+      ],
+      "position_px": {
+        "x": 1491,
+        "y": 418,
+        "width": 51,
+        "height": 27
+      },
+      "position_ratio": {
+        "x": 0.891746,
+        "y": 0.444208,
+        "width": 0.030502,
+        "height": 0.028693
+      },
+      "asset": "06_detail_panel/detail_toggle_project.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_toggle_system",
+      "group": "06_detail_panel",
+      "name_zh": "系统级开关",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1493,
+        510,
+        1548,
+        538
+      ],
+      "position_px": {
+        "x": 1493,
+        "y": 510,
+        "width": 55,
+        "height": 28
+      },
+      "position_ratio": {
+        "x": 0.892943,
+        "y": 0.541977,
+        "width": 0.032895,
+        "height": 0.029756
+      },
+      "asset": "06_detail_panel/detail_toggle_system.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "detail_full_matrix_link",
+      "group": "06_detail_panel",
+      "name_zh": "查看完整比较矩阵链接",
+      "role": "detail_panel_component",
+      "bbox_px": [
+        1150,
+        555,
+        1610,
+        601
+      ],
+      "position_px": {
+        "x": 1150,
+        "y": 555,
+        "width": 460,
+        "height": 46
+      },
+      "position_ratio": {
+        "x": 0.687799,
+        "y": 0.589798,
+        "width": 0.27512,
+        "height": 0.048884
+      },
+      "asset": "06_detail_panel/detail_full_matrix_link.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "app_icon_claude_code",
+      "group": "08_icons",
+      "name_zh": "Claude Code App 图标",
+      "role": "app_logo_crop",
+      "bbox_px": [
+        1149,
+        110,
+        1215,
+        175
+      ],
+      "position_px": {
+        "x": 1149,
+        "y": 110,
+        "width": 66,
+        "height": 65
+      },
+      "position_ratio": {
+        "x": 0.687201,
+        "y": 0.116897,
+        "width": 0.039474,
+        "height": 0.069075
+      },
+      "asset": "08_icons/app_icon_claude_code.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。",
+      "tags": []
+    },
+    {
+      "id": "app_icon_npm",
+      "group": "08_icons",
+      "name_zh": "npm Logo",
+      "role": "app_logo_crop",
+      "bbox_px": [
+        1171,
+        315,
+        1199,
+        341
+      ],
+      "position_px": {
+        "x": 1171,
+        "y": 315,
+        "width": 28,
+        "height": 26
+      },
+      "position_ratio": {
+        "x": 0.700359,
+        "y": 0.33475,
+        "width": 0.016746,
+        "height": 0.02763
+      },
+      "asset": "08_icons/app_icon_npm.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。",
+      "tags": []
+    },
+    {
+      "id": "app_icon_mise",
+      "group": "08_icons",
+      "name_zh": "mise Logo",
+      "role": "app_logo_crop",
+      "bbox_px": [
+        1171,
+        396,
+        1198,
+        425
+      ],
+      "position_px": {
+        "x": 1171,
+        "y": 396,
+        "width": 27,
+        "height": 29
+      },
+      "position_ratio": {
+        "x": 0.700359,
+        "y": 0.420829,
+        "width": 0.016148,
+        "height": 0.030818
+      },
+      "asset": "08_icons/app_icon_mise.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。",
+      "tags": []
+    },
+    {
+      "id": "app_icon_official_package",
+      "group": "08_icons",
+      "name_zh": "官方包 Logo",
+      "role": "app_logo_crop",
+      "bbox_px": [
+        1170,
+        484,
+        1199,
+        514
+      ],
+      "position_px": {
+        "x": 1170,
+        "y": 484,
+        "width": 29,
+        "height": 30
+      },
+      "position_ratio": {
+        "x": 0.699761,
+        "y": 0.514346,
+        "width": 0.017344,
+        "height": 0.031881
+      },
+      "asset": "08_icons/app_icon_official_package.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。",
+      "tags": []
+    },
+    {
+      "id": "app_icon_catalog_claude",
+      "group": "08_icons",
+      "name_zh": "表格 Claude Code 图标",
+      "role": "app_logo_crop",
+      "bbox_px": [
+        350,
+        707,
+        378,
+        738
+      ],
+      "position_px": {
+        "x": 350,
+        "y": 707,
+        "width": 28,
+        "height": 31
+      },
+      "position_ratio": {
+        "x": 0.20933,
+        "y": 0.751328,
+        "width": 0.016746,
+        "height": 0.032944
+      },
+      "asset": "08_icons/app_icon_catalog_claude.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。",
+      "tags": []
+    },
+    {
+      "id": "app_icon_catalog_cursor",
+      "group": "08_icons",
+      "name_zh": "Cursor 图标",
+      "role": "app_logo_crop",
+      "bbox_px": [
+        351,
+        746,
+        378,
+        776
+      ],
+      "position_px": {
+        "x": 351,
+        "y": 746,
+        "width": 27,
+        "height": 30
+      },
+      "position_ratio": {
+        "x": 0.209928,
+        "y": 0.792774,
+        "width": 0.016148,
+        "height": 0.031881
+      },
+      "asset": "08_icons/app_icon_catalog_cursor.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。",
+      "tags": []
+    },
+    {
+      "id": "app_icon_catalog_node",
+      "group": "08_icons",
+      "name_zh": "Node.js 图标",
+      "role": "app_logo_crop",
+      "bbox_px": [
+        349,
+        780,
+        380,
+        816
+      ],
+      "position_px": {
+        "x": 349,
+        "y": 780,
+        "width": 31,
+        "height": 36
+      },
+      "position_ratio": {
+        "x": 0.208732,
+        "y": 0.828905,
+        "width": 0.018541,
+        "height": 0.038257
+      },
+      "asset": "08_icons/app_icon_catalog_node.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。",
+      "tags": []
+    },
+    {
+      "id": "app_icon_catalog_python",
+      "group": "08_icons",
+      "name_zh": "Python 图标",
+      "role": "app_logo_crop",
+      "bbox_px": [
+        349,
+        817,
+        382,
+        853
+      ],
+      "position_px": {
+        "x": 349,
+        "y": 817,
+        "width": 33,
+        "height": 36
+      },
+      "position_ratio": {
+        "x": 0.208732,
+        "y": 0.868225,
+        "width": 0.019737,
+        "height": 0.038257
+      },
+      "asset": "08_icons/app_icon_catalog_python.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。",
+      "tags": []
+    },
+    {
+      "id": "app_icon_catalog_git",
+      "group": "08_icons",
+      "name_zh": "Git 图标",
+      "role": "app_logo_crop",
+      "bbox_px": [
+        350,
+        854,
+        381,
+        892
+      ],
+      "position_px": {
+        "x": 350,
+        "y": 854,
+        "width": 31,
+        "height": 38
+      },
+      "position_ratio": {
+        "x": 0.20933,
+        "y": 0.907545,
+        "width": 0.018541,
+        "height": 0.040383
+      },
+      "asset": "08_icons/app_icon_catalog_git.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。",
+      "tags": []
+    },
+    {
+      "id": "app_icon_catalog_npm",
+      "group": "08_icons",
+      "name_zh": "表格 npm 来源小图标",
+      "role": "app_logo_crop",
+      "bbox_px": [
+        799,
+        715,
+        818,
+        734
+      ],
+      "position_px": {
+        "x": 799,
+        "y": 715,
+        "width": 19,
+        "height": 19
+      },
+      "position_ratio": {
+        "x": 0.477871,
+        "y": 0.75983,
+        "width": 0.011364,
+        "height": 0.020191
+      },
+      "asset": "08_icons/app_icon_catalog_npm.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。",
+      "tags": []
+    },
+    {
+      "id": "app_icon_catalog_mise",
+      "group": "08_icons",
+      "name_zh": "表格 mise 来源小图标",
+      "role": "app_logo_crop",
+      "bbox_px": [
+        800,
+        788,
+        818,
+        805
+      ],
+      "position_px": {
+        "x": 800,
+        "y": 788,
+        "width": 18,
+        "height": 17
+      },
+      "position_ratio": {
+        "x": 0.478469,
+        "y": 0.837407,
+        "width": 0.010766,
+        "height": 0.018066
+      },
+      "asset": "08_icons/app_icon_catalog_mise.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "忠实的截图 logo 裁切，含原有描边/背景/阴影；第三方商标的使用要遵守各品牌规范。",
+      "tags": []
+    },
+    {
+      "id": "table_surface",
+      "group": "07_data_table",
+      "name_zh": "软件清单整体",
+      "role": "catalogue_region",
+      "bbox_px": [
+        274,
+        629,
+        1636,
+        907
+      ],
+      "position_px": {
+        "x": 274,
+        "y": 629,
+        "width": 1362,
+        "height": 278
+      },
+      "position_ratio": {
+        "x": 0.163876,
+        "y": 0.668438,
+        "width": 0.814593,
+        "height": 0.29543
+      },
+      "asset": "07_data_table/table_surface.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_filter_strip",
+      "group": "07_data_table",
+      "name_zh": "顶部分类过滤条",
+      "role": "catalogue_region",
+      "bbox_px": [
+        288,
+        631,
+        1230,
+        677
+      ],
+      "position_px": {
+        "x": 288,
+        "y": 631,
+        "width": 942,
+        "height": 46
+      },
+      "position_ratio": {
+        "x": 0.172249,
+        "y": 0.670563,
+        "width": 0.563397,
+        "height": 0.048884
+      },
+      "asset": "07_data_table/table_filter_strip.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_filter_all",
+      "group": "07_data_table",
+      "name_zh": "全部软件标签",
+      "role": "catalogue_region",
+      "bbox_px": [
+        291,
+        638,
+        420,
+        669
+      ],
+      "position_px": {
+        "x": 291,
+        "y": 638,
+        "width": 129,
+        "height": 31
+      },
+      "position_ratio": {
+        "x": 0.174043,
+        "y": 0.678002,
+        "width": 0.077153,
+        "height": 0.032944
+      },
+      "asset": "07_data_table/table_filter_all.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_filter_updates",
+      "group": "07_data_table",
+      "name_zh": "可更新标签",
+      "role": "catalogue_region",
+      "bbox_px": [
+        427,
+        641,
+        546,
+        672
+      ],
+      "position_px": {
+        "x": 427,
+        "y": 641,
+        "width": 119,
+        "height": 31
+      },
+      "position_ratio": {
+        "x": 0.255383,
+        "y": 0.68119,
+        "width": 0.071172,
+        "height": 0.032944
+      },
+      "asset": "07_data_table/table_filter_updates.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_filter_agent",
+      "group": "07_data_table",
+      "name_zh": "AI Agent 标签",
+      "role": "catalogue_region",
+      "bbox_px": [
+        550,
+        641,
+        655,
+        672
+      ],
+      "position_px": {
+        "x": 550,
+        "y": 641,
+        "width": 105,
+        "height": 31
+      },
+      "position_ratio": {
+        "x": 0.328947,
+        "y": 0.68119,
+        "width": 0.062799,
+        "height": 0.032944
+      },
+      "asset": "07_data_table/table_filter_agent.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_filter_dev",
+      "group": "07_data_table",
+      "name_zh": "开发工具标签",
+      "role": "catalogue_region",
+      "bbox_px": [
+        666,
+        641,
+        782,
+        672
+      ],
+      "position_px": {
+        "x": 666,
+        "y": 641,
+        "width": 116,
+        "height": 31
+      },
+      "position_ratio": {
+        "x": 0.398325,
+        "y": 0.68119,
+        "width": 0.069378,
+        "height": 0.032944
+      },
+      "asset": "07_data_table/table_filter_dev.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_filter_runtime",
+      "group": "07_data_table",
+      "name_zh": "运行时标签",
+      "role": "catalogue_region",
+      "bbox_px": [
+        794,
+        641,
+        907,
+        672
+      ],
+      "position_px": {
+        "x": 794,
+        "y": 641,
+        "width": 113,
+        "height": 31
+      },
+      "position_ratio": {
+        "x": 0.47488,
+        "y": 0.68119,
+        "width": 0.067584,
+        "height": 0.032944
+      },
+      "asset": "07_data_table/table_filter_runtime.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_filter_sys",
+      "group": "07_data_table",
+      "name_zh": "系统工具标签",
+      "role": "catalogue_region",
+      "bbox_px": [
+        913,
+        641,
+        1045,
+        672
+      ],
+      "position_px": {
+        "x": 913,
+        "y": 641,
+        "width": 132,
+        "height": 31
+      },
+      "position_ratio": {
+        "x": 0.546053,
+        "y": 0.68119,
+        "width": 0.078947,
+        "height": 0.032944
+      },
+      "asset": "07_data_table/table_filter_sys.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_filter_desktop",
+      "group": "07_data_table",
+      "name_zh": "桌面应用标签",
+      "role": "catalogue_region",
+      "bbox_px": [
+        1054,
+        641,
+        1175,
+        672
+      ],
+      "position_px": {
+        "x": 1054,
+        "y": 641,
+        "width": 121,
+        "height": 31
+      },
+      "position_ratio": {
+        "x": 0.630383,
+        "y": 0.68119,
+        "width": 0.072368,
+        "height": 0.032944
+      },
+      "asset": "07_data_table/table_filter_desktop.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_sort_button",
+      "group": "07_data_table",
+      "name_zh": "按更新时间排序按钮",
+      "role": "catalogue_region",
+      "bbox_px": [
+        1259,
+        640,
+        1432,
+        672
+      ],
+      "position_px": {
+        "x": 1259,
+        "y": 640,
+        "width": 173,
+        "height": 32
+      },
+      "position_ratio": {
+        "x": 0.75299,
+        "y": 0.680128,
+        "width": 0.103469,
+        "height": 0.034006
+      },
+      "asset": "07_data_table/table_sort_button.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_view_list",
+      "group": "07_data_table",
+      "name_zh": "列表视图按钮",
+      "role": "catalogue_region",
+      "bbox_px": [
+        1438,
+        639,
+        1481,
+        670
+      ],
+      "position_px": {
+        "x": 1438,
+        "y": 639,
+        "width": 43,
+        "height": 31
+      },
+      "position_ratio": {
+        "x": 0.860048,
+        "y": 0.679065,
+        "width": 0.025718,
+        "height": 0.032944
+      },
+      "asset": "07_data_table/table_view_list.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_view_grid",
+      "group": "07_data_table",
+      "name_zh": "网格视图按钮",
+      "role": "catalogue_region",
+      "bbox_px": [
+        1480,
+        640,
+        1518,
+        672
+      ],
+      "position_px": {
+        "x": 1480,
+        "y": 640,
+        "width": 38,
+        "height": 32
+      },
+      "position_ratio": {
+        "x": 0.885167,
+        "y": 0.680128,
+        "width": 0.022727,
+        "height": 0.034006
+      },
+      "asset": "07_data_table/table_view_grid.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_column_settings",
+      "group": "07_data_table",
+      "name_zh": "列设置按钮",
+      "role": "catalogue_region",
+      "bbox_px": [
+        1520,
+        640,
+        1636,
+        675
+      ],
+      "position_px": {
+        "x": 1520,
+        "y": 640,
+        "width": 116,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.909091,
+        "y": 0.680128,
+        "width": 0.069378,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/table_column_settings.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_header_row",
+      "group": "07_data_table",
+      "name_zh": "表格列标题",
+      "role": "catalogue_region",
+      "bbox_px": [
+        288,
+        679,
+        1621,
+        708
+      ],
+      "position_px": {
+        "x": 288,
+        "y": 679,
+        "width": 1333,
+        "height": 29
+      },
+      "position_ratio": {
+        "x": 0.172249,
+        "y": 0.721573,
+        "width": 0.797249,
+        "height": 0.030818
+      },
+      "asset": "07_data_table/table_header_row.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_select_all",
+      "group": "07_data_table",
+      "name_zh": "全选复选框",
+      "role": "catalogue_region",
+      "bbox_px": [
+        307,
+        681,
+        329,
+        704
+      ],
+      "position_px": {
+        "x": 307,
+        "y": 681,
+        "width": 22,
+        "height": 23
+      },
+      "position_ratio": {
+        "x": 0.183612,
+        "y": 0.723698,
+        "width": 0.013158,
+        "height": 0.024442
+      },
+      "asset": "07_data_table/table_select_all.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_row_claude",
+      "group": "07_data_table",
+      "name_zh": "Claude Code 软件行",
+      "role": "catalogue_region",
+      "bbox_px": [
+        292,
+        705,
+        1610,
+        744
+      ],
+      "position_px": {
+        "x": 292,
+        "y": 705,
+        "width": 1318,
+        "height": 39
+      },
+      "position_ratio": {
+        "x": 0.174641,
+        "y": 0.749203,
+        "width": 0.788278,
+        "height": 0.041445
+      },
+      "asset": "07_data_table/table_row_claude.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_row_cursor",
+      "group": "07_data_table",
+      "name_zh": "Cursor 软件行",
+      "role": "catalogue_region",
+      "bbox_px": [
+        292,
+        745,
+        1610,
+        780
+      ],
+      "position_px": {
+        "x": 292,
+        "y": 745,
+        "width": 1318,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.174641,
+        "y": 0.791711,
+        "width": 0.788278,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/table_row_cursor.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_row_node",
+      "group": "07_data_table",
+      "name_zh": "Node.js 软件行",
+      "role": "catalogue_region",
+      "bbox_px": [
+        292,
+        783,
+        1610,
+        820
+      ],
+      "position_px": {
+        "x": 292,
+        "y": 783,
+        "width": 1318,
+        "height": 37
+      },
+      "position_ratio": {
+        "x": 0.174641,
+        "y": 0.832094,
+        "width": 0.788278,
+        "height": 0.03932
+      },
+      "asset": "07_data_table/table_row_node.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_row_python",
+      "group": "07_data_table",
+      "name_zh": "Python 软件行",
+      "role": "catalogue_region",
+      "bbox_px": [
+        292,
+        822,
+        1610,
+        853
+      ],
+      "position_px": {
+        "x": 292,
+        "y": 822,
+        "width": 1318,
+        "height": 31
+      },
+      "position_ratio": {
+        "x": 0.174641,
+        "y": 0.873539,
+        "width": 0.788278,
+        "height": 0.032944
+      },
+      "asset": "07_data_table/table_row_python.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "table_row_git",
+      "group": "07_data_table",
+      "name_zh": "Git 软件行",
+      "role": "catalogue_region",
+      "bbox_px": [
+        292,
+        857,
+        1610,
+        892
+      ],
+      "position_px": {
+        "x": 292,
+        "y": 857,
+        "width": 1318,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.174641,
+        "y": 0.910733,
+        "width": 0.788278,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/table_row_git.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "cell_claude_select",
+      "group": "07_data_table",
+      "name_zh": "Claude Code / select",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        302,
+        706,
+        336,
+        744
+      ],
+      "position_px": {
+        "x": 302,
+        "y": 706,
+        "width": 34,
+        "height": 38
+      },
+      "position_ratio": {
+        "x": 0.180622,
+        "y": 0.750266,
+        "width": 0.020335,
+        "height": 0.040383
+      },
+      "asset": "07_data_table/cell_claude_select.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_claude_name",
+      "group": "07_data_table",
+      "name_zh": "Claude Code / name",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        346,
+        706,
+        544,
+        744
+      ],
+      "position_px": {
+        "x": 346,
+        "y": 706,
+        "width": 198,
+        "height": 38
+      },
+      "position_ratio": {
+        "x": 0.206938,
+        "y": 0.750266,
+        "width": 0.118421,
+        "height": 0.040383
+      },
+      "asset": "07_data_table/cell_claude_name.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_claude_installed",
+      "group": "07_data_table",
+      "name_zh": "Claude Code / installed",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        550,
+        706,
+        661,
+        744
+      ],
+      "position_px": {
+        "x": 550,
+        "y": 706,
+        "width": 111,
+        "height": 38
+      },
+      "position_ratio": {
+        "x": 0.328947,
+        "y": 0.750266,
+        "width": 0.066388,
+        "height": 0.040383
+      },
+      "asset": "07_data_table/cell_claude_installed.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_claude_available",
+      "group": "07_data_table",
+      "name_zh": "Claude Code / available",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        664,
+        706,
+        790,
+        744
+      ],
+      "position_px": {
+        "x": 664,
+        "y": 706,
+        "width": 126,
+        "height": 38
+      },
+      "position_ratio": {
+        "x": 0.397129,
+        "y": 0.750266,
+        "width": 0.075359,
+        "height": 0.040383
+      },
+      "asset": "07_data_table/cell_claude_available.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_claude_source",
+      "group": "07_data_table",
+      "name_zh": "Claude Code / source",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        798,
+        706,
+        902,
+        744
+      ],
+      "position_px": {
+        "x": 798,
+        "y": 706,
+        "width": 104,
+        "height": 38
+      },
+      "position_ratio": {
+        "x": 0.477273,
+        "y": 0.750266,
+        "width": 0.062201,
+        "height": 0.040383
+      },
+      "asset": "07_data_table/cell_claude_source.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_claude_instances",
+      "group": "07_data_table",
+      "name_zh": "Claude Code / instances",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        906,
+        706,
+        1059,
+        744
+      ],
+      "position_px": {
+        "x": 906,
+        "y": 706,
+        "width": 153,
+        "height": 38
+      },
+      "position_ratio": {
+        "x": 0.541866,
+        "y": 0.750266,
+        "width": 0.091507,
+        "height": 0.040383
+      },
+      "asset": "07_data_table/cell_claude_instances.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_claude_status",
+      "group": "07_data_table",
+      "name_zh": "Claude Code / status",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1063,
+        706,
+        1208,
+        744
+      ],
+      "position_px": {
+        "x": 1063,
+        "y": 706,
+        "width": 145,
+        "height": 38
+      },
+      "position_ratio": {
+        "x": 0.635766,
+        "y": 0.750266,
+        "width": 0.086722,
+        "height": 0.040383
+      },
+      "asset": "07_data_table/cell_claude_status.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_claude_risk",
+      "group": "07_data_table",
+      "name_zh": "Claude Code / risk",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1215,
+        706,
+        1318,
+        744
+      ],
+      "position_px": {
+        "x": 1215,
+        "y": 706,
+        "width": 103,
+        "height": 38
+      },
+      "position_ratio": {
+        "x": 0.726675,
+        "y": 0.750266,
+        "width": 0.061603,
+        "height": 0.040383
+      },
+      "asset": "07_data_table/cell_claude_risk.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_claude_last_checked",
+      "group": "07_data_table",
+      "name_zh": "Claude Code / last_checked",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1327,
+        706,
+        1460,
+        744
+      ],
+      "position_px": {
+        "x": 1327,
+        "y": 706,
+        "width": 133,
+        "height": 38
+      },
+      "position_ratio": {
+        "x": 0.79366,
+        "y": 0.750266,
+        "width": 0.079545,
+        "height": 0.040383
+      },
+      "asset": "07_data_table/cell_claude_last_checked.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_claude_actions",
+      "group": "07_data_table",
+      "name_zh": "Claude Code / actions",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1463,
+        706,
+        1618,
+        744
+      ],
+      "position_px": {
+        "x": 1463,
+        "y": 706,
+        "width": 155,
+        "height": 38
+      },
+      "position_ratio": {
+        "x": 0.875,
+        "y": 0.750266,
+        "width": 0.092703,
+        "height": 0.040383
+      },
+      "asset": "07_data_table/cell_claude_actions.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "claude_primary_button",
+      "group": "07_data_table",
+      "name_zh": "Claude Code / primary_button",
+      "role": "button_crop",
+      "bbox_px": [
+        1466,
+        710,
+        1546,
+        741
+      ],
+      "position_px": {
+        "x": 1466,
+        "y": 710,
+        "width": 80,
+        "height": 31
+      },
+      "position_ratio": {
+        "x": 0.876794,
+        "y": 0.754516,
+        "width": 0.047847,
+        "height": 0.032944
+      },
+      "asset": "07_data_table/claude_primary_button.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "",
+      "tags": []
+    },
+    {
+      "id": "claude_more_button",
+      "group": "07_data_table",
+      "name_zh": "Claude Code / more_button",
+      "role": "button_crop",
+      "bbox_px": [
+        1556,
+        710,
+        1610,
+        741
+      ],
+      "position_px": {
+        "x": 1556,
+        "y": 710,
+        "width": 54,
+        "height": 31
+      },
+      "position_ratio": {
+        "x": 0.930622,
+        "y": 0.754516,
+        "width": 0.032297,
+        "height": 0.032944
+      },
+      "asset": "07_data_table/claude_more_button.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "",
+      "tags": []
+    },
+    {
+      "id": "cell_cursor_select",
+      "group": "07_data_table",
+      "name_zh": "Cursor / select",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        302,
+        744,
+        336,
+        779
+      ],
+      "position_px": {
+        "x": 302,
+        "y": 744,
+        "width": 34,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.180622,
+        "y": 0.790648,
+        "width": 0.020335,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_cursor_select.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_cursor_name",
+      "group": "07_data_table",
+      "name_zh": "Cursor / name",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        346,
+        744,
+        544,
+        779
+      ],
+      "position_px": {
+        "x": 346,
+        "y": 744,
+        "width": 198,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.206938,
+        "y": 0.790648,
+        "width": 0.118421,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_cursor_name.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_cursor_installed",
+      "group": "07_data_table",
+      "name_zh": "Cursor / installed",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        550,
+        744,
+        661,
+        779
+      ],
+      "position_px": {
+        "x": 550,
+        "y": 744,
+        "width": 111,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.328947,
+        "y": 0.790648,
+        "width": 0.066388,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_cursor_installed.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_cursor_available",
+      "group": "07_data_table",
+      "name_zh": "Cursor / available",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        664,
+        744,
+        790,
+        779
+      ],
+      "position_px": {
+        "x": 664,
+        "y": 744,
+        "width": 126,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.397129,
+        "y": 0.790648,
+        "width": 0.075359,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_cursor_available.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_cursor_source",
+      "group": "07_data_table",
+      "name_zh": "Cursor / source",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        798,
+        744,
+        902,
+        779
+      ],
+      "position_px": {
+        "x": 798,
+        "y": 744,
+        "width": 104,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.477273,
+        "y": 0.790648,
+        "width": 0.062201,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_cursor_source.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_cursor_instances",
+      "group": "07_data_table",
+      "name_zh": "Cursor / instances",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        906,
+        744,
+        1059,
+        779
+      ],
+      "position_px": {
+        "x": 906,
+        "y": 744,
+        "width": 153,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.541866,
+        "y": 0.790648,
+        "width": 0.091507,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_cursor_instances.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_cursor_status",
+      "group": "07_data_table",
+      "name_zh": "Cursor / status",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1063,
+        744,
+        1208,
+        779
+      ],
+      "position_px": {
+        "x": 1063,
+        "y": 744,
+        "width": 145,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.635766,
+        "y": 0.790648,
+        "width": 0.086722,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_cursor_status.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_cursor_risk",
+      "group": "07_data_table",
+      "name_zh": "Cursor / risk",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1215,
+        744,
+        1318,
+        779
+      ],
+      "position_px": {
+        "x": 1215,
+        "y": 744,
+        "width": 103,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.726675,
+        "y": 0.790648,
+        "width": 0.061603,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_cursor_risk.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_cursor_last_checked",
+      "group": "07_data_table",
+      "name_zh": "Cursor / last_checked",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1327,
+        744,
+        1460,
+        779
+      ],
+      "position_px": {
+        "x": 1327,
+        "y": 744,
+        "width": 133,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.79366,
+        "y": 0.790648,
+        "width": 0.079545,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_cursor_last_checked.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_cursor_actions",
+      "group": "07_data_table",
+      "name_zh": "Cursor / actions",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1463,
+        744,
+        1618,
+        779
+      ],
+      "position_px": {
+        "x": 1463,
+        "y": 744,
+        "width": 155,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.875,
+        "y": 0.790648,
+        "width": 0.092703,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_cursor_actions.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cursor_primary_button",
+      "group": "07_data_table",
+      "name_zh": "Cursor / primary_button",
+      "role": "button_crop",
+      "bbox_px": [
+        1466,
+        748,
+        1546,
+        776
+      ],
+      "position_px": {
+        "x": 1466,
+        "y": 748,
+        "width": 80,
+        "height": 28
+      },
+      "position_ratio": {
+        "x": 0.876794,
+        "y": 0.794899,
+        "width": 0.047847,
+        "height": 0.029756
+      },
+      "asset": "07_data_table/cursor_primary_button.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "",
+      "tags": []
+    },
+    {
+      "id": "cursor_more_button",
+      "group": "07_data_table",
+      "name_zh": "Cursor / more_button",
+      "role": "button_crop",
+      "bbox_px": [
+        1556,
+        748,
+        1610,
+        776
+      ],
+      "position_px": {
+        "x": 1556,
+        "y": 748,
+        "width": 54,
+        "height": 28
+      },
+      "position_ratio": {
+        "x": 0.930622,
+        "y": 0.794899,
+        "width": 0.032297,
+        "height": 0.029756
+      },
+      "asset": "07_data_table/cursor_more_button.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "",
+      "tags": []
+    },
+    {
+      "id": "cell_node_select",
+      "group": "07_data_table",
+      "name_zh": "Node.js / select",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        302,
+        781,
+        336,
+        818
+      ],
+      "position_px": {
+        "x": 302,
+        "y": 781,
+        "width": 34,
+        "height": 37
+      },
+      "position_ratio": {
+        "x": 0.180622,
+        "y": 0.829968,
+        "width": 0.020335,
+        "height": 0.03932
+      },
+      "asset": "07_data_table/cell_node_select.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_node_name",
+      "group": "07_data_table",
+      "name_zh": "Node.js / name",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        346,
+        781,
+        544,
+        818
+      ],
+      "position_px": {
+        "x": 346,
+        "y": 781,
+        "width": 198,
+        "height": 37
+      },
+      "position_ratio": {
+        "x": 0.206938,
+        "y": 0.829968,
+        "width": 0.118421,
+        "height": 0.03932
+      },
+      "asset": "07_data_table/cell_node_name.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_node_installed",
+      "group": "07_data_table",
+      "name_zh": "Node.js / installed",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        550,
+        781,
+        661,
+        818
+      ],
+      "position_px": {
+        "x": 550,
+        "y": 781,
+        "width": 111,
+        "height": 37
+      },
+      "position_ratio": {
+        "x": 0.328947,
+        "y": 0.829968,
+        "width": 0.066388,
+        "height": 0.03932
+      },
+      "asset": "07_data_table/cell_node_installed.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_node_available",
+      "group": "07_data_table",
+      "name_zh": "Node.js / available",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        664,
+        781,
+        790,
+        818
+      ],
+      "position_px": {
+        "x": 664,
+        "y": 781,
+        "width": 126,
+        "height": 37
+      },
+      "position_ratio": {
+        "x": 0.397129,
+        "y": 0.829968,
+        "width": 0.075359,
+        "height": 0.03932
+      },
+      "asset": "07_data_table/cell_node_available.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_node_source",
+      "group": "07_data_table",
+      "name_zh": "Node.js / source",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        798,
+        781,
+        902,
+        818
+      ],
+      "position_px": {
+        "x": 798,
+        "y": 781,
+        "width": 104,
+        "height": 37
+      },
+      "position_ratio": {
+        "x": 0.477273,
+        "y": 0.829968,
+        "width": 0.062201,
+        "height": 0.03932
+      },
+      "asset": "07_data_table/cell_node_source.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_node_instances",
+      "group": "07_data_table",
+      "name_zh": "Node.js / instances",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        906,
+        781,
+        1059,
+        818
+      ],
+      "position_px": {
+        "x": 906,
+        "y": 781,
+        "width": 153,
+        "height": 37
+      },
+      "position_ratio": {
+        "x": 0.541866,
+        "y": 0.829968,
+        "width": 0.091507,
+        "height": 0.03932
+      },
+      "asset": "07_data_table/cell_node_instances.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_node_status",
+      "group": "07_data_table",
+      "name_zh": "Node.js / status",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1063,
+        781,
+        1208,
+        818
+      ],
+      "position_px": {
+        "x": 1063,
+        "y": 781,
+        "width": 145,
+        "height": 37
+      },
+      "position_ratio": {
+        "x": 0.635766,
+        "y": 0.829968,
+        "width": 0.086722,
+        "height": 0.03932
+      },
+      "asset": "07_data_table/cell_node_status.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_node_risk",
+      "group": "07_data_table",
+      "name_zh": "Node.js / risk",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1215,
+        781,
+        1318,
+        818
+      ],
+      "position_px": {
+        "x": 1215,
+        "y": 781,
+        "width": 103,
+        "height": 37
+      },
+      "position_ratio": {
+        "x": 0.726675,
+        "y": 0.829968,
+        "width": 0.061603,
+        "height": 0.03932
+      },
+      "asset": "07_data_table/cell_node_risk.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_node_last_checked",
+      "group": "07_data_table",
+      "name_zh": "Node.js / last_checked",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1327,
+        781,
+        1460,
+        818
+      ],
+      "position_px": {
+        "x": 1327,
+        "y": 781,
+        "width": 133,
+        "height": 37
+      },
+      "position_ratio": {
+        "x": 0.79366,
+        "y": 0.829968,
+        "width": 0.079545,
+        "height": 0.03932
+      },
+      "asset": "07_data_table/cell_node_last_checked.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_node_actions",
+      "group": "07_data_table",
+      "name_zh": "Node.js / actions",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1463,
+        781,
+        1618,
+        818
+      ],
+      "position_px": {
+        "x": 1463,
+        "y": 781,
+        "width": 155,
+        "height": 37
+      },
+      "position_ratio": {
+        "x": 0.875,
+        "y": 0.829968,
+        "width": 0.092703,
+        "height": 0.03932
+      },
+      "asset": "07_data_table/cell_node_actions.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "node_primary_button",
+      "group": "07_data_table",
+      "name_zh": "Node.js / primary_button",
+      "role": "button_crop",
+      "bbox_px": [
+        1466,
+        785,
+        1546,
+        815
+      ],
+      "position_px": {
+        "x": 1466,
+        "y": 785,
+        "width": 80,
+        "height": 30
+      },
+      "position_ratio": {
+        "x": 0.876794,
+        "y": 0.834219,
+        "width": 0.047847,
+        "height": 0.031881
+      },
+      "asset": "07_data_table/node_primary_button.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "",
+      "tags": []
+    },
+    {
+      "id": "node_more_button",
+      "group": "07_data_table",
+      "name_zh": "Node.js / more_button",
+      "role": "button_crop",
+      "bbox_px": [
+        1556,
+        785,
+        1610,
+        815
+      ],
+      "position_px": {
+        "x": 1556,
+        "y": 785,
+        "width": 54,
+        "height": 30
+      },
+      "position_ratio": {
+        "x": 0.930622,
+        "y": 0.834219,
+        "width": 0.032297,
+        "height": 0.031881
+      },
+      "asset": "07_data_table/node_more_button.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "",
+      "tags": []
+    },
+    {
+      "id": "cell_python_select",
+      "group": "07_data_table",
+      "name_zh": "Python / select",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        302,
+        819,
+        336,
+        855
+      ],
+      "position_px": {
+        "x": 302,
+        "y": 819,
+        "width": 34,
+        "height": 36
+      },
+      "position_ratio": {
+        "x": 0.180622,
+        "y": 0.870351,
+        "width": 0.020335,
+        "height": 0.038257
+      },
+      "asset": "07_data_table/cell_python_select.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_python_name",
+      "group": "07_data_table",
+      "name_zh": "Python / name",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        346,
+        819,
+        544,
+        855
+      ],
+      "position_px": {
+        "x": 346,
+        "y": 819,
+        "width": 198,
+        "height": 36
+      },
+      "position_ratio": {
+        "x": 0.206938,
+        "y": 0.870351,
+        "width": 0.118421,
+        "height": 0.038257
+      },
+      "asset": "07_data_table/cell_python_name.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_python_installed",
+      "group": "07_data_table",
+      "name_zh": "Python / installed",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        550,
+        819,
+        661,
+        855
+      ],
+      "position_px": {
+        "x": 550,
+        "y": 819,
+        "width": 111,
+        "height": 36
+      },
+      "position_ratio": {
+        "x": 0.328947,
+        "y": 0.870351,
+        "width": 0.066388,
+        "height": 0.038257
+      },
+      "asset": "07_data_table/cell_python_installed.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_python_available",
+      "group": "07_data_table",
+      "name_zh": "Python / available",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        664,
+        819,
+        790,
+        855
+      ],
+      "position_px": {
+        "x": 664,
+        "y": 819,
+        "width": 126,
+        "height": 36
+      },
+      "position_ratio": {
+        "x": 0.397129,
+        "y": 0.870351,
+        "width": 0.075359,
+        "height": 0.038257
+      },
+      "asset": "07_data_table/cell_python_available.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_python_source",
+      "group": "07_data_table",
+      "name_zh": "Python / source",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        798,
+        819,
+        902,
+        855
+      ],
+      "position_px": {
+        "x": 798,
+        "y": 819,
+        "width": 104,
+        "height": 36
+      },
+      "position_ratio": {
+        "x": 0.477273,
+        "y": 0.870351,
+        "width": 0.062201,
+        "height": 0.038257
+      },
+      "asset": "07_data_table/cell_python_source.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_python_instances",
+      "group": "07_data_table",
+      "name_zh": "Python / instances",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        906,
+        819,
+        1059,
+        855
+      ],
+      "position_px": {
+        "x": 906,
+        "y": 819,
+        "width": 153,
+        "height": 36
+      },
+      "position_ratio": {
+        "x": 0.541866,
+        "y": 0.870351,
+        "width": 0.091507,
+        "height": 0.038257
+      },
+      "asset": "07_data_table/cell_python_instances.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_python_status",
+      "group": "07_data_table",
+      "name_zh": "Python / status",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1063,
+        819,
+        1208,
+        855
+      ],
+      "position_px": {
+        "x": 1063,
+        "y": 819,
+        "width": 145,
+        "height": 36
+      },
+      "position_ratio": {
+        "x": 0.635766,
+        "y": 0.870351,
+        "width": 0.086722,
+        "height": 0.038257
+      },
+      "asset": "07_data_table/cell_python_status.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_python_risk",
+      "group": "07_data_table",
+      "name_zh": "Python / risk",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1215,
+        819,
+        1318,
+        855
+      ],
+      "position_px": {
+        "x": 1215,
+        "y": 819,
+        "width": 103,
+        "height": 36
+      },
+      "position_ratio": {
+        "x": 0.726675,
+        "y": 0.870351,
+        "width": 0.061603,
+        "height": 0.038257
+      },
+      "asset": "07_data_table/cell_python_risk.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_python_last_checked",
+      "group": "07_data_table",
+      "name_zh": "Python / last_checked",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1327,
+        819,
+        1460,
+        855
+      ],
+      "position_px": {
+        "x": 1327,
+        "y": 819,
+        "width": 133,
+        "height": 36
+      },
+      "position_ratio": {
+        "x": 0.79366,
+        "y": 0.870351,
+        "width": 0.079545,
+        "height": 0.038257
+      },
+      "asset": "07_data_table/cell_python_last_checked.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_python_actions",
+      "group": "07_data_table",
+      "name_zh": "Python / actions",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1463,
+        819,
+        1618,
+        855
+      ],
+      "position_px": {
+        "x": 1463,
+        "y": 819,
+        "width": 155,
+        "height": 36
+      },
+      "position_ratio": {
+        "x": 0.875,
+        "y": 0.870351,
+        "width": 0.092703,
+        "height": 0.038257
+      },
+      "asset": "07_data_table/cell_python_actions.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "python_primary_button",
+      "group": "07_data_table",
+      "name_zh": "Python / primary_button",
+      "role": "button_crop",
+      "bbox_px": [
+        1466,
+        823,
+        1546,
+        852
+      ],
+      "position_px": {
+        "x": 1466,
+        "y": 823,
+        "width": 80,
+        "height": 29
+      },
+      "position_ratio": {
+        "x": 0.876794,
+        "y": 0.874601,
+        "width": 0.047847,
+        "height": 0.030818
+      },
+      "asset": "07_data_table/python_primary_button.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "",
+      "tags": []
+    },
+    {
+      "id": "python_more_button",
+      "group": "07_data_table",
+      "name_zh": "Python / more_button",
+      "role": "button_crop",
+      "bbox_px": [
+        1556,
+        823,
+        1610,
+        852
+      ],
+      "position_px": {
+        "x": 1556,
+        "y": 823,
+        "width": 54,
+        "height": 29
+      },
+      "position_ratio": {
+        "x": 0.930622,
+        "y": 0.874601,
+        "width": 0.032297,
+        "height": 0.030818
+      },
+      "asset": "07_data_table/python_more_button.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "",
+      "tags": []
+    },
+    {
+      "id": "cell_git_select",
+      "group": "07_data_table",
+      "name_zh": "Git / select",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        302,
+        857,
+        336,
+        892
+      ],
+      "position_px": {
+        "x": 302,
+        "y": 857,
+        "width": 34,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.180622,
+        "y": 0.910733,
+        "width": 0.020335,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_git_select.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_git_name",
+      "group": "07_data_table",
+      "name_zh": "Git / name",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        346,
+        857,
+        544,
+        892
+      ],
+      "position_px": {
+        "x": 346,
+        "y": 857,
+        "width": 198,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.206938,
+        "y": 0.910733,
+        "width": 0.118421,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_git_name.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_git_installed",
+      "group": "07_data_table",
+      "name_zh": "Git / installed",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        550,
+        857,
+        661,
+        892
+      ],
+      "position_px": {
+        "x": 550,
+        "y": 857,
+        "width": 111,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.328947,
+        "y": 0.910733,
+        "width": 0.066388,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_git_installed.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_git_available",
+      "group": "07_data_table",
+      "name_zh": "Git / available",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        664,
+        857,
+        790,
+        892
+      ],
+      "position_px": {
+        "x": 664,
+        "y": 857,
+        "width": 126,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.397129,
+        "y": 0.910733,
+        "width": 0.075359,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_git_available.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_git_source",
+      "group": "07_data_table",
+      "name_zh": "Git / source",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        798,
+        857,
+        902,
+        892
+      ],
+      "position_px": {
+        "x": 798,
+        "y": 857,
+        "width": 104,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.477273,
+        "y": 0.910733,
+        "width": 0.062201,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_git_source.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_git_instances",
+      "group": "07_data_table",
+      "name_zh": "Git / instances",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        906,
+        857,
+        1059,
+        892
+      ],
+      "position_px": {
+        "x": 906,
+        "y": 857,
+        "width": 153,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.541866,
+        "y": 0.910733,
+        "width": 0.091507,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_git_instances.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_git_status",
+      "group": "07_data_table",
+      "name_zh": "Git / status",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1063,
+        857,
+        1208,
+        892
+      ],
+      "position_px": {
+        "x": 1063,
+        "y": 857,
+        "width": 145,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.635766,
+        "y": 0.910733,
+        "width": 0.086722,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_git_status.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_git_risk",
+      "group": "07_data_table",
+      "name_zh": "Git / risk",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1215,
+        857,
+        1318,
+        892
+      ],
+      "position_px": {
+        "x": 1215,
+        "y": 857,
+        "width": 103,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.726675,
+        "y": 0.910733,
+        "width": 0.061603,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_git_risk.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_git_last_checked",
+      "group": "07_data_table",
+      "name_zh": "Git / last_checked",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1327,
+        857,
+        1460,
+        892
+      ],
+      "position_px": {
+        "x": 1327,
+        "y": 857,
+        "width": 133,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.79366,
+        "y": 0.910733,
+        "width": 0.079545,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_git_last_checked.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "cell_git_actions",
+      "group": "07_data_table",
+      "name_zh": "Git / actions",
+      "role": "table_cell_crop",
+      "bbox_px": [
+        1463,
+        857,
+        1618,
+        892
+      ],
+      "position_px": {
+        "x": 1463,
+        "y": 857,
+        "width": 155,
+        "height": 35
+      },
+      "position_ratio": {
+        "x": 0.875,
+        "y": 0.910733,
+        "width": 0.092703,
+        "height": 0.037194
+      },
+      "asset": "07_data_table/cell_git_actions.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "像素表格单元；运行时应该通过数据驱动真实控件重建，不应将该 PNG 直接作为文字或按钮。",
+      "tags": []
+    },
+    {
+      "id": "git_primary_button",
+      "group": "07_data_table",
+      "name_zh": "Git / primary_button",
+      "role": "button_crop",
+      "bbox_px": [
+        1466,
+        861,
+        1546,
+        889
+      ],
+      "position_px": {
+        "x": 1466,
+        "y": 861,
+        "width": 80,
+        "height": 28
+      },
+      "position_ratio": {
+        "x": 0.876794,
+        "y": 0.914984,
+        "width": 0.047847,
+        "height": 0.029756
+      },
+      "asset": "07_data_table/git_primary_button.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "",
+      "tags": []
+    },
+    {
+      "id": "git_more_button",
+      "group": "07_data_table",
+      "name_zh": "Git / more_button",
+      "role": "button_crop",
+      "bbox_px": [
+        1556,
+        861,
+        1610,
+        889
+      ],
+      "position_px": {
+        "x": 1556,
+        "y": 861,
+        "width": 54,
+        "height": 28
+      },
+      "position_ratio": {
+        "x": 0.930622,
+        "y": 0.914984,
+        "width": 0.032297,
+        "height": 0.029756
+      },
+      "asset": "07_data_table/git_more_button.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "",
+      "tags": []
+    },
+    {
+      "id": "status_icon_health_good",
+      "group": "08_icons",
+      "name_zh": "健康盾牌",
+      "role": "status_icon_crop",
+      "bbox_px": [
+        1089,
+        23,
+        1115,
+        47
+      ],
+      "position_px": {
+        "x": 1089,
+        "y": 23,
+        "width": 26,
+        "height": 24
+      },
+      "position_ratio": {
+        "x": 0.651316,
+        "y": 0.024442,
+        "width": 0.01555,
+        "height": 0.025505
+      },
+      "asset": "08_icons/status_icon_health_good.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "status_icon_updates",
+      "group": "08_icons",
+      "name_zh": "待更新数",
+      "role": "status_icon_crop",
+      "bbox_px": [
+        1219,
+        22,
+        1244,
+        46
+      ],
+      "position_px": {
+        "x": 1219,
+        "y": 22,
+        "width": 25,
+        "height": 24
+      },
+      "position_ratio": {
+        "x": 0.729067,
+        "y": 0.023379,
+        "width": 0.014952,
+        "height": 0.025505
+      },
+      "asset": "08_icons/status_icon_updates.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "status_icon_risks",
+      "group": "08_icons",
+      "name_zh": "风险告警",
+      "role": "status_icon_crop",
+      "bbox_px": [
+        1328,
+        21,
+        1355,
+        47
+      ],
+      "position_px": {
+        "x": 1328,
+        "y": 21,
+        "width": 27,
+        "height": 26
+      },
+      "position_ratio": {
+        "x": 0.794258,
+        "y": 0.022317,
+        "width": 0.016148,
+        "height": 0.02763
+      },
+      "asset": "08_icons/status_icon_risks.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "status_icon_running",
+      "group": "08_icons",
+      "name_zh": "运行任务",
+      "role": "status_icon_crop",
+      "bbox_px": [
+        1444,
+        20,
+        1471,
+        46
+      ],
+      "position_px": {
+        "x": 1444,
+        "y": 20,
+        "width": 27,
+        "height": 26
+      },
+      "position_ratio": {
+        "x": 0.863636,
+        "y": 0.021254,
+        "width": 0.016148,
+        "height": 0.02763
+      },
+      "asset": "08_icons/status_icon_running.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "status_icon_filter_update",
+      "group": "08_icons",
+      "name_zh": "可更新分类图标",
+      "role": "status_icon_crop",
+      "bbox_px": [
+        445,
+        647,
+        463,
+        666
+      ],
+      "position_px": {
+        "x": 445,
+        "y": 647,
+        "width": 18,
+        "height": 19
+      },
+      "position_ratio": {
+        "x": 0.266148,
+        "y": 0.687566,
+        "width": 0.010766,
+        "height": 0.020191
+      },
+      "asset": "08_icons/status_icon_filter_update.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "status_icon_filter_agent",
+      "group": "08_icons",
+      "name_zh": "AI Agent 分类图标",
+      "role": "status_icon_crop",
+      "bbox_px": [
+        567,
+        648,
+        583,
+        665
+      ],
+      "position_px": {
+        "x": 567,
+        "y": 648,
+        "width": 16,
+        "height": 17
+      },
+      "position_ratio": {
+        "x": 0.339115,
+        "y": 0.688629,
+        "width": 0.009569,
+        "height": 0.018066
+      },
+      "asset": "08_icons/status_icon_filter_agent.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "status_icon_sort_down",
+      "group": "08_icons",
+      "name_zh": "排序下拉",
+      "role": "status_icon_crop",
+      "bbox_px": [
+        1380,
+        648,
+        1403,
+        660
+      ],
+      "position_px": {
+        "x": 1380,
+        "y": 648,
+        "width": 23,
+        "height": 12
+      },
+      "position_ratio": {
+        "x": 0.825359,
+        "y": 0.688629,
+        "width": 0.013756,
+        "height": 0.012752
+      },
+      "asset": "08_icons/status_icon_sort_down.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "status_icon_view_list",
+      "group": "08_icons",
+      "name_zh": "列表视图",
+      "role": "status_icon_crop",
+      "bbox_px": [
+        1442,
+        646,
+        1464,
+        662
+      ],
+      "position_px": {
+        "x": 1442,
+        "y": 646,
+        "width": 22,
+        "height": 16
+      },
+      "position_ratio": {
+        "x": 0.86244,
+        "y": 0.686504,
+        "width": 0.013158,
+        "height": 0.017003
+      },
+      "asset": "08_icons/status_icon_view_list.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "status_icon_view_grid",
+      "group": "08_icons",
+      "name_zh": "网格视图",
+      "role": "status_icon_crop",
+      "bbox_px": [
+        1485,
+        646,
+        1509,
+        666
+      ],
+      "position_px": {
+        "x": 1485,
+        "y": 646,
+        "width": 24,
+        "height": 20
+      },
+      "position_ratio": {
+        "x": 0.888158,
+        "y": 0.686504,
+        "width": 0.014354,
+        "height": 0.021254
+      },
+      "asset": "08_icons/status_icon_view_grid.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    },
+    {
+      "id": "status_icon_columns",
+      "group": "08_icons",
+      "name_zh": "列设置图标",
+      "role": "status_icon_crop",
+      "bbox_px": [
+        1530,
+        645,
+        1549,
+        668
+      ],
+      "position_px": {
+        "x": 1530,
+        "y": 645,
+        "width": 19,
+        "height": 23
+      },
+      "position_ratio": {
+        "x": 0.915072,
+        "y": 0.685441,
+        "width": 0.011364,
+        "height": 0.024442
+      },
+      "asset": "08_icons/status_icon_columns.png",
+      "origin": "approved",
+      "fidelity": "screenshot_pixels",
+      "notes": "直接裁取截图，可见背景/文字已被合成在同一层，不能当作原始无背景图层。",
+      "tags": []
+    }
+  ],
+  "secondary_generated_assets": [
+    {
+      "id": "scene_floating_city_wide",
+      "asset": "09_secondary_concepts/scene_floating_city_wide.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        1010,
+        26,
+        1336,
+        206
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "character_anime_halfbody",
+      "asset": "09_secondary_concepts/character_anime_halfbody.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        1350,
+        26,
+        1637,
+        207
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "scene_balcony_cat",
+      "asset": "09_secondary_concepts/scene_balcony_cat.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        1007,
+        205,
+        1171,
+        343
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "scene_city_close",
+      "asset": "09_secondary_concepts/scene_city_close.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        1172,
+        205,
+        1341,
+        284
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "scene_cherry_bridge",
+      "asset": "09_secondary_concepts/scene_cherry_bridge.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        1172,
+        284,
+        1341,
+        343
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "character_portrait_small_1",
+      "asset": "09_secondary_concepts/character_portrait_small_1.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        1350,
+        207,
+        1414,
+        275
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "character_portrait_small_2",
+      "asset": "09_secondary_concepts/character_portrait_small_2.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        1414,
+        207,
+        1480,
+        275
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "character_profile",
+      "asset": "09_secondary_concepts/character_profile.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        1538,
+        207,
+        1639,
+        345
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "character_portrait_small_3",
+      "asset": "09_secondary_concepts/character_portrait_small_3.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        1351,
+        275,
+        1417,
+        345
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "character_portrait_small_4",
+      "asset": "09_secondary_concepts/character_portrait_small_4.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        1419,
+        275,
+        1481,
+        345
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "component_nav",
+      "asset": "09_secondary_concepts/component_nav.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        13,
+        630,
+        188,
+        824
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "component_topbar",
+      "asset": "09_secondary_concepts/component_topbar.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        202,
+        629,
+        569,
+        699
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "component_table",
+      "asset": "09_secondary_concepts/component_table.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        586,
+        629,
+        901,
+        825
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "component_detail",
+      "asset": "09_secondary_concepts/component_detail.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        913,
+        629,
+        1177,
+        826
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "component_buttons_tags",
+      "asset": "09_secondary_concepts/component_buttons_tags.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        1180,
+        629,
+        1407,
+        825
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "component_progress",
+      "asset": "09_secondary_concepts/component_progress.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        1411,
+        629,
+        1635,
+        825
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "component_stat_cards",
+      "asset": "09_secondary_concepts/component_stat_cards.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        17,
+        845,
+        280,
+        923
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "component_search_filter",
+      "asset": "09_secondary_concepts/component_search_filter.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        296,
+        845,
+        566,
+        924
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "component_notifications",
+      "asset": "09_secondary_concepts/component_notifications.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        647,
+        845,
+        1055,
+        928
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "effects_ornaments",
+      "asset": "09_secondary_concepts/effects_ornaments.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        1063,
+        849,
+        1399,
+        923
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "effects_light_gradient",
+      "asset": "09_secondary_concepts/effects_light_gradient.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        1402,
+        848,
+        1638,
+        922
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    },
+    {
+      "id": "icon_reference_sheet",
+      "asset": "09_secondary_concepts/icon_reference_sheet.png",
+      "source": "generated_concept_sheet_02",
+      "bbox_px": [
+        1004,
+        347,
+        1639,
+        621
+      ],
+      "fidelity": "AI generated conceptual, NOT pixel-identical to approved screenshot",
+      "notes": "二次生成的概念素材，风格接近但非原图无损裁切；包含一定背景/文字/边界。"
+    }
+  ]
+}

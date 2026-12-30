@@ -1,0 +1,15 @@
+{
+    "average_fps": null,
+    "duration_seconds": 7.668,
+    "frame_interval_max_ms": null,
+    "frame_interval_p95_ms": null,
+    "frame_sample_valid": false,
+    "frame_swaps": 62,
+    "model_build_ms": 17,
+    "peak_resident_memory_kib": 117196,
+    "process_cpu_percent_one_core": 1.6077208528951488,
+    "qt_platform": "offscreen",
+    "records": 10000,
+    "reduced_motion": true,
+    "stress_scroll": true
+}

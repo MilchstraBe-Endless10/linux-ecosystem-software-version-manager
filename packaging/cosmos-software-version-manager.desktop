@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Linux 全生态软件版本管理中心
+Name[en]=Linux Ecosystem Software Version Manager
+Comment=发现本机软件与安装实例，管理版本、来源、更新计划与执行
+Exec=cosmos_software_version_manager
+Icon=cosmos-software-version-manager
+Terminal=false
+Categories=System;PackageManager;Utility;
+StartupNotify=true
+StartupWMClass=cosmos_software_version_manager

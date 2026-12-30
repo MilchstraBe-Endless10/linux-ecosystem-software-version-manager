@@ -1,0 +1,84 @@
+{
+    "actual_window_size_logical": {
+        "height": 1030,
+        "width": 941
+    },
+    "animation_active": false,
+    "average_fps": null,
+    "capture_size_pixels": {
+        "height": 1030,
+        "width": 941
+    },
+    "compact_navigation": true,
+    "compare_mode": false,
+    "duration_seconds": 2.896,
+    "frame_interval_max_ms": null,
+    "frame_interval_p95_ms": null,
+    "frame_interval_p99_ms": null,
+    "frame_sample_valid": false,
+    "frame_swaps": 89,
+    "model_build_ms": 9,
+    "peak_resident_memory_kib": 121984,
+    "process_cpu_percent_one_core": 5.462469164364641,
+    "qml_window_size_logical": {
+        "height": 1030,
+        "width": 941
+    },
+    "qt_platform": "offscreen",
+    "quick_content_item_size_logical": {
+        "height": 1030,
+        "width": 941
+    },
+    "records": 10000,
+    "reduced_motion": true,
+    "requested_window_size_logical": {
+        "height": 1030,
+        "width": 941
+    },
+    "screen_available_geometry_logical": {
+        "height": 800,
+        "width": 800,
+        "x": 0,
+        "y": 0
+    },
+    "screen_geometry_logical": {
+        "height": 800,
+        "width": 800,
+        "x": 0,
+        "y": 0
+    },
+    "stress_scroll": false,
+    "stress_scroll_animation_active": false,
+    "window_device_pixel_ratio": 1,
+    "window_geometry_events": [
+        {
+            "elapsed_ms": 0,
+            "exposed": false,
+            "height": 1030,
+            "visible": false,
+            "width": 941,
+            "x": 0,
+            "y": 0
+        },
+        {
+            "elapsed_ms": 0,
+            "exposed": false,
+            "height": 1030,
+            "visible": true,
+            "width": 941,
+            "x": 2,
+            "y": 2
+        },
+        {
+            "elapsed_ms": 0,
+            "exposed": false,
+            "height": 1030,
+            "visible": true,
+            "width": 941,
+            "x": 2,
+            "y": 2
+        }
+    ],
+    "window_is_exposed": true,
+    "window_is_visible": true
+}

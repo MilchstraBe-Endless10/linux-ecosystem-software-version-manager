@@ -1,0 +1,29 @@
+#!/bin/sh
+# Unified headless launcher for Linux 全生态软件版本管理中心.
+#   cosmos status | queue | recovery [--cli-output <path>]
+#   cosmos agent-cli status | check | update-all | update [--agent-cli-instance <id>]
+BIN="${COSMOS_BIN:-cosmos_software_version_manager}"
+if ! command -v "$BIN" >/dev/null 2>&1 && [ ! -x "$BIN" ]; then
+    echo "cosmos: 未找到 $BIN（可设置 COSMOS_BIN 指向可执行文件）" >&2
+    exit 127
+fi
+case "${1:-}" in
+    --help|-h)
+        echo "用法：cosmos status | queue | recovery | agent-cli <status|check|update-all|update>"
+        exit 0
+        ;;
+    --version|-v)
+        exec "$BIN" --version
+        ;;
+    agent-cli)
+        shift
+        exec "$BIN" --agent-cli "$@"
+        ;;
+    "")
+        echo "用法：cosmos status | queue | recovery | agent-cli <status|check|update-all|update>" >&2
+        exit 2
+        ;;
+    *)
+        exec "$BIN" --cli "$@"
+        ;;
+esac
