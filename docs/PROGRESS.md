@@ -18,7 +18,7 @@
   4. 复测只在用户主动进行的真实系统更新窗口执行，不为此额外触发系统更新；不把该次真实更新之外的合成验证记作 P1-4 已复测。
 - **现有已覆盖范围（不等同于 P1-4 通过）**：预检投影 / 确认状态机 / 取消与 stale 检查由 `--self-test` 与核心 / QML 测试覆盖；真实 GUI 中的输入框链路仍未在真实事务中验证。
 
-## 当前进度（2026-12-30 16:35）
+## 当前进度（2026-12-30 17:08）
 
 | 阶段 | 状态 |
 |---|---|
@@ -26,6 +26,7 @@
 | PR #23 合并到 main | 已合并（`b8c6b06`；合并前 CI `flatpak-real-cli` 在 `ae76b21` 通过；PR 标题/描述已更新为最终交付状态） |
 | 最新 main 重打包 / 安装 / 安装后审计 / 真实桌面冒烟 | 已完成并验证（`0.1.0-1` 重装；`audit-install.sh` 35 checks / 0 failures；安装版 GUI 在真实 Hyprland/Wayland 以目标 1440×900 复验通过；1030 宽为 Hyprland 自动列宽、仅紧凑布局，不作为目标尺寸验收） |
 | 小宽度前端自适应布局修复（QML） | 已完成并验证（提交 `8a8870e`；17 项响应式 QML 测试通过；系统包重装后 `Main.qml` 哈希一致，`audit-install.sh` 35 checks / 0 failures，`--self-test` 29 passed；安装版视觉预览 1030×1030 真实桌面冒烟通过；真实扫描冒烟出现既有启动 ANR 观察，见下） |
+| 1030 紧凑工作台与预览模式重排（QML） | 已完成源码修复与 24 项 QML 测试（提交 `87abb6e`；新包 sha256 `7f16a6f3...` 已构建；解包版真实数据 1030×1030 冒烟无 ANR）；系统安装待本次 sudo `pacman -U` 完成 |
 | PR #23 CI `flatpak-real-cli` 排障与恢复 | 已完成，CI 通过（`f9769f5`） |
 | P1-1 Flatpak 用户范围更新执行 | 已完成并验证（`59d8950`，CI 运行 52497300272 success） |
 | P1-2 AUR 委托 yay/paru 更新 | 已完成并本地验证（`838179c`；未在真机执行真实 AUR 构建安装） |
@@ -65,6 +66,21 @@
   - 安装版真实桌面视觉验证：`/usr/bin/cosmos_software_version_manager --visual-reference --size 1030x1030 --fixed-size-hints --reduced-motion` 在 Hyprland/Wayland 工作区 9 启动，窗口 `[445,38] 1030x1030`，日志确认加载 `/usr/share/cosmos-software-version-manager/qml/Main.qml`，无 QML 错误、无 Hyprland ANR 对话框；截图 `/tmp/cosmos-installed-visualref-1030/screenshot.png` 显示 condensed 212px 侧栏（品牌/导航标签/健康卡）与紧凑工作台正常。
   - 安装版真实数据冒烟（1030×1030 / 1280×720）：加载新 QML，只读扫描 1313 pacman / 4 npm 全局 / 76 桌面入口 / 0 errors，新侧栏与 4 指标正常渲染；但两次启动中 Hyprland 出现「Application Not Responding」对话框（日志显示扫描 5.1–8.3 s 与启动阶段主线程持久化耗时，疑似既有启动主线程阻塞/ANR 观察，非本次布局断言失败；`--capture` 的既有 ANR 观察也未修改）。同一包二进制与 QML 的解包版（`/tmp/cosmos-pkg-newroot`）真实数据 1030×1030 / 1280×720 冒烟均无 ANR，截图 `/tmp/cosmos-layout-new-1030/screenshot.png`、`/tmp/cosmos-layout-new-1280/screenshot.png`。
 - **未验证边界**：安装版真实数据冒烟出现启动阶段 Hyprland ANR 对话框（布局与新 QML 加载正常；解包版同文件真实数据冒烟无 ANR）；P1-4 等真实环境边界不变；`--capture` 在真实 Wayland 触发 ANR 的观察未修改。
+
+### 2026-12-30 17:05 · 1030 紧凑工作台与预览模式重排（提交 `87abb6e`）
+
+- **改动文件**：`src/qtquick/Main.qml`、`tests/qml/tst_main_window_interactions.qml`。
+- **做了什么**
+  - `compactWorkbench` 去掉 `!visualReferenceMode && !stressEnabled` 例外，`--visual-reference` 与压力测试在 `width < 1100` 也使用 inventory-first 紧凑工作台，不再把宽屏主视觉与轨道胶囊硬压进小窗口。
+  - 紧凑横幅高度上限 216 → 224、宽高比 0.26 → 0.29；人物图层右裁切从 21% 降到 12%，猫位置从 0.52 移到 0.44，标题顶部内边距在高度 >= 200 时 7 → 12，减少小宽度裁切与拥挤。
+  - condensed 侧栏健康卡保留完整证据，同时恢复 `compactMotionToggle`（右上角 38×28，标题行预留宽度）；`visualReferenceMode` 下隐藏该开关避免与合成健康卡重叠。
+- **验证**
+  - 24 项响应式/紧凑/预览 QML 测试全量通过（`/tmp/qml-responsive-rework.log`，含 init/cleanup，0 failed）；`test_tiled_workbench_title_stack_uses_rendered_text_bounds` 对 condensed 健康卡与 motion toggle 的期望已同步更新并复跑通过（`/tmp/qml-compact-rework2.log`）。
+  - 重打包产物 `/tmp/cosmos-pkg-src/packaging/cosmos-software-version-manager-0.1.0-1-x86_64.pkg.tar.zst` sha256 `7f16a6f30886f0348d8a9615cce38ddf304f69fdfacd6e57db64413fd8a36836`，包内 `Main.qml` sha256 `b65c3cea685d597452e7eced64de097b2f40d364b0e32c684ecfb1ce5a24de40` 与仓库一致。
+  - 解包版真实数据 1030×1030 冒烟：窗口 `[445,38] 1030x1030`，扫描 1313 pacman / 4 npm / 76 桌面入口 / 0 errors，新横幅人物完整、布局正常，无 ANR；截图 `/tmp/cosmos-compact2-real-1030/screenshot.png`。
+  - 解包版 `--visual-reference` 1030×1030 已走紧凑横幅与 inventory-first，不再出现宽屏轨道布局，截图 `/tmp/cosmos-visualref-compact2-1030/screenshot.png`；预览夹具只有 5 行合成数据，因此表格下方留白是预览数据量所致。
+  - 系统安装：待本次 sudo `pacman -U` 完成；安装后需核对系统 `Main.qml` 哈希并重跑 `packaging/audit-install.sh`、安装版 `--self-test` 与 1030 真实桌面冒烟。
+- **未验证边界**：系统安装版尚未替换为本次重排后的 QML；P1-4 等真实环境边界不变；`--capture` 在真实 Wayland 触发 ANR 的观察未修改。
 
 ### 2026-12-30 14:26（15:27 更新） · 合并 PR #23、最新 main 重打包、系统安装审计与真实桌面冒烟
 
