@@ -35,9 +35,28 @@
 | P2-5 通知摘要 / 日报（默认关闭的可选每日/每周只读摘要） | 已完成并本地验证（`1ff2dd9`；仅应用前台运行时按计划生成，未在真实桌面通知服务上验证投递） |
 | P2-6 B3 自动更新白名单 | 已完成并本地验证（`1de4aaf`；未在真实 GUI 中驱动真实自动更新全链路，未在真实桌面窗口截图检查） |
 | P2-7 AppImage 安全替换 | 已完成并本地验证（`743a263`；核心原子替换 / 校验 / 回滚有测试覆盖，未在真机对真实 AppImage 执行网络下载与替换） |
+| 自检 6 项失败与设置页 QML 基线 | 已完成并本地验证（`06986f7`；`--self-test` 全部 32 项 passed，设置页 QML 基线 passed） |
 | 暂不做 / 后续：Snap / Homebrew / Nix、源码构建自动更新、fwupd、AUR 内置构建、通用回滚 | 后续按需 |
 
 ## 完成记录
+
+### 2026-12-30 11:05 · 修复剩余 6 项 self-check 失败与设置页 QML 基线（提交 `06986f7`）
+
+- **改动文件**：`src/qtquick/main.cpp`、`src/qtquick/Main.qml`、`tests/qml/tst_main_window_interactions.qml`。
+- **做了什么（逐项根因与修复）**
+  - **Pacman read-only preflight**：raw 脚本夹具 `printf` 格式串中的双反斜杠转义改为单反斜杠，避免脚本输出错误格式导致只读预检夹具解析失败。
+  - **Coverage report**：取消扫描夹具补充 `SoftwareRecord cancelledRecord`（`softwareId=pacman:cancelled-self-check`、`instanceId=pacman-cancelled-self-check-instance`），覆盖报告与模型行重新对齐。
+  - **Pacman confirmation Core bridge**：旧 self-check 直接调用已移除的 `execute_confirmed_system_update` 执行器签名且没有路由/程序夹具，无法证明新 worker 架构的权限门控；改为在临时目录创建私有可执行 `pacman` 夹具与 `SystemUpdateExecutablePolicy`（仅测试可注入、`require_root_owned=false`），断言 `prepare_confirmed_system_update` 返回 `ready`，而 `SystemUpdateProcessExecutor(make_unavailable_system_update_authorization_provider(), corePolicy).start(...)` 返回 `blocked` / `executor_available=false` / `permission_state=unavailable` / 详情含「任务级系统权限服务」/ 无 `execution_id` 与输出；同时修复 `pacmanUpdateExecution()` 的 `hasBoundVerification` 要求 `m_pacmanVerification.executionId` 非空，避免空 `executionId` 被误判为绑定而返回旧 `blocked` 而非 `stale`。
+  - **Async cancellation timing**：`findRow` 原来只匹配 `InstanceIdRole`（稳定 ID 为 `vi1:...`），但调用传入 `flatpak:org.example.AppA/B` 软件 ID，导致行号为 -1；改为同时匹配 `InstanceIdRole` 或 `SoftwareIdRole`。首轮取消期望按当前 Flatpak 适配器契约修正：取消发生在 remote-ls 查询进行中时，AppA/AppB 都未发起候选查询并标记 `cancelled`（`coreUpdateStatus=unknown`、`updateCheckReason=cancelled`、`updateCheckDetail=检查已取消，未发起后续查询`、`latestVersion=检查已取消`、覆盖报告 `candidate_count=0`、`cancelled_check_count=2`、`update_checks=partial`）。
+  - **Completed-run snapshot persistence**：UV 夹具改为真实临时安装目录（`uv-tools/browser-use`，含 `bin` / `lib` / `pyvenv.cfg` / `uv-receipt.toml`）并让 inventory runner 输出该真实安装路径；`targetIdentity` 补齐 `channel=latest` 与 `origin=https://pypi.org/simple`，使稳定实例 ID 与 UvAdapter 实际生成 ID 一致，候选隔离查询与第二轮策略重扫均可执行。权限断言不再要求 Qt 权限枚举与 `ReadOwner|WriteOwner` 完全相等（Qt 6.12 同时报告 `ReadOwner|WriteOwner|ReadUser|WriteUser`），改为要求 owner/user 读写位存在、无组/其他权限位、无任何执行位。
+  - **Flatpak Core adapter**：`coreStatusLabel` 增加 `installedVersion` 参数并在两处调用点传入（`record.currentVersion` 与 `InstalledVersionRole`）；当来源修订变化且版本关系为 `incomparable`/`unknown` 但已装版本号与候选版本号相同（均为 opaque `"1.0"`）时返回「版本号相同 · 来源修订不同」，不再误报「存在新来源修订 · 版本关系未知」。
+  - **URL 脱敏破坏实例 ID（新发现产品缺陷）**：self-check 诊断发现 `redactSensitiveUrlsInText` 会把包含 `https://pypi.org/simple|;` 的 UV 稳定实例 ID 中 `|` 贪婪并入 URL，经 `QUrl::FullyEncoded` 变为 `%7C`，导致覆盖报告 `instance_id` 与模型/候选对账 ID 不一致（`only_in_report` / `only_in_inventory` 非空、`uvInstanceEvidence` 查找为空）。修复为把 `|` 视为 URL 尾部分隔符保留在 URL 外，脱敏后实例 ID 保持原样，同时仍去除 URL 用户信息 / 查询串 / 片段。
+  - **设置页 QML 基线**：`Main.qml` 设置页左列把「更新检查策略 / 自动检查」卡片移到最上方（暂停开关位于首屏视口内，仍保持原有控件与绑定），`tests/qml/tst_main_window_interactions.qml` 在读取暂停开关几何前增加 `verify(waitForPolish(mainWindow))`（P2-3 懒加载页首次切换需要一帧完成布局 polish，不改断言与交互步骤）。
+- **验证**
+  - 主应用构建 `/var/tmp/cosmos-build` 目标 `cosmos_software_version_manager`：`EXIT=0`。
+  - `--self-test`（全新隔离 XDG + `QT_QPA_PLATFORM=offscreen` + `dbus-run-session`）：退出码 0，全部 32 项 self-check 输出 passed（含本次修复的 Coverage report、Pacman read-only preflight projection、Pacman confirmation Core bridge、Async cancellation timing、Completed-run snapshot persistence、Flatpak Core adapter；以及既有 Unified task queue / Recovery diagnostics / Notification digest / Auto-update whitelist / AppImage replacement 等）。
+  - `MainWindowInteractions::test_update_check_policy_settings_are_connected_to_software_model`：`Totals: 3 passed, 0 failed, 0 skipped`（真实鼠标点击暂停开关，窗口坐标 `itemOriginWindowLogical=(302,229)` 位于视口命中区）。
+- **下一步**：全量 `workbench_interaction_tests` 复测、构建并运行 `software_model_broker_e2e` 排查历史 Broker-unknown 失败、真实 AI Agent CLI 更新 / 排队 / 取消 / 暂停 / 重扫核验测试。
 
 ### 2026-12-29 22:04 · P2-7 AppImage 安全替换（提交 `743a263`）
 
