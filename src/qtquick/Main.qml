@@ -7727,6 +7727,8 @@ ApplicationWindow {
                 autoUpdateEnabled: softwareModel.agentCliAutoUpdateEnabled
                 autoUpdateStatus: softwareModel.agentCliAutoUpdateStatus
                 autoUpdateBusy: softwareModel.agentCliAutoUpdateBusy
+                autoUpdatePaused: softwareModel.unifiedTaskQueue
+                                  && softwareModel.unifiedTaskQueue.paused === true
                 updateRecords: softwareModel.agentCliUpdateRecords
                 onSelectInstanceRequested: function(instanceId) {
                     root.selectedAgentCliInstanceId = instanceId
@@ -8848,7 +8850,10 @@ ApplicationWindow {
                             }
                             MotionButton {
                                 objectName: "updatesAgentRunNowButton"
-                                text: softwareModel.agentCliAutoUpdateBusy ? "正在更新…" : "让 AI Agent 立即更新"
+                                text: softwareModel.agentCliAutoUpdateBusy
+                                    ? ((softwareModel.unifiedTaskQueue && softwareModel.unifiedTaskQueue.paused === true)
+                                        ? "等待派发…" : "正在更新…")
+                                    : "让 AI Agent 立即更新"
                                 enabled: !softwareModel.scanRunning && !softwareModel.agentCliAutoUpdateBusy
                                 onClicked: softwareModel.runAgentCliAutoUpdateNow()
                             }
@@ -8868,13 +8873,14 @@ ApplicationWindow {
                                 required property int index
                                 objectName: "updatesAgentRecord_" + index
                                 Layout.fillWidth: true
-                                text: "%1 · %2 %3 → %4 · %5%6"
+                                text: "%1 · %2 %3 → %4 · %5"
                                     .arg(new Date(modelData.finishedAtUtc || modelData.startedAtUtc).toLocaleString())
                                     .arg(modelData.displayName)
                                     .arg(modelData.fromVersion)
                                     .arg(modelData.toVersion)
-                                    .arg(modelData.verified ? "已更新" : (modelData.stateLabel || modelData.state))
-                                    .arg(modelData.detail ? " · " + modelData.detail : "")
+                                    .arg(modelData.detail
+                                         || (modelData.verified ? "已更新并核验"
+                                                                : (modelData.stateLabel || modelData.state)))
                                 color: modelData.verified || modelData.state === "succeeded" ? root.ink : "#a56b12"
                                 font.pixelSize: 10
                                 wrapMode: Text.WordWrap
@@ -9872,6 +9878,48 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     spacing: 14
 
+                    MotionSurface {
+                        objectName: "displayPreferences"
+                        Layout.fillWidth: true
+                        implicitHeight: routedPage.shortPage ? 64 : 100
+                        surfaceColor: (root.darkMode ? root.nightSurface : "#ecffffff")
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.margins: 12
+                            spacing: 16
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                LiteralText { text: "界面与动效"; font.pixelSize: 17; font.bold: true; color: root.ink }
+                                LiteralText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: root.lowEffects ? "实底显示，关闭背景模糊与粒子" : "玻璃质感   ·   原生动效与清单密度"
+                                    visible: !routedPage.shortPage
+                                    font.pixelSize: 12
+                                    color: root.mutedInk
+                                }
+                            }
+                            MotionCheckBox {
+                                objectName: "settingsReduceMotion"
+                                text: "减少动态"
+                                checked: root.reducedMotion
+                                onToggled: root.setMotionPreference(checked)
+                            }
+                            MotionCheckBox {
+                                objectName: "settingsDenseRows"
+                                text: "紧凑清单"
+                                checked: appearance.denseRows
+                                onToggled: appearance.denseRows = checked
+                            }
+                            MotionCheckBox {
+                                objectName: "settingsSolidSurfaces"
+                                text: "低特效"
+                                checked: appearance.solidSurfaces
+                                Accessible.description: "实底表格与详情，关闭背景模糊、粒子与导航光晕"
+                                onToggled: appearance.solidSurfaces = checked
+                            }
+                        }
+                    }
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: globalPolicyCard.implicitHeight + 28
@@ -10602,48 +10650,6 @@ ApplicationWindow {
                     }
 
                     MotionSurface {
-                        objectName: "displayPreferences"
-                        Layout.fillWidth: true
-                        implicitHeight: routedPage.shortPage ? 64 : 100
-                        surfaceColor: (root.darkMode ? root.nightSurface : "#ecffffff")
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.margins: 12
-                            spacing: 16
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                LiteralText { text: "界面与动效"; font.pixelSize: 17; font.bold: true; color: root.ink }
-                                LiteralText {
-                                    Layout.fillWidth: true
-                                    elide: Text.ElideRight
-                                    text: root.lowEffects ? "实底显示，关闭背景模糊与粒子" : "玻璃质感   ·   原生动效与清单密度"
-                                    visible: !routedPage.shortPage
-                                    font.pixelSize: 12
-                                    color: root.mutedInk
-                                }
-                            }
-                            MotionCheckBox {
-                                objectName: "settingsReduceMotion"
-                                text: "减少动态"
-                                checked: root.reducedMotion
-                                onToggled: root.setMotionPreference(checked)
-                            }
-                            MotionCheckBox {
-                                objectName: "settingsDenseRows"
-                                text: "紧凑清单"
-                                checked: appearance.denseRows
-                                onToggled: appearance.denseRows = checked
-                            }
-                            MotionCheckBox {
-                                objectName: "settingsSolidSurfaces"
-                                text: "低特效"
-                                checked: appearance.solidSurfaces
-                                Accessible.description: "实底表格与详情，关闭背景模糊、粒子与导航光晕"
-                                onToggled: appearance.solidSurfaces = checked
-                            }
-                        }
-                    }
-                    MotionSurface {
                         objectName: "themeNetworkPreferences"
                         Layout.fillWidth: true
                         implicitHeight: preferenceRows.implicitHeight + 24
@@ -10968,7 +10974,10 @@ ApplicationWindow {
                                 Item { Layout.fillWidth: true }
                                 MotionButton {
                                     objectName: "agentCliAutoUpdateRunNowButton"
-                                    text: softwareModel.agentCliAutoUpdateBusy ? "正在更新…" : "手动立即更新全部候选"
+                                    text: softwareModel.agentCliAutoUpdateBusy
+                                        ? ((softwareModel.unifiedTaskQueue && softwareModel.unifiedTaskQueue.paused === true)
+                                            ? "等待派发…" : "正在更新…")
+                                        : "手动立即更新全部候选"
                                     enabled: !softwareModel.scanRunning && !softwareModel.agentCliAutoUpdateBusy
                                     onClicked: softwareModel.runAgentCliAutoUpdateNow()
                                 }
@@ -11160,13 +11169,14 @@ ApplicationWindow {
                                     required property int index
                                     objectName: "agentCliUpdateRecord_" + index
                                     Layout.fillWidth: true
-                                    text: "%1 · %2 %3 → %4 · %5%6"
+                                    text: "%1 · %2 %3 → %4 · %5"
                                         .arg(new Date(modelData.finishedAtUtc || modelData.startedAtUtc).toLocaleString())
                                         .arg(modelData.displayName)
                                         .arg(modelData.fromVersion)
                                         .arg(modelData.toVersion)
-                                        .arg(modelData.verified ? "已更新" : (modelData.stateLabel || modelData.state))
-                                        .arg(modelData.detail ? " · " + modelData.detail : "")
+                                        .arg(modelData.detail
+                                             || (modelData.verified ? "已更新并核验"
+                                                                    : (modelData.stateLabel || modelData.state)))
                                     color: modelData.verified || modelData.state === "succeeded" ? root.ink : "#a56b12"
                                     font.pixelSize: 11
                                     wrapMode: Text.WordWrap
@@ -16902,13 +16912,14 @@ ApplicationWindow {
                                 required property int index
                                 objectName: "historyDiagnosticsAutoUpdateRecord_" + index
                                 width: parent.width
-                                text: "%1 · %2 %3 → %4 · %5%6"
+                                text: "%1 · %2 %3 → %4 · %5"
                                     .arg(new Date(modelData.finishedAtUtc || modelData.startedAtUtc).toLocaleString())
                                     .arg(modelData.displayName)
                                     .arg(modelData.fromVersion)
                                     .arg(modelData.toVersion)
-                                    .arg(modelData.verified ? "已更新" : (modelData.stateLabel || modelData.state))
-                                    .arg(modelData.detail ? " · " + modelData.detail : "")
+                                    .arg(modelData.detail
+                                         || (modelData.verified ? "已更新并核验"
+                                                                : (modelData.stateLabel || modelData.state)))
                                 color: modelData.verified || modelData.state === "succeeded" ? root.ink : "#a56b12"
                                 font.pixelSize: 10
                                 wrapMode: Text.Wrap

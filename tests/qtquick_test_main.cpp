@@ -2374,10 +2374,11 @@ public:
                 pacman_process_policy_.require_root_owned = false;
                 preflight.update_route_program = testProgram;
                 pacman_worker_runtime_ = std::make_unique<QTemporaryDir>();
+                // Keep the no-Broker path isolated from a host-installed system
+                // Broker; the session-bus test worker reports unavailable when
+                // no fixture service is registered.
                 pacman_worker_client_ = std::make_unique<SystemUpdateWorkerClient>(
-                    pacman_broker_fixture_enabled_
-                        ? QString::fromUtf8(PACMAN_WORKER_BROKER_TEST)
-                        : QString::fromUtf8(PACMAN_WORKER_PRODUCTION),
+                    QString::fromUtf8(PACMAN_WORKER_BROKER_TEST),
                     pacman_worker_runtime_->path());
                 const auto preparation = prepare_confirmed_system_update(
                     plan, preflight, identity, authorization, alreadyStarted,

@@ -186,8 +186,6 @@ Item {
         visible: root.showPrism
         antialiasing: true
         renderTarget: Canvas.Image
-        canvasSize: Qt.size(Math.max(64, Math.round(width * 0.75)),
-                            Math.max(64, Math.round(height * 0.75)))
 
         function strokeOrbit(context, rx, ry, tilt, start, end, offset, strength, roseBias, moving = false) {
             context.save()

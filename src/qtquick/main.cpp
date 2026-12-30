@@ -170,12 +170,16 @@ static QString guiMainQmlPath()
 
 static QString pacmanUpdateWorkerExecutablePath()
 {
+#ifdef COSMOS_SOFTWAREMODEL_BROKER_E2E
+    return QString::fromUtf8(PACMAN_UPDATE_WORKER_PATH);
+#else
     const QString adjacentWorker = QDir(QCoreApplication::applicationDirPath())
         .filePath(QStringLiteral("pacman_update_worker"));
     if (QFileInfo(adjacentWorker).isExecutable())
         return QDir::cleanPath(adjacentWorker);
 
     return QString::fromUtf8(PACMAN_UPDATE_WORKER_PATH);
+#endif
 }
 
 #ifdef COSMOS_SOFTWAREMODEL_BROKER_E2E
@@ -15858,6 +15862,12 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
             persistUnifiedTaskQueue();
             m_unifiedTaskQueueStatus = QStringLiteral(
                 "已取消排队任务「%1」：保留审计记录，未启动写入。").arg(title);
+            if (m_unifiedTaskQueue.paused()) {
+                m_agentCliAutoUpdateStatus = m_agentCliUpdateQueue.isEmpty()
+                    ? QStringLiteral("统一任务队列已暂停派发：当前没有待派发更新。")
+                    : QStringLiteral("统一任务队列已暂停派发：%1 项已入队等待，恢复后重新核验再派发。")
+                          .arg(m_agentCliUpdateQueue.size());
+            }
             emit inventoryChanged();
             if (!m_agentCliUpdateProcess && !m_agentCliUpdateQueue.isEmpty()
                 && !m_unifiedTaskQueue.paused())

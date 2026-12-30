@@ -759,6 +759,34 @@ QObject *findObject(QObject *root, const QString &name)
     return nullptr;
 }
 
+void ensureItemVisibleInFlickables(QQuickItem *item)
+{
+    for (QQuickItem *parent = item ? item->parentItem() : nullptr;
+         parent; parent = parent->parentItem()) {
+        const QMetaObject *meta = parent->metaObject();
+        if (meta->indexOfProperty("contentY") < 0
+            || meta->indexOfProperty("contentHeight") < 0
+            || meta->indexOfProperty("flickableDirection") < 0)
+            continue;
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+        const qreal viewportHeight = parent->height();
+        const qreal contentHeight = parent->property("contentHeight").toReal();
+        qreal contentY = parent->property("contentY").toReal();
+        const QPointF center = item->mapToItem(parent,
+            QPointF(item->width() / 2.0, item->height() / 2.0));
+        qreal desired = contentY;
+        if (center.y() < 0)
+            desired = contentY + center.y() - 16.0;
+        else if (center.y() > viewportHeight)
+            desired = contentY + center.y() - viewportHeight / 2.0;
+        desired = qBound(0.0, desired, qMax(0.0, contentHeight - viewportHeight));
+        if (!qFuzzyCompare(desired, contentY)) {
+            parent->setProperty("contentY", desired);
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+        }
+    }
+}
+
 bool clickNamed(QQuickWindow *window, const QString &name)
 {
     QQuickItem *item = findItem(window->contentItem(), name);
@@ -770,6 +798,7 @@ bool clickNamed(QQuickWindow *window, const QString &name)
         && item->property("checkable").toBool();
     if (clickedSignal >= 0 && !checkable)
         return QMetaObject::invokeMethod(item, "clicked", Qt::DirectConnection);
+    ensureItemVisibleInFlickables(item);
     const QPointF center = item->mapToItem(window->contentItem(),
         QPointF(item->width() / 2.0, item->height() / 2.0));
     QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, center.toPoint());
@@ -7728,11 +7757,15 @@ int runSoftwareModelBrokerE2e(QGuiApplication &application, QObject *softwareMod
             && npmPlan.value(QStringLiteral("historicalInstallSource")).toString()
                 .contains(QStringLiteral("lodash-1.0.0.tgz"))
             && npmPlan.value(QStringLiteral("versionConstraint")).toString()
-                .contains(QStringLiteral("未知"))
+                .contains(QStringLiteral("未记录"))
             && npmPlan.value(QStringLiteral("dependencyImpact")).toString()
-                .startsWith(QStringLiteral("未知"))
+                .startsWith(QStringLiteral("未读取到已安装 package.json"))
+            && npmPlan.value(QStringLiteral("dependencyImpact")).toString()
+                .contains(QStringLiteral("未评估"))
             && npmPlan.value(QStringLiteral("scriptImpact")).toString()
-                .startsWith(QStringLiteral("未知"))
+                .startsWith(QStringLiteral("未读取到已安装 package.json"))
+            && npmPlan.value(QStringLiteral("scriptImpact")).toString()
+                .contains(QStringLiteral("未评估"))
             && !npmPlan.value(QStringLiteral("planComplete")).toBool()
             && !npmPlan.value(QStringLiteral("executionAvailable")).toBool()
             && npmPlanStateText
@@ -7785,7 +7818,7 @@ int runSoftwareModelBrokerE2e(QGuiApplication &application, QObject *softwareMod
             && secondNpmPlan.value(QStringLiteral("queryRegistry")).toString()
                 .contains(QStringLiteral("registry.second.invalid"))
             && secondNpmPlan.value(QStringLiteral("versionConstraint")).toString()
-                .startsWith(QStringLiteral("未知"))
+                .startsWith(QStringLiteral("未记录"))
             && secondNpmPlan.value(QStringLiteral("installRoot")).toString()
                 != npmPlan.value(QStringLiteral("installRoot")).toString(),
         QStringLiteral("a same-name npm instance borrowed another prefix or Registry candidate")))
@@ -7823,10 +7856,11 @@ int runSoftwareModelBrokerE2e(QGuiApplication &application, QObject *softwareMod
             || !activateButtonNamed(window, QStringLiteral("generateNpmGlobalUpdatePlanButton")))
             return false;
         const QVariantMap plan = currentNpmPlan();
+        const QString constraint = plan.value(QStringLiteral("versionConstraint")).toString();
         return plan.value(QStringLiteral("state")).toString() == QStringLiteral("blocked")
             && plan.value(QStringLiteral("reasonCode")).toString() == expectedReason
-            && plan.value(QStringLiteral("versionConstraint")).toString()
-                .startsWith(QStringLiteral("未知"))
+            && (constraint.startsWith(QStringLiteral("未知"))
+                || constraint.startsWith(QStringLiteral("未记录")))
             && !plan.value(QStringLiteral("executionAvailable")).toBool()
             && npmPlanRegistryCalls() == fixture.value(QStringLiteral("registryQueryCount")).toInt();
     };
@@ -7863,7 +7897,7 @@ int runSoftwareModelBrokerE2e(QGuiApplication &application, QObject *softwareMod
                 == QStringLiteral("snapshot_or_selection_changed")
             && currentNpmPlan().value(QStringLiteral("runId")).toString() == priorNpmPlanRunId
             && currentNpmPlan().value(QStringLiteral("versionConstraint")).toString()
-                .startsWith(QStringLiteral("未知"))
+                .startsWith(QStringLiteral("未记录"))
             && softwareModel->property("completedRunId").toString()
                 == refreshedNpmFixture.value(QStringLiteral("runId")).toString()
             && !QFileInfo::exists(npmPlanGuardLog),
@@ -7941,23 +7975,45 @@ int runSoftwareModelBrokerE2e(QGuiApplication &application, QObject *softwareMod
             && clickNamed(window, QStringLiteral("navItem_updates")),
         QStringLiteral("homepage select-all did not select and clear the current visible Core instances")))
         return 33;
-    const auto batchChoiceIndex = [softwareModel](const QString &instanceId) {
-        const QVariantList choices = softwareModel->property(
+    const auto batchChoiceUiIndex = [softwareModel](const QString &instanceId) {
+        const QVariantList rawChoices = softwareModel->property(
             "batchUpdateChoices").toList();
+        QVector<QVariantMap> choices;
+        for (const QVariant &value : rawChoices) {
+            const QVariantMap row = value.toMap();
+            if (row.value(QStringLiteral("manager")).toString()
+                == QLatin1String("xdg-desktop"))
+                continue;
+            choices.push_back(row);
+        }
+        const auto rank = [](const QString &state) {
+            return state == QLatin1String("candidate") ? 0
+                : (state == QLatin1String("unknown") ? 1 : 2);
+        };
+        std::stable_sort(choices.begin(), choices.end(),
+            [&rank](const QVariantMap &left, const QVariantMap &right) {
+                const int leftRank = rank(left.value(QStringLiteral("checkState")).toString());
+                const int rightRank = rank(right.value(QStringLiteral("checkState")).toString());
+                if (leftRank != rightRank)
+                    return leftRank < rightRank;
+                return QString::compare(left.value(QStringLiteral("packageId")).toString(),
+                                        right.value(QStringLiteral("packageId")).toString(),
+                                        Qt::CaseInsensitive) < 0;
+            });
         for (int index = 0; index < choices.size(); ++index) {
-            if (choices.at(index).toMap().value(QStringLiteral("instanceId")).toString()
+            if (choices.at(index).value(QStringLiteral("instanceId")).toString()
                 == instanceId)
                 return index;
         }
         return -1;
     };
-    const auto setBatchChoiceThroughUi = [window, softwareModel, batchChoiceIndex](
+    const auto setBatchChoiceThroughUi = [window, softwareModel, batchChoiceUiIndex](
             const QString &instanceId, bool selected) {
         const QStringList selection = softwareModel->property(
             "batchUpdateSelection").toStringList();
         if (selection.contains(instanceId) == selected)
             return true;
-        const int index = batchChoiceIndex(instanceId);
+        const int index = batchChoiceUiIndex(instanceId);
         QQuickItem *choiceList = findItem(window->contentItem(),
             QStringLiteral("batchUpdateChoiceList"));
         if (index < 0 || !choiceList)
@@ -8233,7 +8289,7 @@ int runSoftwareModelBrokerE2e(QGuiApplication &application, QObject *softwareMod
         window->contentItem(), QStringLiteral("orbitNodeSubtitle_python"));
     const bool homepageCountSummariesPreserveEvidence = npmOrbitSummary && pythonOrbitSummary
         && npmOrbitSummary->property("text").toString()
-            == QStringLiteral("npm 2 · pnpm 0\nBun ≥2")
+            == QStringLiteral("npm 2 · pnpm 0\nBun ≥2 个包")
         && npmOrbitSummary->property("evidenceDetail").toString()
             == QStringLiteral("npm 2 个 · pnpm 0 个 · Bun ≥2 个")
         && pythonOrbitSummary->property("text").toString()

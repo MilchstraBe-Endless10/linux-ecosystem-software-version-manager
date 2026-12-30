@@ -3656,8 +3656,13 @@ TestCase {
             compare(mainWindow.currentPageId, "workbench")
             // A resize or detail transition can restart asynchronous decoding.
             // Capture the actual workbench instance only after its art is ready.
-            for (const name of ["workbenchSceneArt", "workbenchHeroine", "workbenchHeroineTrain"])
-                tryCompare(named(name), "status", Image.Ready)
+            for (const name of ["workbenchSceneArt", "workbenchHeroine", "workbenchHeroineTrain"]) {
+                const image = named(name)
+                if (image.visible)
+                    tryCompare(image, "status", Image.Ready)
+                else
+                    compare(image.status, Image.Null)
+            }
             const core = named("magicCore")
             for (const name of ["magicCoreReferenceGlowOverlay", "magicCoreArtwork"])
                 tryCompare(findVisualItem(core, name), "status", Image.Ready)

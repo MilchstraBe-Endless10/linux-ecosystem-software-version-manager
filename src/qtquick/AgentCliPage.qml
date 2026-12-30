@@ -39,6 +39,7 @@ Item {
     property bool autoUpdateEnabled: false
     property string autoUpdateStatus: ""
     property bool autoUpdateBusy: false
+    property bool autoUpdatePaused: false
     property var updateRecords: []
 
     signal selectInstanceRequested(string instanceId)
@@ -531,7 +532,8 @@ Item {
                         && page.selectedRecord.candidateStatus === "candidate"
                         && typeof softwareModel.updateAgentCliInstanceNow === "function"
                     enabled: !page.autoUpdateBusy
-                    text: page.autoUpdateBusy ? "更新中…" : "立即更新此实例"
+                    text: page.autoUpdateBusy
+                        ? (page.autoUpdatePaused ? "等待派发…" : "更新中…") : "立即更新此实例"
                     onClicked: page.updateInstanceRequested(page.selectedRecord.instanceId)
                     background: Rectangle {
                         radius: 9
@@ -2018,7 +2020,8 @@ Item {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 34
                                     enabled: !page.autoUpdateBusy
-                                    text: page.autoUpdateBusy ? "更新中…"
+                                    text: page.autoUpdateBusy
+                                        ? (page.autoUpdatePaused ? "等待派发…" : "更新中…")
                                         : "立即更新此实例（" + (page.selectedRecord.installedVersion || "?")
                                             + " → " + (page.selectedRecord.candidateVersion || "?") + "）"
                                     onClicked: page.updateInstanceRequested(page.selectedRecord.instanceId)
