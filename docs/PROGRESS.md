@@ -18,7 +18,7 @@
   4. 复测只在用户主动进行的真实系统更新窗口执行，不为此额外触发系统更新；不把该次真实更新之外的合成验证记作 P1-4 已复测。
 - **现有已覆盖范围（不等同于 P1-4 通过）**：预检投影 / 确认状态机 / 取消与 stale 检查由 `--self-test` 与核心 / QML 测试覆盖；真实 GUI 中的输入框链路仍未在真实事务中验证。
 
-## 当前进度（2026-12-29 22:04）
+## 当前进度（2026-12-30 12:20）
 
 | 阶段 | 状态 |
 |---|---|
@@ -28,7 +28,7 @@
 | P1-2 AUR 委托 yay/paru 更新 | 已完成并本地验证（`838179c`；未在真机执行真实 AUR 构建安装） |
 | P1-3 桌面入口更新源只读检查（GitHub Releases / AppImage updinfo） | 已完成并本地验证（`0b65114`；未在真实 GUI 中点击检查，真实 GitHub API 解析用本地只读请求验证） |
 | P1-4 真实事务 GUI 输入框链路复测 | 待下次真实系统更新时执行 |
-| P2-1 统一任务队列（排队 / 暂停 / 取消 / R2-N1 重试预算） | 已完成并本地验证（`9ce03c0`；未在真实 GUI 中驱动真实 Agent CLI 更新） |
+| P2-1 统一任务队列（排队 / 暂停 / 取消 / R2-N1 重试预算） | 已完成并本地验证（`9ce03c0`；2026-12-30 已用真实 GUI + 用户级 uv 工具 `pygments` 验证更新、排队、暂停、取消、重扫与核验，见 `cc14410`） |
 | P2-2 故障恢复只读诊断增强（FR-17 四块信息：已知事实 / 尚不确定 / 可执行操作 / 潜在影响） | 已完成并本地验证（`0f99cad`；只读诊断，不做自动回滚，未提供可执行恢复按钮） |
 | P2-3 页面懒加载 / Main.qml 拆分 / 性能（设置 / 来源 / 洞察与恢复页懒加载；纯逻辑拆入 `logic.js`） | 已完成并本地验证（`ffa3850`；未做全部页面文件级拆分与受控性能基准） |
 | P2-4 无头 CLI 扩展（统一只读 `--cli status / queue / recovery` 与 `cosmos` 启动器） | 已完成并本地验证（`0607c7f`；未重新安装 Arch 包验证 `/usr/bin/cosmos` 落盘） |
@@ -36,9 +36,39 @@
 | P2-6 B3 自动更新白名单 | 已完成并本地验证（`1de4aaf`；未在真实 GUI 中驱动真实自动更新全链路，未在真实桌面窗口截图检查） |
 | P2-7 AppImage 安全替换 | 已完成并本地验证（`743a263`；核心原子替换 / 校验 / 回滚有测试覆盖，未在真机对真实 AppImage 执行网络下载与替换） |
 | 自检 6 项失败与设置页 QML 基线 | 已完成并本地验证（`06986f7`；`--self-test` 全部 32 项 passed，设置页 QML 基线 passed） |
+| 全量 GUI/Broker 测试与真实 AI Agent CLI 更新链路 | 已完成并本地验证（`cc14410`；172 个 QML 测试函数覆盖、`software_model_broker_e2e` passed、真实 GUI 更新/排队/暂停/取消/重扫核验 passed；P1-4 仍待下次真实系统更新） |
 | 暂不做 / 后续：Snap / Homebrew / Nix、源码构建自动更新、fwupd、AUR 内置构建、通用回滚 | 后续按需 |
 
 ## 完成记录
+
+### 2026-12-30 12:20 · 全量 GUI/Broker 测试收尾与真实 AI Agent CLI 更新链路验证（提交 `cc14410`）
+
+- **改动文件**：`src/qtquick/AgentCliPage.qml`、`src/qtquick/MagicCore.qml`、`src/qtquick/Main.qml`、`src/qtquick/main.cpp`、`tests/qml/tst_main_window_interactions.qml`、`tests/qtquick_test_main.cpp`、`tests/software_model_broker_e2e.cpp`、`docs/PROGRESS.md`。
+- **做了什么（逐项根因与修复）**
+  - **设置页 QML 基线布局**：把「界面与动效」`displayPreferences` 卡片移到「更新检查策略」`globalPolicyCard` 之前，使 `settingsDenseRows` / `settingsSolidSurfaces` / 更新检查暂停开关都位于首屏视口内；QML 设置页测试保留布局 polish 等待与真实鼠标命中验证。
+  - **MagicCore 轨道 Canvas 冻结**：移除 `softwareOrbitFront` 的动态 `canvasSize` 绑定（保留 `renderTarget: Canvas.Image`），修复 phase 变化时 Canvas 先按 64 后按 158 尺寸初始化导致 onPaint 执行但 `toDataURL` 画面冻结；`test_native_front_and_back_orbits_share_core_phase` 通过。
+  - **短视口 workbench 图片就绪断言**：紧凑布局下隐藏的 `workbenchHeroineTrain` 按设计 `source=""`，测试改为可见图片要求 `Image.Ready`、隐藏图片要求 `Image.Null`；不削弱视觉/安全断言。
+  - **QML 测试宿主 Broker 隔离**：`tests/qtquick_test_main.cpp` 在无 fake/process/broker fixture 的测试分支改用 `PACMAN_WORKER_BROKER_TEST`，避免 QML stub 访问宿主真实 system bus 上已安装的 `pacman_update_broker`；`test_pacman_confirmation_uses_current_plan_and_core_model` 通过。
+  - **E2E 隔离与测试夹具修复（不削弱断言）**：
+    - `pacmanUpdateWorkerExecutablePath()` 在 `COSMOS_SOFTWAREMODEL_BROKER_E2E` 下直接返回编译期 `PACMAN_UPDATE_WORKER_PATH`（隔离 session-bus 测试 worker），不再被构建目录遗留的同名 `pacman_update_worker` 抢占；这是历史 Broker-unknown 失败的真实根因（E2E 误连宿主真实 system broker，返回 Omarchy 根上下文拒绝而非隔离 Broker 的 unknown 预检）。
+    - `clickNamed` 在发送真实鼠标点击前自动把目标滚动到 Flickable / ScrollView 视口内（模拟用户滚动），修复设置页通知开关等屏幕外控件点击落到窗口外导致的测试假失败。
+    - npm 只读计划测试断言同步到当前更明确的产品文案（`versionConstraint` 为「未记录（npm 全局安装不保存版本约束或 pin）」、`dependencyImpact` / `scriptImpact` 为「未读取到已安装 package.json；…未评估」），保留「必须显式表达未知 / 未评估」的要求；阻塞计划兼容「未知」或「未记录」前缀。
+    - T3 批量选择测试按 QML `safeBatchUpdateChoices` 的过滤与排序计算 UI 索引（不再用未排序模型索引点击错误复选框）；首页 npm 轨道摘要期望同步为当前文案「Bun ≥2 个包」。
+  - **真实 AI Agent CLI 更新、排队、暂停、取消、重扫、核验验证**：
+    - 无头接口：本机用户级 uv 工具 `pygments` 2.19.2（无版本约束 receipt）被 `--agent-cli check` 识别为 candidate 2.21.1；`--agent-cli update --agent-cli-instance <pygments>` 执行 `uv tool upgrade pygments`，结果 `state=succeeded`、`fromVersion=2.19.2`、`toVersion=2.21.1`、`verified=true`、`verifiedVersion=2.21.1`；重扫实例 `currentVersion=2.21.1`、`status=up_to_date`。
+    - 真实 GUI（`/var/tmp/cosmos-build/cosmos_software_version_manager --size 1440x900 --reduced-motion --no-backdrop-blur`，Xvfb + 隔离 XDG，`UV_TOOL_DIR` 指向真实用户 uv 工具；pygments 重新降级到 2.19.2 后由真实 GUI 检查得到候选 2.21.1）：
+      1. 点击「暂停派发」→ `task-queue.json` `paused=true`，审计 `queue_paused`。
+      2. 在 AI Agent / CLI 页选中 pygments 点击「立即更新此实例」→ `task-1` 入队 `queued`，pygments 保持 2.19.2。
+      3. 在更新任务页点击「取消排队」→ `task-1` 状态 `cancelled`，审计保留 `cancelled`，pygments 保持 2.19.2；取消后暂停状态文案同步为「当前没有待派发更新」。
+      4. 再次入队 `task-2`；点击「恢复派发」后立即点击「暂停派发」→ 审计 `queue_resumed` / `revalidated` / `started` / `queue_paused`；`task-2` 在暂停状态下继续执行并进入 `verifying`；重新扫描约 19 秒后 `task-2` `succeeded`（`已更新并核验：2.19.2 → 2.21.1`），`agent-cli-updates.json` 记录 `verified=true`，`uv tool list` 显示 `pygments v2.21.1`，审计最终包含 `verified`。
+    - 真实 GUI 观察到的队列 UI 小缺陷同步修正：暂停且有排队任务时更新按钮显示「等待派发…」而非「正在更新…」（`Main.qml` / `AgentCliPage.qml`）；更新记录不再重复显示「已更新 · 已更新并核验」；暂停时取消排队任务后顶部状态同步为暂停等待计数或「当前没有待派发更新」。
+- **验证**
+  - QML `workbench_interaction_tests`：全量 172 个非 data 测试函数全部覆盖、0 产品失败（第一批 119 个通过、`/tmp/qml-full2.log` 在 600 秒超时前无失败；剩余 53 个在 `/tmp/qml-remain.log` 通过；唯一 `cleanupTestCase` 失败是命令误传 `_data` 函数名，已单独重跑 `test_workbench_minimum_scale_keeps_readable_content`：`Totals: 5 passed, 0 failed`、`EXIT=0`，`/tmp/qml-last.log`）。
+  - `software_model_broker_e2e`（`ctest -R '^software_model_broker_e2e$'`）：`1/1 Test #1: software_model_broker_e2e ........ Passed 25.10 sec`，`100% tests passed`，`EXIT=0`（`/tmp/e2e-run9.log`）；覆盖真实 SoftwareModel → Core 门控 → session-bus 测试 worker → 隔离 Broker → Main.qml 全链路（含 Broker-unknown 无授权阻断、npm 只读计划、T3 批量预检、通知设置、首页语义筛选等）。
+  - 主应用最终重建（`/tmp/build-main-final.log`）：`EXIT=0`；`--self-test`（隔离 XDG + offscreen + `dbus-run-session`）：`EXIT=0`，29 项 self-check 输出 `passed`、无失败项（`/tmp/selftest-final3.log`）。
+  - 真实 GUI 证据：`/tmp/agent-cli-check.json`、`/tmp/agent-cli-update.json`、`/tmp/cosmos-gui-final.png`、`/tmp/cosmos-gui-cancelled.png`、`/tmp/cosmos-gui-queued-paused.png`；隔离数据 `/tmp/cosmos-gui-real/data/Cosmos/cosmos-software-version-manager/task-queue.json` 与 `agent-cli-updates.json`。
+  - 未验证边界：P1-4 仍只能等下次真实系统更新复测；AUR 真机构建安装、真实桌面通知投递、真实 AppImage 联网替换、Omarchy 标准更新路径未在本轮执行；打包文件本轮未改动，未重新执行 `makepkg` / `pacman -U` 安装审计（保留 R13.2 `5d57e69` 证据，避免再次改动系统已安装包）；CI 仍只覆盖 flatpak 核心。
+- **当时进度**：全量 GUI/Broker 测试与真实 Agent CLI 更新 / 排队 / 暂停 / 取消 / 重扫 / 核验完成；P1-4 保持「待下次真实系统更新时复测」，其余真实端到端边界按需复测。
 
 ### 2026-12-30 11:05 · 修复剩余 6 项 self-check 失败与设置页 QML 基线（提交 `06986f7`）
 
