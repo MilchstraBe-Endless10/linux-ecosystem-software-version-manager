@@ -8007,6 +8007,7 @@ TestCase {
 
         const pauseSwitch = named("checkPolicyPauseSwitch")
         compare(pauseSwitch.checked, false)
+        verify(waitForPolish(mainWindow))
         const pauseSwitchGeometry = pointerInputDriver.geometryFor(pauseSwitch)
         verify(pauseSwitchGeometry.targetOwnsHit,
                "pause switch center must hit its control: " + JSON.stringify(pauseSwitchGeometry))

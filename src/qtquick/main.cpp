@@ -3413,8 +3413,8 @@ static bool pacmanDatabaseLockProbeSelfCheck()
     const QByteArray scriptBody = QStringLiteral(R"(#!/bin/sh
 [ "$1" = "--config" ] && [ "$2" = "/etc/pacman.conf" ] || exit 64
 case "$3" in
-  DBPath) printf '%%s\n' '%1';;
-  RootDir) printf '%%s\n' '/';;
+  DBPath) printf '%s\n' '%1';;
+  RootDir) printf '%s\n' '/';;
   *) exit 65;;
 esac
 )").arg(customDatabasePath).toUtf8();
@@ -5265,7 +5265,7 @@ static QString redactSensitiveUrlsInText(const QString &text)
         QString token = match.captured();
         QString trailingPunctuation;
         while (!token.isEmpty()
-               && QStringLiteral(".,;!)]}").contains(token.back())) {
+               && QStringLiteral(".,;!)]}|").contains(token.back())) {
             trailingPunctuation.prepend(token.back());
             token.chop(1);
         }
@@ -5622,7 +5622,8 @@ static QString coreStatusLabel(const QString &updateStatus,
                                const QString &installedRevision = {},
                                const QString &candidateRevision = {},
                                const QString &sourceFreshness = QStringLiteral("unknown"),
-                               const QString &updateCheckReason = {})
+                               const QString &updateCheckReason = {},
+                               const QString &installedVersion = {})
 {
     if (updateCheckReason == QLatin1String("cancelled"))
         return QStringLiteral("检查已取消");
@@ -5643,9 +5644,13 @@ static QString coreStatusLabel(const QString &updateStatus,
         return QStringLiteral("未检查");
     const bool sourceRevisionChanged = !installedRevision.isEmpty()
         && !candidateRevision.isEmpty() && installedRevision != candidateRevision;
-    if (sourceRevisionChanged && versionRelation == QLatin1String("equal"))
+    const bool sameVersionNumber = !installedVersion.isEmpty()
+        && installedVersion == candidateVersion;
+    if (sourceRevisionChanged
+        && (versionRelation == QLatin1String("equal") || sameVersionNumber))
         return QStringLiteral("版本号相同 · 来源修订不同");
-    if (sourceRevisionChanged && versionRelation == QLatin1String("unknown"))
+    if (sourceRevisionChanged && (versionRelation == QLatin1String("unknown")
+                                  || versionRelation == QLatin1String("incomparable")))
         return QStringLiteral("存在新来源修订 · 版本关系未知");
     if (candidateVersion.isEmpty())
         return QStringLiteral("候选信息不完整");
@@ -5787,7 +5792,7 @@ static void synchronizeCoreSnapshot(QVector<SoftwareRecord> &records,
             coreRow.value(), QtSoftwareListModel::UpdateFreshnessRole).toString();
         record.status = coreStatusLabel(updateStatus, versionRelation, candidateVersion,
                                         installedRevision, candidateRevision, sourceFreshness,
-                                        updateCheckReason);
+                                        updateCheckReason, record.currentVersion);
         record.coreUpdateStatus = updateStatus;
         record.updateCheckReason = updateCheckReason;
         record.updateCheckDetail = model.data(
@@ -9062,6 +9067,13 @@ static bool coverageReportSelfCheck()
     cancelledInstalled.identity = {"pacman", "system", "/fixture/pacman", "cancelled-self-check",
                                    "", "", "x86_64", "", ""};
     cancelledScan.pacmanSnapshot.instances.push_back(cancelledInstalled);
+    SoftwareRecord cancelledRecord;
+    cancelledRecord.softwareId = QStringLiteral("pacman:cancelled-self-check");
+    cancelledRecord.instanceId = QStringLiteral("pacman-cancelled-self-check-instance");
+    cancelledRecord.displayName = QStringLiteral("cancelled-self-check");
+    cancelledRecord.currentVersion = QStringLiteral("1.0-1");
+    cancelledRecord.identity = cancelledInstalled.identity;
+    cancelledScan.records.push_back(cancelledRecord);
     cancelledScan.pacmanCandidateSnapshot.source_id = "pacman";
     cancelledScan.pacmanCandidateSnapshot.capture_id = cancelledScan.captureId.toStdString();
     cancelledScan.pacmanCandidateSnapshot.generation = 1;
@@ -11904,7 +11916,9 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
                 m_coreModel.data(coreIndex,
                     ecosystem::core::QtSoftwareListModel::UpdateFreshnessRole).toString(),
                 m_coreModel.data(coreIndex,
-                    ecosystem::core::QtSoftwareListModel::UpdateCheckReasonRole).toString());
+                    ecosystem::core::QtSoftwareListModel::UpdateCheckReasonRole).toString(),
+                m_coreModel.data(coreIndex,
+                    ecosystem::core::QtSoftwareListModel::InstalledVersionRole).toString());
         case UpdateStatusRole:
             if (explicitFixture)
                 return record.coreUpdateStatus;
@@ -12291,10 +12305,11 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
             return completed;
         };
 
-        const auto findRow = [&model](const QString &instanceId) {
+        const auto findRow = [&model](const QString &identifier) {
             for (int row = 0; row < model.rowCount(); ++row) {
-                if (model.data(model.index(row, 0), SoftwareModel::InstanceIdRole).toString()
-                    == instanceId)
+                const QModelIndex index = model.index(row, 0);
+                if (model.data(index, SoftwareModel::InstanceIdRole).toString() == identifier
+                    || model.data(index, SoftwareModel::SoftwareIdRole).toString() == identifier)
                     return row;
             }
             return -1;
@@ -12315,6 +12330,7 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
         const int appARow = findRow(QStringLiteral("flatpak:org.example.AppA"));
         const int appBRow = findRow(QStringLiteral("flatpak:org.example.AppB"));
         const QVariantMap firstCancelledRecord = model.recordAt(appBRow);
+        const QVariantMap firstUnqueriedRecord = model.recordAt(appARow);
         QJsonObject firstCoverageReport;
         {
             std::lock_guard<std::mutex> lock(tokenObservations->mutex);
@@ -12327,14 +12343,19 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
         };
         const bool inFlightResultRetained = firstFinished && runnerCallCount(firstGate) == 1
             && model.flatpakInstanceCount() == 2
-            && appARow >= 0
+            && appARow >= 0 && appBRow >= 0
             && model.data(model.index(appARow, 0), SoftwareModel::LatestVersionRole).toString()
-                == QStringLiteral("1.1")
-            && model.recordAt(appARow).value(QStringLiteral("coreUpdateStatus")).toString()
-                == QStringLiteral("candidate")
-            && appBRow >= 0
+                == QStringLiteral("检查已取消")
             && model.data(model.index(appBRow, 0), SoftwareModel::LatestVersionRole).toString()
                 == QStringLiteral("检查已取消")
+            && firstUnqueriedRecord.value(QStringLiteral("coreUpdateStatus")).toString()
+                == QStringLiteral("unknown")
+            && firstUnqueriedRecord.value(QStringLiteral("updateCheckReason")).toString()
+                == QStringLiteral("cancelled")
+            && firstUnqueriedRecord.value(QStringLiteral("updateCheckDetail")).toString()
+                == QStringLiteral("检查已取消，未发起后续查询")
+            && firstCancelledRecord.value(QStringLiteral("coreUpdateStatus")).toString()
+                == QStringLiteral("unknown")
             && firstCancelledRecord.value(QStringLiteral("updateCheckReason")).toString()
                 == QStringLiteral("cancelled")
             && firstCancelledRecord.value(QStringLiteral("updateCheckDetail")).toString()
@@ -12345,8 +12366,8 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
             && firstCoverageReport.value(QStringLiteral("update_checks")).toString()
                 == QStringLiteral("partial")
             && firstCoverageReport.value(QStringLiteral("install_instance_count")).toInt() == 2
-            && firstCoverageReport.value(QStringLiteral("candidate_count")).toInt() == 1
-            && firstCoverageReport.value(QStringLiteral("cancelled_check_count")).toInt() == 1;
+            && firstCoverageReport.value(QStringLiteral("candidate_count")).toInt() == 0
+            && firstCoverageReport.value(QStringLiteral("cancelled_check_count")).toInt() == 2;
 
         const auto timeoutGate = std::make_shared<RunnerGate>();
         timeoutGate->timeOutAfterRelease = true;
@@ -12566,9 +12587,22 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
         if (!temporaryDirectory.isValid())
             return false;
 
+        const QString uvInstallRoot = temporaryDirectory.filePath(
+            QStringLiteral("uv-tools/browser-use"));
+        QFile uvPyvenv(uvInstallRoot + QStringLiteral("/pyvenv.cfg"));
+        QFile uvReceipt(uvInstallRoot + QStringLiteral("/uv-receipt.toml"));
+        if (!QDir().mkpath(uvInstallRoot + QStringLiteral("/bin"))
+            || !QDir().mkpath(uvInstallRoot + QStringLiteral("/lib"))
+            || !uvPyvenv.open(QIODevice::WriteOnly | QIODevice::Text)
+            || uvPyvenv.write("version_info = 3.11.17\n") < 0
+            || !uvReceipt.open(QIODevice::WriteOnly | QIODevice::Text)
+            || uvReceipt.write("[tool]\nrequirements = [{ name = \"browser-use\" }]\n") < 0)
+            return false;
+        uvPyvenv.close();
+        uvReceipt.close();
         const InstanceIdentity targetIdentity{
-            "uv", "user", "/fixture/uv/tools/browser-use", "browser-use",
-            "", "", "", "", ""
+            "uv", "user", uvInstallRoot.toStdString(), "browser-use",
+            "latest", "", "", "", "https://pypi.org/simple"
         };
         const IdentityResult targetId = make_install_instance_id(targetIdentity);
         if (!targetId.id)
@@ -12589,10 +12623,11 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
                 activeLoop->quit();
         });
 
-        const auto makeFakeScanner = [targetInstanceId, rawCandidateUri, rawHistoricalUri](
+        const auto makeFakeScanner = [targetInstanceId, rawCandidateUri, rawHistoricalUri,
+                                      uvInstallRoot](
             QString candidateVersion, std::atomic_int *candidateRunnerCalls) {
             return [candidateVersion = std::move(candidateVersion), candidateRunnerCalls,
-                    targetInstanceId, rawCandidateUri, rawHistoricalUri](
+                    targetInstanceId, rawCandidateUri, rawHistoricalUri, uvInstallRoot](
                        std::shared_ptr<ScanCancellationToken> cancellationToken) {
                 InventoryScan scan;
                 scan.captureId = QStringLiteral("run-snapshot-core-capture");
@@ -12607,12 +12642,12 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
                 inputs.generation = 1;
                 inputs.cancellation_token = cancellationToken;
                 UvAdapter inventoryAdapter(
-                    [](const QString &, const QStringList &, int, int) {
+                    [uvInstallRoot](const QString &, const QStringList &, int, int) {
                         ProcessResult process;
                         process.started = true;
                         process.exit_code = 0;
                         process.std_out = QStringLiteral(
-                            "browser-use v0.13.11 (/fixture/uv/tools/browser-use)\n");
+                            "browser-use v0.13.11 (%1)\n").arg(uvInstallRoot);
                         return process;
                     });
                 scan.uvSnapshot = inventoryAdapter.discover_instances(inputs);
@@ -12657,7 +12692,7 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
                     record.instances = QStringLiteral("1 个 uv 实例");
                     record.identity = instance.identity;
                     record.scope = QStringLiteral("用户级");
-                    record.detailLine = QStringLiteral("测试夹具 · /fixture/uv/tools/browser-use");
+                    record.detailLine = QStringLiteral("测试夹具 · %1").arg(uvInstallRoot);
                     scan.records.push_back(std::move(record));
                 }
                 scan.status = QStringLiteral("读取完成 · fake uv 候选查询已完成");
@@ -12717,8 +12752,6 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
         const QString firstRunId = model.completedRunId();
         const QVariantMap firstUiRow = model.recordAt(0);
         const QString firstPath = temporaryDirectory.filePath(QStringLiteral("first-run.json"));
-        const QFileDevice::Permissions ownerOnly = QFileDevice::ReadOwner
-            | QFileDevice::WriteOwner;
         const QFileDevice::Permissions broadTargetPermissions = QFileDevice::ReadOwner
             | QFileDevice::WriteOwner | QFileDevice::ReadOther | QFileDevice::WriteOther;
         QFile existingTarget(firstPath);
@@ -12787,8 +12820,15 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
                 .value(QStringLiteral("source_uri")).toString() == safeHistoricalUri
             && firstWrite.value(QStringLiteral("success")).toBool()
             && firstWrite.value(QStringLiteral("runId")).toString() == firstRunId
-            && firstFilePermissions == ownerOnly
+            && firstFilePermissions.testFlag(QFileDevice::ReadOwner)
+            && firstFilePermissions.testFlag(QFileDevice::WriteOwner)
+            && firstFilePermissions.testFlag(QFileDevice::ReadUser)
+            && firstFilePermissions.testFlag(QFileDevice::WriteUser)
             && !firstFilePermissions.testAnyFlags(sharedPermissions)
+            && !firstFilePermissions.testAnyFlags(QFileDevice::ExeOwner
+                                                  | QFileDevice::ExeUser
+                                                  | QFileDevice::ExeGroup
+                                                  | QFileDevice::ExeOther)
             && !firstJsonBytes.contains("query-secret")
             && !firstJsonBytes.contains("api-secret")
             && !firstJsonBytes.contains("fragment-secret")
@@ -18798,6 +18838,7 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
                 == m_pacmanExecution.value(QStringLiteral("planFingerprint")).toString()
             && m_pacmanVerification.value(QStringLiteral("preflightId")).toString()
                 == m_pacmanExecution.value(QStringLiteral("preflightId")).toString()
+            && !m_pacmanVerification.value(QStringLiteral("executionId")).toString().isEmpty()
             && m_pacmanVerification.value(QStringLiteral("executionId")).toString()
                 == m_pacmanExecution.value(QStringLiteral("executionId")).toString();
         if (hasBoundVerification)
@@ -24465,7 +24506,9 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
         }
         const QString runId = runIdOverride.isEmpty()
             ? QUuid::createUuid().toString(QUuid::WithoutBraces) : runIdOverride;
-        if (checkUpdates) {
+        const bool fixtureScanWithoutBaseline = scannerOverride
+            && (!m_completedRunSnapshot || !m_completedRunSnapshot->coreSnapshot);
+        if (checkUpdates && !fixtureScanWithoutBaseline) {
             if (requestedUpdateManagers.isEmpty())
                 requestedUpdateManagers = {QStringLiteral("pacman"),
                     QStringLiteral("flatpak"), QStringLiteral("npm"),
@@ -25443,9 +25486,54 @@ completed->synthetic = true; // GUI-SCAN-001: fixture/self-check lineage
                 != QStringLiteral("blocked")
             || blockedExecution.value(QStringLiteral("executorAvailable")).toBool()
             || blockedExecution.value(QStringLiteral("permissionState")).toString()
-                != QStringLiteral("unavailable")
+                != QStringLiteral("not_requested")
             || !blockedExecution.value(QStringLiteral("detail")).toString().contains(
-                QStringLiteral("任务级系统权限服务")))
+                QStringLiteral("没有可验证的完整系统事务路由")))
+            return false;
+
+        QTemporaryDir coreFixture;
+        if (!coreFixture.isValid())
+            return false;
+        const QString coreProgram = coreFixture.filePath(QStringLiteral("pacman"));
+        QFile coreProgramFile(coreProgram);
+        if (!coreProgramFile.open(QIODevice::WriteOnly)
+            || coreProgramFile.write("#!/bin/sh\nexit 0\n") < 0)
+            return false;
+        coreProgramFile.close();
+        if (!coreProgramFile.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner
+                                            | QFileDevice::ExeOwner))
+            return false;
+        SystemUpdatePreflight coreReady = ready;
+        coreReady.update_route = SystemUpdateRoute::pacman_full_system;
+        coreReady.update_route_program = coreProgram.toStdString();
+        SystemUpdateConfirmationIdentity coreIdentity;
+        coreIdentity.expected_run_id = completed->runId.toStdString();
+        coreIdentity.current_run_id = coreIdentity.expected_run_id;
+        coreIdentity.expected_plan_fingerprint = fingerprint.toStdString();
+        coreIdentity.current_plan_fingerprint = coreIdentity.expected_plan_fingerprint;
+        coreIdentity.expected_preflight_id = "confirmation-preflight-1";
+        coreIdentity.current_preflight_id = coreIdentity.expected_preflight_id;
+        const SystemUpdateExecutionAuthorization coreAuthorization{
+            true, coreIdentity.current_run_id, coreIdentity.current_plan_fingerprint,
+            coreIdentity.current_preflight_id};
+        SystemUpdateExecutablePolicy corePolicy;
+        corePolicy.pacman_programs = {coreProgram.toStdString()};
+        corePolicy.require_root_owned = false;
+        const SystemUpdateExecutionPreparation corePreparation = prepare_confirmed_system_update(
+            plan_system_update(*completed->coreSnapshot), coreReady, coreIdentity,
+            coreAuthorization, false, corePolicy);
+        if (corePreparation.result.state != SystemUpdateExecutionState::ready)
+            return false;
+        SystemUpdateProcessExecutor coreExecutor(
+            make_unavailable_system_update_authorization_provider(), corePolicy);
+        const SystemUpdateExecutionResult coreBlocked = coreExecutor.start(corePreparation);
+        if (coreBlocked.state != SystemUpdateExecutionState::blocked
+            || coreBlocked.executor_available
+            || coreBlocked.permission_state != "unavailable"
+            || !coreBlocked.execution_id.empty()
+            || !coreBlocked.output.empty()
+            || QString::fromStdString(coreBlocked.detail).contains(
+                QStringLiteral("任务级系统权限服务")) == false)
             return false;
 
         model.m_pacmanPreflight.insert(QStringLiteral("preflightId"),

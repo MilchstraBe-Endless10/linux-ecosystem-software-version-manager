@@ -9872,325 +9872,6 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     spacing: 14
 
-                    MotionSurface {
-                        objectName: "displayPreferences"
-                        Layout.fillWidth: true
-                        implicitHeight: routedPage.shortPage ? 64 : 100
-                        surfaceColor: (root.darkMode ? root.nightSurface : "#ecffffff")
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.margins: 12
-                            spacing: 16
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                LiteralText { text: "界面与动效"; font.pixelSize: 17; font.bold: true; color: root.ink }
-                                LiteralText {
-                                    Layout.fillWidth: true
-                                    elide: Text.ElideRight
-                                    text: root.lowEffects ? "实底显示，关闭背景模糊与粒子" : "玻璃质感   ·   原生动效与清单密度"
-                                    visible: !routedPage.shortPage
-                                    font.pixelSize: 12
-                                    color: root.mutedInk
-                                }
-                            }
-                            MotionCheckBox {
-                                objectName: "settingsReduceMotion"
-                                text: "减少动态"
-                                checked: root.reducedMotion
-                                onToggled: root.setMotionPreference(checked)
-                            }
-                            MotionCheckBox {
-                                objectName: "settingsDenseRows"
-                                text: "紧凑清单"
-                                checked: appearance.denseRows
-                                onToggled: appearance.denseRows = checked
-                            }
-                            MotionCheckBox {
-                                objectName: "settingsSolidSurfaces"
-                                text: "低特效"
-                                checked: appearance.solidSurfaces
-                                Accessible.description: "实底表格与详情，关闭背景模糊、粒子与导航光晕"
-                                onToggled: appearance.solidSurfaces = checked
-                            }
-                        }
-                    }
-                    MotionSurface {
-                        objectName: "themeNetworkPreferences"
-                        Layout.fillWidth: true
-                        implicitHeight: preferenceRows.implicitHeight + 24
-                        ColumnLayout {
-                            id: preferenceRows
-                            anchors.fill: parent
-                            anchors.margins: 12
-                            spacing: 6
-                            RowLayout {
-                                Layout.fillWidth: true
-                                LiteralText { text: "界面主题"; font.bold: true; color: root.ink; Layout.fillWidth: true }
-                                ComboBox {
-                                    objectName: "settingsTheme"
-                                    Accessible.name: "界面主题"
-                                    model: ["浅色", "深色", "跟随系统"]
-                                    currentIndex: Math.max(0, ["light", "dark", "system"].indexOf(appearance.colorMode))
-                                    onActivated: function(index) { appearance.colorMode = ["light", "dark", "system"][index]; appearance.sync() }
-                                }
-                            }
-                            QueryPortEditor { manager: false; Layout.fillWidth: true }
-                            QueryPortEditor { manager: true; Layout.fillWidth: true }
-                            LiteralText {
-                                Layout.fillWidth: true
-                                text: "填 0 恢复默认。管理器端口仅传给 mise、Flatpak 和 checkupdates 的只读查询进程。是否采用由工具和 NO_PROXY 决定，其他渠道保持原设置。"
-                                color: root.mutedInk
-                                wrapMode: Text.Wrap
-                                font.pixelSize: 12
-                            }
-                        }
-                    }
-                    MotionSurface {
-                        objectName: "desktopNotificationSettingsCard"
-                        Layout.fillWidth: true
-                        implicitHeight: desktopNotificationSettings.implicitHeight + 28
-                        radius: 18
-                        surfaceColor: (root.darkMode ? root.nightSurface : "#ffffff")
-
-                        ColumnLayout {
-                            id: desktopNotificationSettings
-                            property bool rulesExpanded: false
-                            anchors.fill: parent
-                            anchors.margins: 16
-                            spacing: 8
-                            LiteralText {
-                                text: "桌面通知"
-                                color: root.ink
-                                font.pixelSize: 17
-                                font.bold: true
-                            }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                MotionSwitch {
-                                    objectName: "desktopNotificationsEnabledSwitch"
-                                    text: "启用桌面通知"
-                                checked: softwareModel.desktopNotificationsEnabled === true
-                                    onToggled: softwareModel.setDesktopNotificationsEnabled(checked)
-                                }
-                                LiteralText {
-                                    text: "启用桌面通知"
-                                    color: root.ink
-                                    font.pixelSize: 12
-                                    Layout.alignment: Qt.AlignVCenter
-                                }
-                                MotionSwitch {
-                                    objectName: "doNotDisturbEnabledSwitch"
-                                    text: "免打扰"
-                                checked: softwareModel.doNotDisturbEnabled === true
-                                    onToggled: softwareModel.setDoNotDisturbEnabled(checked)
-                                }
-                                LiteralText {
-                                    text: "免打扰"
-                                    color: root.ink
-                                    font.pixelSize: 12
-                                    Layout.alignment: Qt.AlignVCenter
-                                }
-                                Item { Layout.fillWidth: true }
-                            }
-                            LiteralText {
-                                objectName: "desktopNotificationStatus"
-                                Layout.fillWidth: true
-                                text: softwareModel.desktopNotificationStatus || "桌面通知状态未知"
-                                color: text.indexOf("失败") >= 0 || text.indexOf("不可用") >= 0
-                                    || text.indexOf("损坏") >= 0 ? "#9a6315" : root.mutedInk
-                                wrapMode: Text.WordWrap
-                            }
-                            LiteralText {
-                                Layout.fillWidth: true
-                                text: "免打扰期间，事件仍保存在通知历史中。解除后不会补发，紧急例外当前关闭。"
-                                color: root.mutedInk
-                                font.pixelSize: 11
-                                wrapMode: Text.WordWrap
-                            }
-                            MotionButton {
-                                objectName: "notificationRuleEditorToggle"
-                                text: desktopNotificationSettings.rulesExpanded
-                                    ? "收起细粒度投递规则" : "编辑细粒度投递规则"
-                                onClicked: desktopNotificationSettings.rulesExpanded =
-                                    !desktopNotificationSettings.rulesExpanded
-                            }
-                            Rectangle {
-                                visible: desktopNotificationSettings.rulesExpanded
-                                Layout.fillWidth: true
-                                implicitHeight: notificationRuleEditor.implicitHeight + 20
-                                radius: 10
-                                color: (root.darkMode ? root.nightSurface : "#f1f4fb")
-                                border.color: root.line
-
-                                ColumnLayout {
-                                    id: notificationRuleEditor
-                                    anchors.fill: parent
-                                    anchors.margins: 10
-                                    spacing: 7
-
-                                    LiteralText {
-                                        text: "细粒度投递规则"
-                                        color: root.ink
-                                        font.pixelSize: 14
-                                        font.bold: true
-                                    }
-                                    LiteralText {
-                                        Layout.fillWidth: true
-                                        text: "事件类型、适配器 ID 和实例 ID 来自 Core 稳定身份；npm 的具体 Registry 仅在当前候选查询提供精确证据时显示为不含 URL 的指纹。适配器规则覆盖该适配器，Registry 指纹规则只匹配该具体来源。名称不会参与匹配。多个匹配规则结论冲突时安全静默并记录原因；系统事务不会猜测包实例或 Registry。设置变更只影响新事件，不会补发历史。"
-                                        color: root.mutedInk
-                                        font.pixelSize: 10
-                                        wrapMode: Text.WordWrap
-                                    }
-                                    GridLayout {
-                                        Layout.fillWidth: true
-                                        columns: 2
-                                        columnSpacing: 8
-                                        rowSpacing: 6
-
-                                        MotionComboBox {
-                                            id: notificationRuleEventType
-                                            objectName: "notificationRuleEventType"
-                                            Layout.fillWidth: true
-                                            model: [
-                                                { label: "发现可更新", value: "update_available" },
-                                                { label: "来源不可用", value: "source_unavailable" },
-                                                { label: "来源检查失败", value: "source_check_failed" },
-                                                { label: "系统事务失败", value: "system_update_failed" },
-                                                { label: "系统事务核验完成", value: "system_update_completed" },
-                                                { label: "系统事务待核实", value: "system_update_unknown" }
-                                            ]
-                                            textRole: "label"
-                                            valueRole: "value"
-                                        }
-                                        MotionComboBox {
-                                            id: notificationRuleAction
-                                            objectName: "notificationRuleAction"
-                                            Layout.fillWidth: true
-                                            model: [
-                                                { label: "允许桌面提醒", value: "notify" },
-                                                { label: "静默桌面提醒", value: "mute" }
-                                            ]
-                                            textRole: "label"
-                                            valueRole: "value"
-                                        }
-                                        MotionTextField {
-                                            id: notificationRuleSourceId
-                                            objectName: "notificationRuleSourceId"
-                                            Layout.fillWidth: true
-                                            placeholderText: "适配器 ID（如 npm-global；留空不限定）"
-                                            selectByMouse: true
-                                        }
-                                        MotionComboBox {
-                                            id: notificationRuleQuerySourceIdentity
-                                            objectName: "notificationRuleQuerySourceIdentity"
-                                            Layout.fillWidth: true
-                                            Layout.columnSpan: 2
-                                            model: root.currentPageId === "settings" && notificationRuleEditor.visible
-                                                ? root.notificationRegistryIdentityOptions() : []
-                                            textRole: "label"
-                                            valueRole: "value"
-                                        }
-                                        MotionTextField {
-                                            id: notificationRuleInstanceId
-                                            objectName: "notificationRuleInstanceId"
-                                            Layout.fillWidth: true
-                                            Layout.columnSpan: 2
-                                            placeholderText: "安装实例稳定 ID（留空表示所有实例）"
-                                            selectByMouse: true
-                                        }
-                                    }
-                                    MotionButton {
-                                        objectName: "notificationRuleSave"
-                                        text: "保存或更新规则"
-                                        onClicked: softwareModel.setDesktopNotificationRule(
-                                            notificationRuleEventType.currentValue,
-                                            notificationRuleSourceId.text,
-                                            notificationRuleQuerySourceIdentity.currentValue,
-                                            notificationRuleInstanceId.text,
-                                            notificationRuleAction.currentValue)
-                                    }
-                                    Repeater {
-                                        objectName: "notificationRuleList"
-                                        model: softwareModel.desktopNotificationRules
-                                        delegate: RowLayout {
-                                            required property var modelData
-                                            required property int index
-                                            Layout.fillWidth: true
-                                            spacing: 6
-                                            LiteralText {
-                                                objectName: "notificationRuleEntry_" + index
-                                                Layout.fillWidth: true
-                                                text: "%1 · %2 · %3"
-                                                    .arg(root.notificationEventTypeLabel(modelData.eventType))
-                                                    .arg(root.notificationRuleScopeLabel(modelData))
-                                                    .arg(modelData.action === "notify" ? "允许" : "静默")
-                                                color: root.ink
-                                                font.pixelSize: 10
-                                                wrapMode: Text.WrapAnywhere
-                                            }
-                                            MotionButton {
-                                                objectName: "notificationRuleRemove_" + index
-                                                text: "移除"
-                                                onClicked: softwareModel.removeDesktopNotificationRule(
-                                                    modelData.eventType, modelData.sourceId,
-                                                    modelData.querySourceIdentityId,
-                                                    modelData.instanceId)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        objectName: "systemUpdateRouteCard"
-                        Layout.fillWidth: true
-                        implicitHeight: systemUpdateRouteCardContent.implicitHeight + 28
-                        radius: 16
-                        color: (root.darkMode ? root.nightSurface : "#f7ffffff")
-                        border.color: root.line
-
-                        ColumnLayout {
-                            id: systemUpdateRouteCardContent
-                            anchors.fill: parent
-                            anchors.margins: 16
-                            spacing: 10
-
-                            LiteralText {
-                                text: "系统更新路径"
-                                color: root.ink
-                                font.pixelSize: 18
-                                font.bold: true
-                            }
-                            LiteralText {
-                                Layout.fillWidth: true
-                                text: "决定 pacman 完整系统事务使用哪条路径。自动模式在 Omarchy 上优先 Omarchy 标准流程；选择 pacman 完整系统事务时直接执行 pacman -Syu（经系统 Broker 授权与人工确认）。"
-                                color: root.mutedInk
-                                wrapMode: Text.WordWrap
-                            }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
-                                LiteralText {
-                                    text: "当前路径"
-                                    color: root.ink
-                                    Layout.alignment: Qt.AlignVCenter
-                                }
-                                ComboBox {
-                                    objectName: "systemUpdateRouteCombo"
-                                    Accessible.name: "系统更新路径"
-                                    Layout.preferredWidth: 320
-                                    model: ["自动（Omarchy 标准流程优先）", "pacman 完整系统事务（pacman -Syu）"]
-                                    currentIndex: softwareModel.pacmanRoutePreference === "pacman_full_system" ? 1 : 0
-                                    onActivated: function(index) {
-                                        softwareModel.setPacmanRoutePreference(index === 1 ? "pacman_full_system" : "auto")
-                                    }
-                                }
-                            }
-                        }
-                    }
-
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: globalPolicyCard.implicitHeight + 28
@@ -10919,6 +10600,326 @@ ApplicationWindow {
                             }
                         }
                     }
+
+                    MotionSurface {
+                        objectName: "displayPreferences"
+                        Layout.fillWidth: true
+                        implicitHeight: routedPage.shortPage ? 64 : 100
+                        surfaceColor: (root.darkMode ? root.nightSurface : "#ecffffff")
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.margins: 12
+                            spacing: 16
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                LiteralText { text: "界面与动效"; font.pixelSize: 17; font.bold: true; color: root.ink }
+                                LiteralText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: root.lowEffects ? "实底显示，关闭背景模糊与粒子" : "玻璃质感   ·   原生动效与清单密度"
+                                    visible: !routedPage.shortPage
+                                    font.pixelSize: 12
+                                    color: root.mutedInk
+                                }
+                            }
+                            MotionCheckBox {
+                                objectName: "settingsReduceMotion"
+                                text: "减少动态"
+                                checked: root.reducedMotion
+                                onToggled: root.setMotionPreference(checked)
+                            }
+                            MotionCheckBox {
+                                objectName: "settingsDenseRows"
+                                text: "紧凑清单"
+                                checked: appearance.denseRows
+                                onToggled: appearance.denseRows = checked
+                            }
+                            MotionCheckBox {
+                                objectName: "settingsSolidSurfaces"
+                                text: "低特效"
+                                checked: appearance.solidSurfaces
+                                Accessible.description: "实底表格与详情，关闭背景模糊、粒子与导航光晕"
+                                onToggled: appearance.solidSurfaces = checked
+                            }
+                        }
+                    }
+                    MotionSurface {
+                        objectName: "themeNetworkPreferences"
+                        Layout.fillWidth: true
+                        implicitHeight: preferenceRows.implicitHeight + 24
+                        ColumnLayout {
+                            id: preferenceRows
+                            anchors.fill: parent
+                            anchors.margins: 12
+                            spacing: 6
+                            RowLayout {
+                                Layout.fillWidth: true
+                                LiteralText { text: "界面主题"; font.bold: true; color: root.ink; Layout.fillWidth: true }
+                                ComboBox {
+                                    objectName: "settingsTheme"
+                                    Accessible.name: "界面主题"
+                                    model: ["浅色", "深色", "跟随系统"]
+                                    currentIndex: Math.max(0, ["light", "dark", "system"].indexOf(appearance.colorMode))
+                                    onActivated: function(index) { appearance.colorMode = ["light", "dark", "system"][index]; appearance.sync() }
+                                }
+                            }
+                            QueryPortEditor { manager: false; Layout.fillWidth: true }
+                            QueryPortEditor { manager: true; Layout.fillWidth: true }
+                            LiteralText {
+                                Layout.fillWidth: true
+                                text: "填 0 恢复默认。管理器端口仅传给 mise、Flatpak 和 checkupdates 的只读查询进程。是否采用由工具和 NO_PROXY 决定，其他渠道保持原设置。"
+                                color: root.mutedInk
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 12
+                            }
+                        }
+                    }
+                    MotionSurface {
+                        objectName: "desktopNotificationSettingsCard"
+                        Layout.fillWidth: true
+                        implicitHeight: desktopNotificationSettings.implicitHeight + 28
+                        radius: 18
+                        surfaceColor: (root.darkMode ? root.nightSurface : "#ffffff")
+
+                        ColumnLayout {
+                            id: desktopNotificationSettings
+                            property bool rulesExpanded: false
+                            anchors.fill: parent
+                            anchors.margins: 16
+                            spacing: 8
+                            LiteralText {
+                                text: "桌面通知"
+                                color: root.ink
+                                font.pixelSize: 17
+                                font.bold: true
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                MotionSwitch {
+                                    objectName: "desktopNotificationsEnabledSwitch"
+                                    text: "启用桌面通知"
+                                checked: softwareModel.desktopNotificationsEnabled === true
+                                    onToggled: softwareModel.setDesktopNotificationsEnabled(checked)
+                                }
+                                LiteralText {
+                                    text: "启用桌面通知"
+                                    color: root.ink
+                                    font.pixelSize: 12
+                                    Layout.alignment: Qt.AlignVCenter
+                                }
+                                MotionSwitch {
+                                    objectName: "doNotDisturbEnabledSwitch"
+                                    text: "免打扰"
+                                checked: softwareModel.doNotDisturbEnabled === true
+                                    onToggled: softwareModel.setDoNotDisturbEnabled(checked)
+                                }
+                                LiteralText {
+                                    text: "免打扰"
+                                    color: root.ink
+                                    font.pixelSize: 12
+                                    Layout.alignment: Qt.AlignVCenter
+                                }
+                                Item { Layout.fillWidth: true }
+                            }
+                            LiteralText {
+                                objectName: "desktopNotificationStatus"
+                                Layout.fillWidth: true
+                                text: softwareModel.desktopNotificationStatus || "桌面通知状态未知"
+                                color: text.indexOf("失败") >= 0 || text.indexOf("不可用") >= 0
+                                    || text.indexOf("损坏") >= 0 ? "#9a6315" : root.mutedInk
+                                wrapMode: Text.WordWrap
+                            }
+                            LiteralText {
+                                Layout.fillWidth: true
+                                text: "免打扰期间，事件仍保存在通知历史中。解除后不会补发，紧急例外当前关闭。"
+                                color: root.mutedInk
+                                font.pixelSize: 11
+                                wrapMode: Text.WordWrap
+                            }
+                            MotionButton {
+                                objectName: "notificationRuleEditorToggle"
+                                text: desktopNotificationSettings.rulesExpanded
+                                    ? "收起细粒度投递规则" : "编辑细粒度投递规则"
+                                onClicked: desktopNotificationSettings.rulesExpanded =
+                                    !desktopNotificationSettings.rulesExpanded
+                            }
+                            Rectangle {
+                                visible: desktopNotificationSettings.rulesExpanded
+                                Layout.fillWidth: true
+                                implicitHeight: notificationRuleEditor.implicitHeight + 20
+                                radius: 10
+                                color: (root.darkMode ? root.nightSurface : "#f1f4fb")
+                                border.color: root.line
+
+                                ColumnLayout {
+                                    id: notificationRuleEditor
+                                    anchors.fill: parent
+                                    anchors.margins: 10
+                                    spacing: 7
+
+                                    LiteralText {
+                                        text: "细粒度投递规则"
+                                        color: root.ink
+                                        font.pixelSize: 14
+                                        font.bold: true
+                                    }
+                                    LiteralText {
+                                        Layout.fillWidth: true
+                                        text: "事件类型、适配器 ID 和实例 ID 来自 Core 稳定身份；npm 的具体 Registry 仅在当前候选查询提供精确证据时显示为不含 URL 的指纹。适配器规则覆盖该适配器，Registry 指纹规则只匹配该具体来源。名称不会参与匹配。多个匹配规则结论冲突时安全静默并记录原因；系统事务不会猜测包实例或 Registry。设置变更只影响新事件，不会补发历史。"
+                                        color: root.mutedInk
+                                        font.pixelSize: 10
+                                        wrapMode: Text.WordWrap
+                                    }
+                                    GridLayout {
+                                        Layout.fillWidth: true
+                                        columns: 2
+                                        columnSpacing: 8
+                                        rowSpacing: 6
+
+                                        MotionComboBox {
+                                            id: notificationRuleEventType
+                                            objectName: "notificationRuleEventType"
+                                            Layout.fillWidth: true
+                                            model: [
+                                                { label: "发现可更新", value: "update_available" },
+                                                { label: "来源不可用", value: "source_unavailable" },
+                                                { label: "来源检查失败", value: "source_check_failed" },
+                                                { label: "系统事务失败", value: "system_update_failed" },
+                                                { label: "系统事务核验完成", value: "system_update_completed" },
+                                                { label: "系统事务待核实", value: "system_update_unknown" }
+                                            ]
+                                            textRole: "label"
+                                            valueRole: "value"
+                                        }
+                                        MotionComboBox {
+                                            id: notificationRuleAction
+                                            objectName: "notificationRuleAction"
+                                            Layout.fillWidth: true
+                                            model: [
+                                                { label: "允许桌面提醒", value: "notify" },
+                                                { label: "静默桌面提醒", value: "mute" }
+                                            ]
+                                            textRole: "label"
+                                            valueRole: "value"
+                                        }
+                                        MotionTextField {
+                                            id: notificationRuleSourceId
+                                            objectName: "notificationRuleSourceId"
+                                            Layout.fillWidth: true
+                                            placeholderText: "适配器 ID（如 npm-global；留空不限定）"
+                                            selectByMouse: true
+                                        }
+                                        MotionComboBox {
+                                            id: notificationRuleQuerySourceIdentity
+                                            objectName: "notificationRuleQuerySourceIdentity"
+                                            Layout.fillWidth: true
+                                            Layout.columnSpan: 2
+                                            model: root.currentPageId === "settings" && notificationRuleEditor.visible
+                                                ? root.notificationRegistryIdentityOptions() : []
+                                            textRole: "label"
+                                            valueRole: "value"
+                                        }
+                                        MotionTextField {
+                                            id: notificationRuleInstanceId
+                                            objectName: "notificationRuleInstanceId"
+                                            Layout.fillWidth: true
+                                            Layout.columnSpan: 2
+                                            placeholderText: "安装实例稳定 ID（留空表示所有实例）"
+                                            selectByMouse: true
+                                        }
+                                    }
+                                    MotionButton {
+                                        objectName: "notificationRuleSave"
+                                        text: "保存或更新规则"
+                                        onClicked: softwareModel.setDesktopNotificationRule(
+                                            notificationRuleEventType.currentValue,
+                                            notificationRuleSourceId.text,
+                                            notificationRuleQuerySourceIdentity.currentValue,
+                                            notificationRuleInstanceId.text,
+                                            notificationRuleAction.currentValue)
+                                    }
+                                    Repeater {
+                                        objectName: "notificationRuleList"
+                                        model: softwareModel.desktopNotificationRules
+                                        delegate: RowLayout {
+                                            required property var modelData
+                                            required property int index
+                                            Layout.fillWidth: true
+                                            spacing: 6
+                                            LiteralText {
+                                                objectName: "notificationRuleEntry_" + index
+                                                Layout.fillWidth: true
+                                                text: "%1 · %2 · %3"
+                                                    .arg(root.notificationEventTypeLabel(modelData.eventType))
+                                                    .arg(root.notificationRuleScopeLabel(modelData))
+                                                    .arg(modelData.action === "notify" ? "允许" : "静默")
+                                                color: root.ink
+                                                font.pixelSize: 10
+                                                wrapMode: Text.WrapAnywhere
+                                            }
+                                            MotionButton {
+                                                objectName: "notificationRuleRemove_" + index
+                                                text: "移除"
+                                                onClicked: softwareModel.removeDesktopNotificationRule(
+                                                    modelData.eventType, modelData.sourceId,
+                                                    modelData.querySourceIdentityId,
+                                                    modelData.instanceId)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        objectName: "systemUpdateRouteCard"
+                        Layout.fillWidth: true
+                        implicitHeight: systemUpdateRouteCardContent.implicitHeight + 28
+                        radius: 16
+                        color: (root.darkMode ? root.nightSurface : "#f7ffffff")
+                        border.color: root.line
+
+                        ColumnLayout {
+                            id: systemUpdateRouteCardContent
+                            anchors.fill: parent
+                            anchors.margins: 16
+                            spacing: 10
+
+                            LiteralText {
+                                text: "系统更新路径"
+                                color: root.ink
+                                font.pixelSize: 18
+                                font.bold: true
+                            }
+                            LiteralText {
+                                Layout.fillWidth: true
+                                text: "决定 pacman 完整系统事务使用哪条路径。自动模式在 Omarchy 上优先 Omarchy 标准流程；选择 pacman 完整系统事务时直接执行 pacman -Syu（经系统 Broker 授权与人工确认）。"
+                                color: root.mutedInk
+                                wrapMode: Text.WordWrap
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+                                LiteralText {
+                                    text: "当前路径"
+                                    color: root.ink
+                                    Layout.alignment: Qt.AlignVCenter
+                                }
+                                ComboBox {
+                                    objectName: "systemUpdateRouteCombo"
+                                    Accessible.name: "系统更新路径"
+                                    Layout.preferredWidth: 320
+                                    model: ["自动（Omarchy 标准流程优先）", "pacman 完整系统事务（pacman -Syu）"]
+                                    currentIndex: softwareModel.pacmanRoutePreference === "pacman_full_system" ? 1 : 0
+                                    onActivated: function(index) {
+                                        softwareModel.setPacmanRoutePreference(index === 1 ? "pacman_full_system" : "auto")
+                                    }
+                                }
+                            }
+                        }
+                    }
+
 
                     Rectangle {
                         Layout.fillWidth: true
