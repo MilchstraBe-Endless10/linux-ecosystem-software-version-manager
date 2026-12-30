@@ -18,13 +18,13 @@
   4. 复测只在用户主动进行的真实系统更新窗口执行，不为此额外触发系统更新；不把该次真实更新之外的合成验证记作 P1-4 已复测。
 - **现有已覆盖范围（不等同于 P1-4 通过）**：预检投影 / 确认状态机 / 取消与 stale 检查由 `--self-test` 与核心 / QML 测试覆盖；真实 GUI 中的输入框链路仍未在真实事务中验证。
 
-## 当前进度（2026-12-30 15:27）
+## 当前进度（2026-12-30 15:48）
 
 | 阶段 | 状态 |
 |---|---|
 | R13.2 Arch 打包 / 安装 / 升级 / 卸载 / 安装后审计 | 已完成并验证（`5d57e69`） |
 | PR #23 合并到 main | 已合并（`b8c6b06`；合并前 CI `flatpak-real-cli` 在 `ae76b21` 通过；PR 标题/描述已更新为最终交付状态） |
-| 最新 main 重打包 / 安装 / 安装后审计 / 真实桌面冒烟 | 已完成并验证（`0.1.0-1` 重装；`audit-install.sh` 35 checks / 0 failures；安装版 GUI 真实 Hyprland/Wayland 冒烟通过） |
+| 最新 main 重打包 / 安装 / 安装后审计 / 真实桌面冒烟 | 已完成并验证（`0.1.0-1` 重装；`audit-install.sh` 35 checks / 0 failures；安装版 GUI 在真实 Hyprland/Wayland 以目标 1440×900 复验通过；1030 宽为 Hyprland 自动列宽、仅紧凑布局，不作为目标尺寸验收） |
 | PR #23 CI `flatpak-real-cli` 排障与恢复 | 已完成，CI 通过（`f9769f5`） |
 | P1-1 Flatpak 用户范围更新执行 | 已完成并验证（`59d8950`，CI 运行 52497300272 success） |
 | P1-2 AUR 委托 yay/paru 更新 | 已完成并本地验证（`838179c`；未在真机执行真实 AUR 构建安装） |
@@ -62,6 +62,7 @@
   - 只读扫描完成：1313 pacman 包、4 npm 全局包、76 桌面入口、0 errors，用时 6733 ms；渲染器 `opengl` / `AMD Radeon RX 550 Series (radeonsi, polaris11, ACO, DRM 3.64, 7.3.11-1-omarchy)`、`software OpenGL: false`、`backdrop blur: enabled`；日志无 QML 错误/警告。
   - 外部 `grim -g "445,38 1030x1030"` 截图 `/tmp/cosmos-desktop-smoke3/desktop-smoke.png`（566K），工作台、软件清单 1318 行与真实数据正常显示；随后关闭进程并恢复工作区 8。
   - 系统安装后使用安装版 `/usr/bin/cosmos_software_version_manager` 在同一 Hyprland/Wayland 工作区 9 再次冒烟：窗口 class/title 与尺寸 `[445,38] 1030x1030` 相同，扫描 1313 pacman / 4 npm 全局 / 76 桌面入口 / 0 errors（7109 ms），OpenGL AMD RX 550 radeonsi、backdrop blur enabled；外部 `grim` 截图 `/tmp/cosmos-desktop-smoke-installed/desktop-smoke.png`（584K），无 Hyprland ANR、日志无 QML 错误/警告；随后关闭进程并恢复工作区 8。
+  - **宽度纠正（15:48）**：上述 1030×1030 是 Hyprland scrolling 布局 `column_width = 0.49` 自动列宽（约 0.49 × 2100），不是请求的 1440×900；1030 宽在 QML 中触发 `compactSidebar`（width < 1320）与 `compactWorkbench`（width < 1100）紧凑布局（侧栏仅图标、无右侧详情），不能当作目标尺寸视觉验收。已改用 `--size 1440x900 --fixed-size-hints` 在真实 Hyprland/Wayland 复验：窗口浮动为 1440×900（位置 `[240,103]`），完整侧栏标签、顶部状态卡与详情面板正常显示；扫描 1313 pacman / 4 npm / 76 桌面入口 / 0 errors（7558 ms 与 6193 ms 两次），OpenGL AMD RX 550 radeonsi、backdrop blur enabled，无 ANR、日志无 QML 错误/警告；截图 `/tmp/cosmos-desktop-smoke-1440/desktop-smoke.png`、`/tmp/cosmos-desktop-smoke-1440b/desktop-workbench.png`。后续真实桌面冒烟必须断言实际窗口几何等于目标尺寸，不再把合成器自动列宽当作通过。
   - 观察（未修改）：带 `--capture` 的两次真实 Wayland 启动均触发 Hyprland「Application Not Responding」对话框（疑似 `QQuickWindow::grabWindow()` 抓取路径阻塞主线程）；普通启动不受影响，本轮真实桌面冒烟改用外部 `grim` 截图。
 - **未验证边界**：P1-4 仍待下次真实系统更新；AUR 真机构建安装、真实桌面通知投递、真实 AppImage 联网替换、Omarchy 标准更新路径未执行；`--capture` 在真实 Wayland 触发 ANR 的观察未修改；其余真实端到端边界不变。
 
