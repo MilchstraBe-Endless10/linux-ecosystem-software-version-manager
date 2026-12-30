@@ -4711,7 +4711,9 @@ TestCase {
             verify(sources.y + sources.height <= banner.y + banner.height)
             verify(banner.y + banner.height <= named("softwareTable").y)
             verify(named("compactMotionToggle").visible)
-            verify(!named("sidebarHealthProgress").visible, "health rows are behind the toggle at " + size)
+            compare(named("sidebarHealthProgress").visible,
+                    !named("systemHealthCard").compactLayout && !mainWindow.compactSidebar,
+                    "health evidence rows follow the condensed sidebar card at " + size)
         }
     }
 

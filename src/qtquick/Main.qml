@@ -2073,7 +2073,7 @@ ApplicationWindow {
         }
     }
 
-    readonly property bool compactWorkbench: width < 1100 && !visualReferenceMode && !stressEnabled
+    readonly property bool compactWorkbench: width < 1100
     property bool compactOrbitExpanded: false
     readonly property bool compactInventoryFirst: compactWorkbench && currentPageId === "workbench"
         && !compactOrbitExpanded && !workbenchEditMode
@@ -5481,7 +5481,7 @@ ApplicationWindow {
         width: root.width - x - 12
         // A tiled 917 × 1030 window is compact by width, but has room for
         // a taller hero. Bound the artwork by both axes, not height alone.
-        height: Math.max(144, Math.min(216, Math.round(width * 0.26), Math.round(root.height * 0.28)))
+        height: Math.max(144, Math.min(224, Math.round(width * 0.29), Math.round(root.height * 0.28)))
         z: 3
         visible: root.compactInventoryFirst && !root.compactDetailCoversScene
         clip: true
@@ -5539,7 +5539,7 @@ ApplicationWindow {
         // Head/shoulder geometry and masked unobscured facial pixels are
         // registered separately; the previously reviewed hand stays intact.
         parent: root.compactInventoryFirst ? compactWorkbenchBanner : root.contentItem
-        x: root.compactInventoryFirst ? compactWorkbenchBanner.width - width * 0.79
+        x: root.compactInventoryFirst ? compactWorkbenchBanner.width - width * 0.88
             : root.compactOrbit ? root.compactHeroineX : root.width * 416 / 1672
         y: root.compactInventoryFirst ? -width * 0.04
             : root.height * (root.shortViewport || root.compactOrbit ? 0.05 : 88 / 941)
@@ -5572,7 +5572,7 @@ ApplicationWindow {
         // from an original transparent source. Keep the reviewed proportions
         // and stop before the native list's hit area.
         parent: root.compactInventoryFirst ? compactWorkbenchBanner : root.contentItem
-        x: root.compactInventoryFirst ? compactWorkbenchBanner.width * 0.52 - width / 2
+        x: root.compactInventoryFirst ? compactWorkbenchBanner.width * 0.44 - width / 2
             : root.navWidth + (root.width - root.navWidth) * 26 / 1410
         y: root.compactInventoryFirst ? compactWorkbenchBanner.height - height + 6
             : root.height - root.tableHeight - height - 22
@@ -6137,7 +6137,8 @@ ApplicationWindow {
                         objectName: "sidebarHealthTitle"
                         visible: !root.compactSidebar
                         width: Math.max(0, parent.width
-                            - (systemHealthCard.compactLayout ? compactMotionToggle.width + 10 : 0)
+                            - (systemHealthCard.compactLayout || root.condensedSidebar
+                               ? compactMotionToggle.width + 10 : 0)
                             - (sidebarHealthScore.visible
                                ? sidebarHealthScore.width + sidebarHealthCheck.width + 8 : 0))
                         text: systemHealthCard.compactLayout
@@ -6413,9 +6414,13 @@ ApplicationWindow {
             MotionToolButton {
                 id: compactMotionToggle
                 objectName: "compactMotionToggle"
-                visible: systemHealthCard.compactLayout
-                x: root.compactSidebar ? (parent.width - width) / 2 : parent.width - width - 8
-                y: (parent.height - height) / 2
+                visible: (systemHealthCard.compactLayout || root.condensedSidebar)
+                    && !root.visualReferenceMode
+                x: root.compactSidebar ? (parent.width - width) / 2
+                    : root.condensedSidebar && !systemHealthCard.compactLayout
+                        ? parent.width - width - 14 : parent.width - width - 8
+                y: root.condensedSidebar && !systemHealthCard.compactLayout
+                    ? 18 : (parent.height - height) / 2
                 width: systemHealthCard.minimalLayout ? 34 : 38
                 height: systemHealthCard.minimalLayout ? 24 : 28
                 Accessible.name: root.reducedMotion ? "开启动态效果" : "减少动态"
@@ -12699,7 +12704,9 @@ ApplicationWindow {
         objectName: "workbenchHeading"
         visible: !root.compactDetailCoversScene
         x: root.compactInventoryFirst ? compactWorkbenchBanner.x + 14 : root.navWidth + 30
-        y: root.compactInventoryFirst ? compactWorkbenchBanner.y + 7 : root.shortViewport ? 66 : 72
+        y: root.compactInventoryFirst
+            ? compactWorkbenchBanner.y + (compactWorkbenchBanner.height >= 200 ? 12 : 7)
+            : root.shortViewport ? 66 : 72
         z: 4
         text: "版本中枢"
         style: root.darkMode ? Text.Raised : Text.Normal
