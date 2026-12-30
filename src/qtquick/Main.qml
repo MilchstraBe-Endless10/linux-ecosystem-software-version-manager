@@ -2079,7 +2079,8 @@ ApplicationWindow {
         && !compactOrbitExpanded && !workbenchEditMode
     readonly property bool compactDetailCoversScene: compactInventoryFirst && detailPanelOpen && detailPanelFullPage
     property bool compactNav: width < 1320
-    property bool compactSidebar: width < 1320
+    property bool compactSidebar: width < 1000
+    property bool condensedSidebar: width >= 1000 && width < 1320
     // Wide capsules need room between their real bounds, including the glow.
     // Evaluate the prospective wide stage to avoid a compact-layout binding loop.
     property bool compactOrbit: width < 1320
@@ -2089,6 +2090,8 @@ ApplicationWindow {
         - (detailPanelOpen ? detailPanel.width * 0.5 : 0) - 56)
     readonly property real wideOrbitVisibleWidth: detailPanelOpen && !detailPanelFullPage
         ? Math.max(0, detailPanel.x - navWidth - 18 - 12) : wideOrbitStageWidth
+    readonly property real compactHeroineX: Math.max(width * 0.20,
+        navWidth + width * 0.56 * 46 / 835.5 + 2)
     readonly property real wideOrbitStageHeight: Math.max(0,
         height - tableHeight - 245 - 23)
     readonly property var wideOrbitGeometry: Logic.wideOrbitGeometry
@@ -2972,7 +2975,8 @@ ApplicationWindow {
     readonly property color cyan: "#72ddf8"
     readonly property color mint: darkMode ? "#63e4bd" : "#16b77e"
     readonly property color line: darkMode ? "#455b84" : "#cdd6f2"
-    readonly property int navWidth: compactWorkbench ? 56 : compactSidebar ? 76 : 262
+    readonly property int navWidth: compactSidebar ? (compactWorkbench ? 56 : 76)
+        : condensedSidebar ? 212 : 262
     readonly property int tableHeight: compactInventoryFirst
         ? Math.max(0, height - compactWorkbenchBanner.y - compactWorkbenchBanner.height - 20)
         : shortViewport
@@ -5536,7 +5540,7 @@ ApplicationWindow {
         // registered separately; the previously reviewed hand stays intact.
         parent: root.compactInventoryFirst ? compactWorkbenchBanner : root.contentItem
         x: root.compactInventoryFirst ? compactWorkbenchBanner.width - width * 0.79
-            : root.width * (root.compactOrbit ? 0.20 : 416 / 1672)
+            : root.compactOrbit ? root.compactHeroineX : root.width * 416 / 1672
         y: root.compactInventoryFirst ? -width * 0.04
             : root.height * (root.shortViewport || root.compactOrbit ? 0.05 : 88 / 941)
         width: root.compactInventoryFirst ? compactWorkbenchBanner.height * 2.23
@@ -5786,18 +5790,21 @@ ApplicationWindow {
         Column {
             id: sidebarNavigation
             anchors.fill: parent
-            anchors.margins: root.ultraCompactSidebar ? 6 : root.compactSidebar ? 8 : 26
-            anchors.topMargin: root.compactSidebar ? 8 : 12
-            spacing: root.ultraCompactSidebar ? 3 : 6
+            anchors.margins: root.ultraCompactSidebar ? 6 : root.compactSidebar ? 8
+                : root.condensedSidebar ? 14 : 26
+            anchors.topMargin: root.compactSidebar ? 8 : root.condensedSidebar ? 10 : 12
+            spacing: root.ultraCompactSidebar ? 3 : root.condensedSidebar ? 4 : 6
 
             Row {
-                x: root.compactWorkbench ? (parent.width - 36) / 2 : 0
-                width: parent.width - x
-                height: root.compactWorkbench ? 46 : root.ultraCompactSidebar ? 54 : 70
-                spacing: root.compactSidebar ? 10 : 14
+                x: root.compactSidebar ? (parent.width - 36) / 2 : 0
+                width: root.compactSidebar ? 36 : parent.width
+                height: root.compactSidebar
+                    ? (root.compactWorkbench ? 46 : root.ultraCompactSidebar ? 54 : 70)
+                    : root.condensedSidebar ? 54 : root.ultraCompactSidebar ? 54 : 70
+                spacing: root.compactSidebar ? 10 : root.condensedSidebar ? 12 : 14
                 Image {
                     objectName: "brandMark"
-                    width: root.compactSidebar ? 36 : 48
+                    width: root.compactSidebar ? 36 : root.condensedSidebar ? 44 : 48
                     height: width
                     anchors.verticalCenter: parent.verticalCenter
                     source: Qt.resolvedUrl("assets/nav/brand_mark.png")
@@ -5860,7 +5867,7 @@ ApplicationWindow {
                     Accessible.description: modelData.countKind === "agents" && !root.visualReferenceMode
                         ? root.agentCliOrbitEvidenceDetail() : ""
                     readonly property bool selectedPage: modelData.pageId === root.currentPageId
-                    width: parent.width + (root.compactSidebar ? 0 : 14)
+                    width: parent.width + (root.compactSidebar ? 0 : root.condensedSidebar ? 10 : 14)
                     height: modelData.spacer
                         ? root.ultraCompactSidebar ? 8
                           : root.compactSidebar || root.height < 800 ? 18 : 30
@@ -5998,7 +6005,8 @@ ApplicationWindow {
                     }
                     NavGlyph {
                         visible: !modelData.spacer
-                        x: root.compactSidebar ? (parent.width - width) / 2 : 22
+                        x: root.compactSidebar ? (parent.width - width) / 2
+                            : root.condensedSidebar ? 18 : 22
                         anchors.verticalCenter: parent.verticalCenter
                         pageId: modelData.pageId || ""
                         active: selectedPage
@@ -6009,9 +6017,9 @@ ApplicationWindow {
                         id: navContents
                         visible: !modelData.spacer && !root.compactSidebar
                         anchors.fill: parent
-                        anchors.leftMargin: 66
-                        anchors.rightMargin: 6
-                        spacing: 8
+                        anchors.leftMargin: root.condensedSidebar ? 60 : 66
+                        anchors.rightMargin: root.condensedSidebar ? 4 : 6
+                        spacing: root.condensedSidebar ? 6 : 8
                         LiteralText {
                             anchors.verticalCenter: parent.verticalCenter
                             width: navCountText.length > 0
@@ -6019,7 +6027,7 @@ ApplicationWindow {
                                    : Math.max(70, navContents.width - 10)
                             text: modelData.label || ""
                             color: selectedPage ? "#ffffff" : (root.darkMode ? root.ink : "#34477c")
-                            font.pixelSize: 15
+                            font.pixelSize: root.condensedSidebar ? 14 : 15
                             font.bold: selectedPage
                             elide: Text.ElideRight
                         }
@@ -6030,9 +6038,13 @@ ApplicationWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             text: navCountText
                             color: selectedPage ? "#f4f4ff" : root.mutedInk
-                            font.pixelSize: 13
+                            font.pixelSize: root.condensedSidebar ? 12 : 13
                         }
                     }
+                    ToolTip.visible: root.compactSidebar && navHovered && !modelData.spacer
+                    ToolTip.text: (modelData.label || "")
+                        + (navCountText.length > 0 ? " · " + navCountText : "")
+                    ToolTip.delay: 300
                     MouseArea {
                         objectName: "navMouseArea_" + modelData.pageId
                         anchors.fill: parent
@@ -12731,11 +12743,15 @@ ApplicationWindow {
         z: 4
         readonly property bool referenceColumns: root.width >= 1320 && root.height >= 800
         readonly property int preferredColumnWidth: root.height < 700 ? 108 : 116
+        readonly property int condensedColumnWidth: 88
         readonly property real portraitClearance: workbenchHeroSurface.x + workbenchHeroSurface.width - x
         readonly property bool showAllMetrics: referenceColumns || (!root.compactInventoryFirst
-            && root.width >= 1000 && 4 * preferredColumnWidth <= portraitClearance)
-        readonly property real columnWidth: root.compactInventoryFirst ? 93 : showAllMetrics || root.visualReferenceMode
-            ? preferredColumnWidth : Math.min(preferredColumnWidth, portraitClearance / 2)
+            && root.width >= 1000
+            && 4 * (root.condensedSidebar ? condensedColumnWidth : preferredColumnWidth) <= portraitClearance)
+        readonly property real columnWidth: root.compactInventoryFirst ? 93
+            : showAllMetrics || root.visualReferenceMode
+                ? (root.condensedSidebar ? condensedColumnWidth : preferredColumnWidth)
+                : Math.min(preferredColumnWidth, portraitClearance / 2)
         readonly property var inventoryMetric: ({
             value: root.inventoryRecordCountText(),
             label: root.stressEnabled ? "压力测试行" : "软件记录",
@@ -12825,7 +12841,8 @@ ApplicationWindow {
                         width: parent.width
                         text: modelData.value
                         color: root.ink
-                        font.pixelSize: root.compactInventoryFirst ? 19 : 24
+                        font.pixelSize: root.compactInventoryFirst ? 19
+                            : root.condensedSidebar ? 20 : 24
                         font.weight: Font.DemiBold
                         fontSizeMode: Text.HorizontalFit
                         minimumPixelSize: 18
@@ -12868,7 +12885,7 @@ ApplicationWindow {
                         objectName: "workbenchOverviewLabel_" + statIndex
                         text: modelData.label
                         color: workbenchOverviewMetrics.referenceColumns ? root.mutedInk : (root.darkMode ? root.ink : "#334671")
-                        font.pixelSize: root.compactInventoryFirst ? 11 : 12
+                        font.pixelSize: root.compactInventoryFirst || root.condensedSidebar ? 11 : 12
                     }
                 }
                 scale: 1

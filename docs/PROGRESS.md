@@ -18,13 +18,14 @@
   4. 复测只在用户主动进行的真实系统更新窗口执行，不为此额外触发系统更新；不把该次真实更新之外的合成验证记作 P1-4 已复测。
 - **现有已覆盖范围（不等同于 P1-4 通过）**：预检投影 / 确认状态机 / 取消与 stale 检查由 `--self-test` 与核心 / QML 测试覆盖；真实 GUI 中的输入框链路仍未在真实事务中验证。
 
-## 当前进度（2026-12-30 15:48）
+## 当前进度（2026-12-30 16:17）
 
 | 阶段 | 状态 |
 |---|---|
 | R13.2 Arch 打包 / 安装 / 升级 / 卸载 / 安装后审计 | 已完成并验证（`5d57e69`） |
 | PR #23 合并到 main | 已合并（`b8c6b06`；合并前 CI `flatpak-real-cli` 在 `ae76b21` 通过；PR 标题/描述已更新为最终交付状态） |
 | 最新 main 重打包 / 安装 / 安装后审计 / 真实桌面冒烟 | 已完成并验证（`0.1.0-1` 重装；`audit-install.sh` 35 checks / 0 failures；安装版 GUI 在真实 Hyprland/Wayland 以目标 1440×900 复验通过；1030 宽为 Hyprland 自动列宽、仅紧凑布局，不作为目标尺寸验收） |
+| 小宽度前端自适应布局修复（QML） | 源码修复、17 项响应式 QML 测试与重打包验证已完成；包内真实桌面 1030×1030 / 1280×720 复验通过；系统安装待 sudo `pacman -U` 完成 |
 | PR #23 CI `flatpak-real-cli` 排障与恢复 | 已完成，CI 通过（`f9769f5`） |
 | P1-1 Flatpak 用户范围更新执行 | 已完成并验证（`59d8950`，CI 运行 52497300272 success） |
 | P1-2 AUR 委托 yay/paru 更新 | 已完成并本地验证（`838179c`；未在真机执行真实 AUR 构建安装） |
@@ -42,6 +43,25 @@
 | 暂不做 / 后续：Snap / Homebrew / Nix、源码构建自动更新、fwupd、AUR 内置构建、通用回滚 | 后续按需 |
 
 ## 完成记录
+
+### 2026-12-30 16:17 · 小宽度前端自适应布局修复（QML）
+
+- **改动文件**：`src/qtquick/Main.qml`、`tests/qml/tst_main_window_interactions.qml`、`docs/PROGRESS.md`。
+- **做了什么**
+  - 新增 `condensedSidebar` 断点：`1000 <= width < 1320` 使用 212px 侧栏，保留品牌文字、导航标签与系统健康卡；`width < 1000` 保持 icon-only 紧凑侧栏（`compactSidebar` 断点由 `< 1320` 调整为 `< 1000`），并为图标导航项增加名称与计数的 ToolTip。
+  - 修复紧凑侧栏品牌 Row 的 `x`/`width` 绑定循环，改为紧凑时固定 36px 宽度并居中；调整 condensed 下侧栏边距、字号、间距和导航内容偏移。
+  - 新增 `compactHeroineX`：`compactOrbit` 布局下人物/服装图层按侧栏实际宽度避让（`max(width * 0.20, navWidth + width * 0.56 * 46 / 835.5 + 2)`），避免加宽侧栏后压住人物。
+  - 工作台概览指标在 condensed 断点下使用 88px 列宽与字号 20/11，使 1280 宽仍保留 4 个指标。
+- **验证**
+  - QML 响应式定向测试 13 个函数 + 4 data 项全部通过（`/tmp/qml-responsive-3.log`，17 passed / 0 failed，无 QWARN / binding loop）。
+  - 17 个响应式/几何 QML 测试全量通过（`/tmp/qml-responsive-5.log`，19 passed / 0 failed，含 init/cleanup）；修复 `test_all_visible_orbit_capsules_keep_clearance_at_supported_sizes` 中 1280 宽 navWidth 期望为 212 后通过（`/tmp/qml-orbit-fix.log`）。
+  - `git diff --check` 通过。
+  - 重打包产物 `/tmp/cosmos-pkg-src/packaging/cosmos-software-version-manager-0.1.0-1-x86_64.pkg.tar.zst`（sha256 `b09a59ec6b373aef81fbcac8d51212351478c4e4c278769a2ed3122541c79ae6`）包内 `Main.qml` sha256 `0823d060ad91e96f3f2b9bdb9f03fc80c70d55fbdc14cb2e0abce95cbfb104b4` 与仓库一致；解包到 `/tmp/cosmos-pkg-newroot` 后验证：
+    - 隔离 XDG + offscreen + `dbus-run-session` 的 `--self-test`：29 项 self-check passed / 0 failed（`/tmp/cosmos-selftest-new/selftest.log`）。
+    - 真实 Hyprland/Wayland 桌面冒烟 1030×1030（`--fixed-size-hints --reduced-motion`）：窗口 `[445,38] 1030x1030`，condensed 212px 侧栏显示品牌、导航标签与健康卡，只读扫描 1313 pacman / 4 npm 全局 / 76 桌面入口 / 0 errors，OpenGL AMD RX 550 radeonsi，无 QML 错误/警告、无 Hyprland ANR；截图 `/tmp/cosmos-layout-new-1030/screenshot.png`。
+    - 真实 Hyprland/Wayland 桌面冒烟 1280×720（`--fixed-size-hints --reduced-motion`）：窗口 `[320,193] 1280x720`，condensed 侧栏与 4 个概览指标正常，只读扫描 1313 pacman / 4 npm 全局 / 76 桌面入口 / 0 errors，无 Hyprland ANR；截图 `/tmp/cosmos-layout-new-1280/screenshot.png`。
+  - 系统安装：待用户通过终端输入 sudo 密码执行 `sudo pacman -U --noconfirm /tmp/cosmos-pkg-src/packaging/cosmos-software-version-manager-0.1.0-1-x86_64.pkg.tar.zst`；安装后需核对系统 `Main.qml` sha256、重跑 `packaging/audit-install.sh` 与安装版冒烟。
+- **未验证边界**：系统安装版尚未替换为本次新 QML；P1-4 等真实环境边界不变；`--capture` 在真实 Wayland 触发 ANR 的观察未修改。
 
 ### 2026-12-30 14:26（15:27 更新） · 合并 PR #23、最新 main 重打包、系统安装审计与真实桌面冒烟
 

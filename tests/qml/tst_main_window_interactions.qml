@@ -3802,8 +3802,8 @@ TestCase {
                     "the transparent art must preserve its actual source proportions")
             compare(Math.round(heroine.width), Math.round(mainWindow.width
                         * (mainWindow.compactOrbit ? 0.56 : 835.5 / 1672)))
-            compare(Math.round(heroine.x), Math.round(mainWindow.width
-                        * (mainWindow.compactOrbit ? 0.20 : 416 / 1672)))
+            compare(Math.round(heroine.x), Math.round(mainWindow.compactOrbit
+                        ? mainWindow.compactHeroineX : mainWindow.width * 416 / 1672))
             compare(Math.round(heroine.y), Math.round(mainWindow.height
                         * (mainWindow.shortViewport || mainWindow.compactOrbit ? 0.05 : 88 / 941)))
             const train = named("workbenchHeroineTrain")
@@ -4199,7 +4199,8 @@ TestCase {
             tryCompare(mainWindow.contentItem, "width", size.width)
             tryCompare(mainWindow.contentItem, "height", size.height)
             tryCompare(mainWindow, "shortViewport", size.height < 640)
-            const expectedNavWidth = size.width < 1100 ? 56 : size.width < 1320 ? 76 : 262
+            const expectedNavWidth = size.width < 1000 ? (size.compact ? 56 : 76)
+                : size.width < 1320 ? 212 : 262
             const expectedStageWidth = size.compact && size.detailOpen
                 ? Math.max(340, size.width - Math.min(512, size.width * 0.39) - 16
                            - expectedNavWidth - 18 - 18)
@@ -7759,7 +7760,12 @@ TestCase {
         mainWindow.width = 1280
         tryCompare(mainWindow, "width", 1280)
         tryCompare(mainWindow, "compactNav", true)
-        tryCompare(mainWindow, "navWidth", 76)
+        tryCompare(mainWindow, "condensedSidebar", true)
+        tryCompare(mainWindow, "navWidth", 212)
+        verify(named("brandName").visible && named("brandProduct").visible,
+               "the condensed sidebar must keep its labeled brand at 1280")
+        verify(named("sidebarHealthTitle").visible,
+               "the condensed sidebar must keep its health evidence at 1280")
         mouseClick(named("navItem_software-list"))
         compare(mainWindow.currentPageId, "software-list")
         verify(named("navGlow_software-list").visible
